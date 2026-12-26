@@ -3,7 +3,14 @@ import { currentUndoLimits } from "@/core/edit/undoJournal";
 import { type KeyValueStore, memoryKeyValueStore } from "@/platform/storage/keyValueStore";
 import {
   APP_THEMES,
+  CODE_LINE_SPACING_RANGE,
+  COMMENT_SIZE_OFFSET_RANGE,
+  codeLineSpacingFrom,
+  commentFontFamilyFrom,
+  commentSizeOffsetFrom,
   DECODER_IDENTIFIER_KEY,
+  DEFAULT_CODE_LINE_SPACING,
+  DEFAULT_COMMENT_SIZE_OFFSET,
   DEFAULT_FONT_SIZE,
   DEFAULT_GROUPING_GAP,
   DEFAULT_ROW_HEIGHT_SCALE,
@@ -24,7 +31,10 @@ import {
   resetTextDecoding,
   resetTheme,
   rowHeightScaleFrom,
+  SYSTEM_FONT,
   setAppearance,
+  setCodeLineSpacing,
+  setCommentFont,
   setSettingsStorage,
   setTextDecoding,
   setTheme,
@@ -101,6 +111,33 @@ describe("the appearance", () => {
     await loadSettings();
 
     expect(appearance()).toMatchObject({ fontFamily: "Menlo", rowHeightScale: 0.7, fontSize: 16 });
+  });
+
+  it("reads the code's spacing and the comment font as Settings keeps them", async () => {
+    expect(codeLineSpacingFrom(undefined)).toBe(DEFAULT_CODE_LINE_SPACING);
+    expect(codeLineSpacingFrom(3)).toBe(CODE_LINE_SPACING_RANGE.upper);
+    expect(codeLineSpacingFrom(0.5)).toBe(CODE_LINE_SPACING_RANGE.lower);
+    expect(commentSizeOffsetFrom(undefined)).toBe(-1);
+    expect(commentSizeOffsetFrom(0)).toBe(0);
+    expect(commentSizeOffsetFrom(-9)).toBe(COMMENT_SIZE_OFFSET_RANGE.lower);
+    expect(commentFontFamilyFrom(undefined)).toBe(SYSTEM_FONT);
+
+    setCodeLineSpacing(1);
+    setCommentFont("Georgia", 0);
+    settingsStore.update(() => DEFAULT_SETTINGS);
+    await loadSettings();
+    expect(appearance()).toMatchObject({
+      codeLineSpacing: 1,
+      commentFontFamily: "Georgia",
+      commentSizeOffset: 0,
+    });
+
+    resetAppearance();
+    expect(appearance()).toMatchObject({
+      codeLineSpacing: DEFAULT_CODE_LINE_SPACING,
+      commentFontFamily: SYSTEM_FONT,
+      commentSizeOffset: DEFAULT_COMMENT_SIZE_OFFSET,
+    });
   });
 });
 

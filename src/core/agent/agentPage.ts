@@ -86,32 +86,37 @@ export class AgentPage {
    * as `truncated: "item"` — and when that does not fit either, or there is none, it ends the
    * page, or is refused by name when it is the page's first.
    *
+   * `measure` is the size of a value as the answer will be written: `jsonByteCount` for the
+   * service's JSON, the tools' own count for a value whose numbers keep their text.
+   *
    * @upstream Packages/AgentKit/Sources/AgentKit/AgentPage.swift#AgentPage.answer
    */
-  answerLists(
-    envelope: { [key: string]: Json },
+  answerLists<Value = Json>(
+    envelope: { [key: string]: Value },
     keys: readonly string[],
-    items: readonly { readonly key: string; readonly item: Json }[],
+    items: readonly { readonly key: string; readonly item: Value }[],
     total: number,
     bound: number,
-    shorten: (item: Json) => Json | undefined = () => undefined
-  ): Json {
-    const reserved: { [key: string]: Json } = { ...envelope };
+    shorten: (item: Value) => Value | undefined = () => undefined,
+    measure: (value: Value | string | Value[] | { [key: string]: unknown }) => number = (value) =>
+      jsonByteCount(value as Json)
+  ): { [key: string]: Value | Value[] | string | null } {
+    const reserved: { [key: string]: Value | Value[] | string } = { ...envelope };
     for (const key of keys) reserved[key] = [];
     reserved.next = `${total}:${this.fingerprint}`;
     reserved.truncated = "size";
-    const base = jsonByteCount(reserved);
+    const base = measure(reserved);
     let size = base;
-    const lists = new Map<string, Json[]>(keys.map((key) => [key, []]));
+    const lists = new Map<string, Value[]>(keys.map((key) => [key, []]));
     let taken = 0;
     for (const { key, item: original } of items) {
       let item = original;
-      let length = jsonByteCount(item);
+      let length = measure(item);
       // Too large for any page, even alone: shortened wherever it falls. One that would fit a
       // page of its own waits for the next one.
       if (base + length > bound) {
         const shorter = shorten(item);
-        if (shorter === undefined || base + jsonByteCount(shorter) > bound) {
+        if (shorter === undefined || base + measure(shorter) > bound) {
           if (taken > 0) break;
           throw new AgentToolError(
             `Item ${this.first} alone is over the ${bound}-byte bound for one answer, even shortened; ` +
@@ -119,7 +124,7 @@ export class AgentPage {
           );
         }
         item = shorter;
-        length = jsonByteCount(item);
+        length = measure(item);
       }
       const list = lists.get(key) ?? [];
       const cost = length + (list.length === 0 ? 0 : 1);
@@ -129,7 +134,7 @@ export class AgentPage {
       size += cost;
       taken += 1;
     }
-    const answer: { [key: string]: Json } = { ...envelope };
+    const answer: { [key: string]: Value | Value[] | string | null } = { ...envelope };
     for (const [key, list] of lists) answer[key] = list;
     const following = this.first + taken;
     answer.next = following < total ? `${following}:${this.fingerprint}` : null;
@@ -138,21 +143,23 @@ export class AgentPage {
   }
 
   /** The answer for a page that is one list. */
-  answer(
-    envelope: { [key: string]: Json },
+  answer<Value = Json>(
+    envelope: { [key: string]: Value },
     key: string,
-    items: readonly Json[],
+    items: readonly Value[],
     total: number,
     bound: number,
-    shorten?: (item: Json) => Json | undefined
-  ): Json {
+    shorten?: (item: Value) => Value | undefined,
+    measure?: (value: Value | string | Value[] | { [key: string]: unknown }) => number
+  ): { [key: string]: Value | Value[] | string | null } {
     return this.answerLists(
       envelope,
       [key],
       items.map((item) => ({ key, item })),
       total,
       bound,
-      shorten
+      shorten,
+      measure
     );
   }
 }

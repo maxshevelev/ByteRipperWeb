@@ -93,6 +93,18 @@ describe("naming a file from its sections", () => {
   });
 });
 
+describe("a damaged name", () => {
+  // Half a surrogate pair reads as U+FFFD, as `String(decoding:as: UTF16.self)` reads it: a name
+  // that is not well-formed text would make the JSON a catalogue composition carries unreadable.
+  // @web-only a JavaScript string can hold half a pair, a Swift string cannot
+  it("reads half a surrogate pair as U+FFFD, and a whole pair as itself", () => {
+    expect(fileOf([Test.nameSection("Pei\ud83d")])?.name).toBe("Pei\ufffd");
+    expect(fileOf([Test.nameSection("\ude00Pei")])?.name).toBe("\ufffdPei");
+    expect(fileOf([Test.nameSection("A\ud83d\ud83dB")])?.name).toBe("A\ufffd\ufffdB");
+    expect(fileOf([Test.nameSection("Pei\ud83d\ude00")])?.name).toBe("Pei\ud83d\ude00");
+  });
+});
+
 describe("the encapsulating sections", () => {
   // A volume inside a section inside a file inside a volume — the point at
   // which this format starts over one level down.

@@ -11,7 +11,8 @@
     "The compute-bound half, the layout spine, the CSE extension chain and an analysis end to end, now with upstream's whole model bar the LZMA module check: the SKU (SKU.swift, pre-CSE $SKU), IUP descriptor facts and platform names, firmware end (FirmwareEnd.swift), FWUpdate support, OEM configuration, the pre-CSE $MME directory, production-ready bit and ME 7 blacklist, the independent firmware analysed in its own right, the MFS volume with its legacy configuration, home tree, reserved integrity tables and PCH-init tables, the MFS backup, EFS and FITC, the File System State, GSC INFO, OROM images, the pm/rbe metadata table, .met module chains, and the Huffman module check.",
     "Huffman.dat is fetched (D10, like MEA.dat) only for an analysis that says it wants it — the web's form of upstream fetching it mid-analysis. Both are held in a `Freshened` value and re-checked once a day: the check is the browser revalidating the copy it holds with the validator it stored, because this host lets no script read the `ETag` (`cache: \"no-cache\"`, and `cachedSource.ts` carries the measurement). A copy a day old answers at once with the check running behind it, a database that has changed is announced so the panel identifies again, and a check that could not be made keeps what is held (G16).",
     "Module offsets in CodePartition are absolute, where upstream's count from the $CPD. The LZMA module check (LZMAModule.swift) runs over the shared LZMA decoder in src/firmware/compression.",
-    "FileTable.dat is across whole (Data/FileTable.swift): the parser, the two lookups (a file by the `vfsID` inside a record, a 0xC Configuration record by its own key), the two fallbacks and the `EFST` revision level, and the four readings it serves — the MFS file walk's Integrity split (`ftblFileIntegrity`, `MFSFile.contentSize`/`.integrity`), the EFS file walk (`dataArea` + `files`, `EFSVolume.files`), the volume's own 6/7 Configuration streams (`configurations` over `configRecordSize`) and the FITC partition's payload (`fitcConfigPayload` + `decodeConfigIDRecords`) — with `unlockTokenFlags`, the optional `UTFL` structure a UTOK/STKN partition ends with. The names those readings make possible stay in the panel: reference/result-model.md."
+    "FileTable.dat is across whole (Data/FileTable.swift): the parser, the two lookups (a file by the `vfsID` inside a record, a 0xC Configuration record by its own key), the two fallbacks and the `EFST` revision level, and the four readings it serves — the MFS file walk's Integrity split (`ftblFileIntegrity`, `MFSFile.contentSize`/`.integrity`), the EFS file walk (`dataArea` + `files`, `EFSVolume.files`), the volume's own 6/7 Configuration streams (`configurations` over `configRecordSize`) and the FITC partition's payload (`fitcConfigPayload` + `decodeConfigIDRecords`) — with `unlockTokenFlags`, the optional `UTFL` structure a UTOK/STKN partition ends with. The names those readings make possible stay in the panel: reference/result-model.md.",
+    "Cleaning is across whole at 043865db (src/firmware/me/cleaning): MERegionCleaner, EFSBuilder and MFSBuilder, every one of MERegionCleanerTests, and the volume's own files 6 and 7 as the FITC column of a CSME 11-14 configuration. It writes over firmware, so upstream is its only source: the output was compared byte for byte with MEFirmwareCLI --clean on the same regions. A change is made upstream first and compared the same way."
   ],
   "files": {
     "Layout/FirmwareEnd.swift": "src/firmware/me/layout/firmwareEnd.ts",
@@ -161,7 +162,18 @@
     "Packages/MEFirmware/Tests/MEFirmwareTests/LayoutMapDataTests.swift": "src/firmware/me/configuration/layoutMaps.test.ts",
     "Packages/MEFirmware/Tests/MEFirmwareTests/MIPStrapMapTests.swift": "src/firmware/me/configuration/layoutMaps.test.ts",
     "Packages/MEFirmware/Tests/MEFirmwareTests/CPUStrapMapTests.swift": "src/firmware/me/configuration/layoutMaps.test.ts",
-    "Packages/MEFirmware/Tests/MEFirmwareTests/SphyNvarMapTests.swift": "src/firmware/me/configuration/layoutMaps.test.ts"
+    "Packages/MEFirmware/Tests/MEFirmwareTests/SphyNvarMapTests.swift": "src/firmware/me/configuration/layoutMaps.test.ts",
+    "Sources/MEFirmware/Cleaning/EFSBuilder.swift": "src/firmware/me/cleaning/efsBuilder.ts",
+    "Sources/MEFirmware/Cleaning/MERegionCleaner.swift": [
+      "src/firmware/me/cleaning/meRegionCleaner.ts",
+      "src/firmware/me/cleaning/refusal.ts"
+    ],
+    "Sources/MEFirmware/Cleaning/MFSBuilder.swift": "src/firmware/me/cleaning/mfsBuilder.ts",
+    "Tests/MEFirmwareTests/MERegionCleanerTests.swift": [
+      "src/firmware/me/cleaning/meRegionCleaner.test.ts",
+      "src/firmware/me/testing/meCleaningRegions.ts"
+    ],
+    "Sources/MEFirmware/Cleaning/SensorConfiguration.swift": "src/firmware/me/cleaning/sensorConfiguration.ts"
   },
   "unported": {
     "Packages/MEFirmware/Sources/MEFirmware/Crypto/RSA.swift#BigInt.trim": "n/a — JavaScript's bigint carries the limb arithmetic (see powerMod)",
@@ -293,6 +305,8 @@
     "Packages/MEFirmware/Sources/MEFirmware/Configuration/MIPStrapMap.swift#MIPStrapMap.init": "n/a — a TypeScript record is built as an object literal; there is no initializer to port",
     "Packages/MEFirmware/Sources/MEFirmware/Configuration/SphyNvarMap.swift#SphyNvarMap.Anchor.init": "n/a — a TypeScript record is built as an object literal; there is no initializer to port",
     "Packages/MEFirmware/Sources/MEFirmware/Configuration/SphyNvarMap.swift#SphyNvarMap.Field.init": "n/a — a TypeScript record is built as an object literal; there is no initializer to port",
-    "Packages/MEFirmware/Sources/MEFirmware/Configuration/SphyNvarMap.swift#SphyNvarMap.init": "n/a — a TypeScript record is built as an object literal; there is no initializer to port"
+    "Packages/MEFirmware/Sources/MEFirmware/Configuration/SphyNvarMap.swift#SphyNvarMap.init": "n/a — a TypeScript record is built as an object literal; there is no initializer to port",
+    "Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.Outcome.init": "n/a — an object literal",
+    "Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.pageSize": "n/a — the parser's MFS_PAGE_SIZE is used"
   }
 }

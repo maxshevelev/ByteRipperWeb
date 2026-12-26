@@ -4,7 +4,11 @@ import {
   resetWindowLaunchForTesting,
   type WindowLaunch,
 } from "@/platform/desktop/desktopWindows";
-import { forgetWorkspace, forgetWorkspacesExcept } from "@/state/workspace/shellWorkspace";
+import {
+  forgetWorkspace,
+  forgetWorkspacesExcept,
+  keepCarried,
+} from "@/state/workspace/shellWorkspace";
 import {
   settleWorkspaceIdentity,
   WORKSPACE_KEY,
@@ -112,12 +116,51 @@ describe("a window closed for good", () => {
     expect((await allWorkspaceRecords()).some((one) => one.id === "w-kept")).toBe(true);
   });
 
+  it("is no record written since the launch began: a tab of this launch may have made it", async () => {
+    const began = Date.now() - 1000;
+    await recordFor("w-closed", began - 1);
+    await recordFor("w-restored", began + 1);
+    await forgetWorkspacesExcept([], began);
+    const ids = (await allWorkspaceRecords()).map((one) => one.id);
+    expect(ids).toContain("w-restored");
+    expect(ids).not.toContain("w-closed");
+  });
+
   it("is every record a launch did not name", async () => {
     await recordFor("w-restored", Date.now());
     await recordFor("w-closed", Date.now());
     await forgetWorkspacesExcept(["w-restored"]);
     const ids = (await allWorkspaceRecords()).map((one) => one.id).sort();
     expect(ids.filter((id) => id !== "w-kept")).toEqual(["w-restored"]);
+  });
+});
+
+describe("a window closed while it carries what did not open", () => {
+  beforeEach(() => {
+    freshSessionStorage();
+    sessionStorage.setItem(WORKSPACE_KEY, "w-kept");
+  });
+  afterEach(() => void forgetWorkspace("w-carrying"));
+
+  // @upstream ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.carry
+  it("keeps its record with nothing open and what it carries", async () => {
+    const unopened = [{ ...tab, panes: [undefined, tab.panes[0]] }];
+    await writeWorkspaceRecord("w-carrying", {
+      workspace: { version: 1, tab, unopened } as never,
+      leftAt: Date.now(),
+      handles: {},
+    });
+    await keepCarried("w-carrying");
+    const record = (await allWorkspaceRecords()).find((one) => one.id === "w-carrying")?.record;
+    expect(record?.workspace.tab.panes).toEqual([undefined, undefined]);
+    expect(record?.workspace.unopened).toEqual(unopened);
+  });
+
+  it("leaves a record that carries nothing as it stands", async () => {
+    await recordFor("w-carrying", Date.now());
+    await keepCarried("w-carrying");
+    const record = (await allWorkspaceRecords()).find((one) => one.id === "w-carrying")?.record;
+    expect(record?.workspace.tab.panes[0]).toEqual(tab.panes[0]);
   });
 });
 

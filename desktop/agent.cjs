@@ -34,6 +34,13 @@ function relayScript(app) {
     : path.join(__dirname, "relay.cjs");
 }
 
+/**
+ * How long the quit waits for the calls under way to answer.
+ *
+ * @web-only upstream's service ends with the app's process
+ */
+const QUIT_WAIT_MS = 1000;
+
 /** The service's code, built from the app's TypeScript; a test hands its own. */
 function builtService() {
   return require("./agent/agent-host.cjs").shellService;
@@ -66,8 +73,36 @@ function checkedCatalogue(given) {
  *   told when it changes; the built one by default
  * @param options.catalogue reads and writes the tools the pages last described (`read()`,
  *   `write(value)`), so the service answers before any window has
+ * @param options.ownTools the tools the service runs itself, here, with no window: never sent to
+ *   a page (`serviceTools`). A function is handed how such a tool asks the window holding a
+ *   document for a part of its work (`AgentRouter.internal`), and gives the tools.
+ * @param options.content the prompts and resources the service offers (`AgentServer.content`):
+ *   the review kit of the analysis server (`ReviewKitContent`); none when left out.
+ * @param options.access which of the tools of the code the account on the analysis server lets an
+ *   agent have (`AgentAccess`): `now()`, and `changed(listener)` told of each change; every one
+ *   when left out
+ * @param options.openWindow makes a dump's tab for a call no window is there to run
+ *   (`RunnerTransport.open`): with the dumps' tabs closed, beside the app tab in front
+ * @param options.closeWindow closes such a tab, given its page, once a call has left it with no
+ *   document (`RunnerTransport.close`); whether it goes
+ * @param options.pagesComing whether a dump's tab is open whose page may not have said itself yet
+ *   (`RunnerTransport.coming`)
  */
-function register(ipcMain, fromApp, app, { service = undefined, catalogue = undefined } = {}) {
+function register(
+  ipcMain,
+  fromApp,
+  app,
+  {
+    service = undefined,
+    catalogue = undefined,
+    ownTools = [],
+    content = undefined,
+    access = undefined,
+    openWindow = undefined,
+    closeWindow = undefined,
+    pagesComing = undefined,
+  } = {}
+) {
   let server;
   let address;
   let enabled = false;
@@ -111,9 +146,29 @@ function register(ipcMain, fromApp, app, { service = undefined, catalogue = unde
         const page = runners.get(runner);
         if (page !== undefined && !page.isDestroyed()) page.send("agent:cancel", id);
       },
+      // No window runs calls, the dumps' tabs closed and an app tab open: the shell makes one.
+      ...(openWindow === undefined ? {} : { open: () => openWindow() }),
+      // That tab left with nothing in it after a call goes again.
+      ...(closeWindow === undefined
+        ? {}
+        : {
+            close: (runner) => {
+              const page = runners.get(runner);
+              return page !== undefined && !page.isDestroyed() && closeWindow(page) === true;
+            },
+          }),
+      // A dump's tab whose page is not up yet: a call waits for it.
+      ...(pagesComing === undefined ? {} : { coming: () => pagesComing() }),
     },
-    changed
+    changed,
+    typeof ownTools === "function"
+      ? ownTools((tool, values, signal) => core.router.internal(tool, values, signal))
+      : ownTools,
+    { name: "byteripper", version: String(app?.getVersion?.() ?? ""), title: "ByteRipper" },
+    content,
+    access?.now()
   );
+  access?.changed((now) => core.setAccess(now));
   try {
     const kept = checkedCatalogue(catalogue?.read());
     if (kept !== undefined) core.offer(kept);
@@ -303,19 +358,28 @@ function register(ipcMain, fromApp, app, { service = undefined, catalogue = unde
       page.on("render-process-gone", forget);
       page.on("did-navigate", forget);
     }
-    core.router.said(key, { ids: runner.ids.map(String), focusedAt: runner.focusedAt });
+    core.router.said(key, {
+      ids: runner.ids.map(String),
+      focusedAt: runner.focusedAt,
+      // The Analysis Server's tab with no panel up is no window the reader is in (`Runner`).
+      ...(typeof runner.holdsReader === "boolean" ? { holdsReader: runner.holdsReader } : {}),
+      // Its restore is running: a call that may be about what it brings back waits.
+      ...(runner.restoring === true ? { restoring: true } : {}),
+    });
   });
   ipcMain.on("agent:answer", (event, id, answer) => {
-    if (fromApp(event)) core.router.answered(Number(id), answer);
+    // The window's own id: an answer is taken from the window the call was sent to alone.
+    if (fromApp(event)) core.router.answered(String(event.sender.id), Number(id), answer);
   });
   ipcMain.on("agent:failed", (event, id, how, message) => {
     if (!fromApp(event)) return;
     const kind = how === "tool" || how === "cancelled" ? how : "other";
-    core.router.failed(Number(id), kind, String(message));
+    core.router.failed(String(event.sender.id), Number(id), kind, String(message));
   });
   ipcMain.on("agent:progress", (event, id, progress, total, message) => {
     if (!fromApp(event)) return;
     core.router.progressed(
+      String(event.sender.id),
       Number(id),
       Number(progress),
       total === undefined || total === null ? undefined : Number(total),
@@ -413,8 +477,78 @@ function register(ipcMain, fromApp, app, { service = undefined, catalogue = unde
     }
   }
 
-  app.on("will-quit", () => stop());
-  return core;
+  // The quit lets the calls under way end first — the code-analysis client, closed before this,
+  // ends its own with what is known of them, a write's outcome not known among them — and their
+  // answers out, for at most `QUIT_WAIT_MS`; then it closes. A call that arrives meanwhile is
+  // refused with the words that it was not carried out (`refuseCalls`). A connection torn at once
+  // would leave its client to guess whether a write was carried out, so each is ended (`end`) and
+  // given what is left of the second to write out what it holds — a named pipe drops an unwritten
+  // tail when it is destroyed — before `stop` destroys what is still open.
+  //
+  // A quit asked again while the first waits — a second Exit, the system's own quit — is held
+  // (`preventDefault`) and the first goes on: torn there, its connections would lose the answers
+  // it waits to write out. Only the first one's `finally` stops without waiting and quits again,
+  // and that quit is let through, whatever came between: an error in the wait, an update waiting
+  // for the quit (`update.cjs` runs it on `quit`), a third quit or a fourth.
+  let quitting = false;
+  let quitDone = false;
+  app.on("will-quit", (event) => {
+    if (quitDone) return;
+    if (quitting) {
+      event.preventDefault();
+      return;
+    }
+    if (sockets.size === 0) {
+      quitDone = true;
+      stop();
+      return;
+    }
+    quitting = true;
+    event.preventDefault();
+    const deadline = Date.now() + QUIT_WAIT_MS;
+    const timer = (resolve) => setTimeout(resolve, Math.max(0, deadline - Date.now()));
+    const timers = [];
+    const until = () =>
+      new Promise((resolve) => {
+        timers.push(timer(resolve));
+      });
+    void (async () => {
+      try {
+        // No new connection meanwhile, and no new call. Inside the `try`, as all that could throw
+        // is: a quit held without its `finally` would hold every quit after it.
+        enabled = false;
+        server?.close();
+        core.host.refuseCalls();
+        await Promise.race([core.host.waitUntilIdle(), until()]);
+        const open = [...sockets.values()].filter((socket) => !socket.destroyed);
+        await Promise.race([
+          Promise.all(
+            open.map(
+              (socket) =>
+                new Promise((resolve) => {
+                  socket.once("close", resolve);
+                  socket.end();
+                })
+            )
+          ),
+          until(),
+        ]);
+      } finally {
+        for (const one of timers) clearTimeout(one);
+        quitDone = true;
+        stop();
+        app.quit();
+      }
+    })().catch((error) => console.error("The agent service's end:", error));
+  });
+  return {
+    ...core,
+    /** `page` is going, or stays after all: calls are sent to it no more, or again. */
+    leaves(page, going) {
+      if (going) core.router.leaves(String(page.id));
+      else core.router.stays(String(page.id));
+    },
+  };
 }
 
 module.exports = { register, expand, checkedCatalogue };

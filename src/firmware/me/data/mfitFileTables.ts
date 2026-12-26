@@ -262,7 +262,7 @@ export function holdsOnlyUnwrittenMetadata(area: Uint8Array): boolean {
  *
  * @upstream Packages/MEFirmware/Sources/MEFirmware/Data/MFITFileTableData.swift#MFITFileTables.candidates
  */
-function mfitCandidates(options: {
+export function mfitCandidates(options: {
   readonly from?: readonly MFITFileTable[];
   readonly dictionary: number;
   readonly revision: number;

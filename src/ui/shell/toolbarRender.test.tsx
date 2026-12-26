@@ -1,8 +1,13 @@
 import type React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { installDesktopOwnWindowsForTesting } from "@/platform/desktop/desktopWindows";
 import { agentService } from "@/state/agent/agentService";
-import { Toolbar } from "@/ui/shell/Toolbar";
+import { codeAnalysisStore, stopFollowingCodeAnalysis } from "@/state/codeAnalysisStore";
+import { EMPTY_DOCK } from "@/state/fragmentDock";
+import { closePart, openPart, workspaceStore } from "@/state/workspaceStore";
+import { analysisServerItem, Toolbar } from "@/ui/shell/Toolbar";
+import { TOOLBAR_COMMANDS } from "@/ui/shell/toolbarState";
 
 /**
  * The bar as it is drawn, not only as its model answers: a button that the model
@@ -28,6 +33,28 @@ describe("the toolbar on an empty window", () => {
   });
 });
 
+describe("the toolbar with a panel up over a window with no file", () => {
+  /**
+   * The panel has a map of its own, so the toggle is live: it shows and hides the panel's map.
+   *
+   * @upstream ByteRipperTests/FragmentMinimapTests.swift#FragmentMinimapTests.testTheToggleShowsTheStateOfTheMapInFront
+   */
+  it("draws the minimap toggle live", () => {
+    const part = openPart(new Uint8Array(0x40), "part.bin");
+    try {
+      const state = workspaceStore.getSnapshot();
+      expect(state.panes.a ?? state.panes.b).toBeUndefined();
+      const html = renderToStaticMarkup(<Toolbar {...props} />);
+      const button = html.match(/<button[^>]*aria-label="Toggle Minimap"[^>]*>/)?.[0];
+      expect(button).toBeDefined();
+      expect(button).not.toContain("disabled");
+    } finally {
+      closePart(part);
+      workspaceStore.update((state) => ({ ...state, parts: {}, dock: EMPTY_DOCK }));
+    }
+  });
+});
+
 describe("the Agent button", () => {
   // The dot sits on the Agent button while the service is active, and is gone otherwise.
   // @upstream ByteRipperTests/AgentUITests.swift#AgentUITests.testTheActivityBadgeBlinksOnTheAgentButton
@@ -45,6 +72,83 @@ describe("the Agent button", () => {
       expect(agentButton()).toContain('class="agent-activity-badge"');
     } finally {
       agentService.store.update(() => before);
+    }
+  });
+});
+
+describe("the analysis server's cloud", () => {
+  /** The cloud's button, as the bar draws it. */
+  const cloudButton = () =>
+    renderToStaticMarkup(<Toolbar {...props} />).match(
+      /<button[^>]*class="toolbar-icon toolbar-server[^"]*"[^>]*>/
+    )?.[0];
+
+  // A button named by its tooltip, whose click the shell relays to the page as a command.
+  // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheCloudOpensTheAnalysisServerTab
+  // @upstream-differs a page rendered to markup is not clicked: the button, its name and the
+  // command it sends are checked here, what opens in `analysisServerView.test.tsx`
+  it("is a button, drawn while a server is chosen and gone in a browser", () => {
+    try {
+      expect(cloudButton()).toBeUndefined();
+      codeAnalysisStore.update(() => ({
+        available: true,
+        status: {
+          state: { kind: "connected", store: "s1" },
+          doubtful: true,
+          serverHasNoHeartbeat: false,
+          hasMirror: true,
+          agentAccess: { kind: "earlier" },
+        },
+        settings: {
+          serverAddress: "http://127.0.0.1:8765",
+          tokenKept: true,
+          tokenCanBeKept: true,
+        },
+        changes: 0,
+        changedModules: undefined,
+      }));
+      const button = cloudButton();
+      expect(button).toContain("is-caution");
+      expect(button).toContain('data-symbol="exclamationmark.icloud"');
+      const label = button?.match(/aria-label="([^"]*)"/)?.[1];
+      expect(label).toBe("The analysis server&#x27;s heartbeat is late: http://127.0.0.1:8765");
+      expect(button).toContain(`title="${label}"`);
+      expect(TOOLBAR_COMMANDS).toContain("analysisServer");
+
+      codeAnalysisStore.update((now) => ({
+        ...now,
+        status: { ...(now.status as NonNullable<typeof now.status>), state: { kind: "local" } },
+      }));
+      expect(cloudButton()).toBeUndefined();
+    } finally {
+      stopFollowingCodeAnalysis();
+    }
+  });
+});
+
+describe("Window ▸ Analysis Server", () => {
+  // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.build
+  // @upstream-differs the shell's alone: a browser reads no server
+  it("stands in the shell's menu and opens the tab, and is not in a browser's", () => {
+    const asked: string[] = [];
+    try {
+      installDesktopOwnWindowsForTesting({
+        open: (kind: string) => asked.push(kind),
+        onShow: () => () => undefined,
+        close: () => undefined,
+      } as never);
+      const [item, ...more] = analysisServerItem();
+      expect(more).toEqual([]);
+      expect(item).toMatchObject({
+        label: "Analysis Server",
+        command: "menu.window.analysis-server",
+      });
+      (item as { onSelect: () => void }).onSelect();
+      expect(asked).toEqual(["analysisServer"]);
+      installDesktopOwnWindowsForTesting(null);
+      expect(analysisServerItem()).toEqual([]);
+    } finally {
+      installDesktopOwnWindowsForTesting();
     }
   });
 });

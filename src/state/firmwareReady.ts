@@ -1,6 +1,7 @@
 import { AgentToolError } from "@/core/agent/agentTool";
 import {
   ensurePaneFirmware,
+  firmwareDeliveryFailed,
   firmwareFor,
   firmwareStore,
   settleFirmwareChanges,
@@ -22,11 +23,12 @@ export async function readyFirmware(pane: PaneId): Promise<void> {
   await ensurePaneFirmware(pane);
   // What the agent wrote a moment ago is in the tree it is about to ask.
   await settleFirmwareChanges(pane);
+  if (firmwareDeliveryFailed(pane)) {
+    throw new AgentToolError("The document's latest changes could not be read. Try again.");
+  }
   await new Promise<void>((resolve) => {
-    const settled = () => {
-      const status = firmwareFor(pane)?.status;
-      return status === "ready" || status === "failed";
-    };
+    // No state at all is an end too: the tree was closed while it was waited for.
+    const settled = () => firmwareFor(pane)?.status !== "parsing";
     if (settled()) {
       resolve();
       return;
@@ -38,9 +40,12 @@ export async function readyFirmware(pane: PaneId): Promise<void> {
     });
   });
   const held = firmwareFor(pane);
-  if (held?.status !== "ready") {
+  if (held === undefined) {
+    throw new AgentToolError("The document was closed before the tree answered.");
+  }
+  if (held.status !== "ready") {
     throw new AgentToolError(
-      held?.problem === undefined
+      held.problem === undefined
         ? "This document's firmware structure could not be read."
         : `This document's firmware structure could not be read: ${held.problem}`
     );

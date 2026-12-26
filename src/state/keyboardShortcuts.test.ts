@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MenuCommandID } from "@/core/keyBindings/shortcutCatalog";
 import { type DesktopFiles, installDesktopFilesForTesting } from "@/platform/desktop/desktopFiles";
+import { installDesktopOwnWindowsForTesting } from "@/platform/desktop/desktopWindows";
 import {
   forgetShortcutBindings,
+  menuOrder,
   shortcutConventions,
   shortcutLabel,
 } from "@/state/keyboardShortcuts";
@@ -40,5 +42,16 @@ describe("the Default profile's keys by edition", () => {
     expect(shortcutLabel(MenuCommandID.goTo)).toBe("Ctrl+L");
     expect(shortcutLabel(MenuCommandID.findNext)).toBe("Ctrl+G");
     expect(shortcutLabel(MenuCommandID.compareWith)).toBe("Ctrl+Alt+O");
+  });
+});
+
+describe("the commands of a window of the app's own", () => {
+  afterEach(() => installDesktopOwnWindowsForTesting());
+
+  it("list the Analysis Server tab in the shell alone", () => {
+    installDesktopOwnWindowsForTesting(null);
+    expect(menuOrder()).not.toContain(MenuCommandID.analysisServer);
+    installDesktopOwnWindowsForTesting({} as never);
+    expect(menuOrder()).toContain(MenuCommandID.analysisServer);
   });
 });

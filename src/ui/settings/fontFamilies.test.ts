@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { hexFontStack, MONOSPACE_STACK } from "@/render/hexGrid/fontMetrics";
 import {
+  allFontFamilies,
   MONOSPACED_CANDIDATES,
   monospacedFontFamilies,
   type TextWidth,
@@ -68,5 +69,13 @@ describe("the font a family draws with", () => {
 
   it("cannot be broken out of by a quote in the name", () => {
     expect(hexFontStack('Evil", serif')).toBe(`"Evil, serif", ${MONOSPACE_STACK}`);
+  });
+});
+
+describe("the comment font's families", () => {
+  it("lists every family the machine has, sorted, proportional ones too", () => {
+    const width = machine({ Georgia: { narrow: 4, wide: 14 }, Menlo: { narrow: 8, wide: 8 } });
+    expect(allFontFamilies(width)).toEqual(["Georgia", "Menlo"]);
+    expect(allFontFamilies(undefined)).toEqual([]);
   });
 });

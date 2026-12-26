@@ -2,7 +2,12 @@ import { BYTES_PER_ROW } from "@/core/document/rowWidth";
 import { selection as makeSelection } from "@/core/document/selectionModel";
 import { NavigationHistory } from "@/core/navigation/navigationHistory";
 import type { SessionView } from "@/core/session/sessionView";
-import { desktopOwnWindows, desktopWindowFocus } from "@/platform/desktop/desktopWindows";
+import {
+  desktopOwnWindows,
+  desktopWindowFocus,
+  tabHoldsFiles,
+} from "@/platform/desktop/desktopWindows";
+import { focusedCodePane } from "@/state/focusedCodePane";
 import { notesCameBack, notesCameForward, notesCourierPage } from "@/state/notesNavigation";
 import { createStore } from "@/state/store";
 import {
@@ -135,14 +140,14 @@ export const samePlace = (left: NavigationPlace, right: NavigationPlace): boolea
     );
   });
 
-/** @upstream ByteRipperApp/Window/WindowViewModel.swift#WindowViewModel.navigationHistory */
+/** @upstream ByteRipperApp/Navigation/TabHistory.swift#TabHistory.places */
 export const navigationHistory = new NavigationHistory<NavigationPlace>(samePlace);
 
 /**
  * True while Back or Forward is putting a place back: what that moves is not a step of its
  * own.
  *
- * @upstream ByteRipperApp/Window/WindowViewModel.swift#WindowViewModel.isWalkingHistory
+ * @upstream ByteRipperApp/Navigation/TabHistory.swift#TabHistory.isWalking
  */
 let walking = false;
 export const isWalkingHistory = (): boolean => walking;
@@ -151,7 +156,7 @@ export const isWalkingHistory = (): boolean => walking;
  * The place the reader stands on was come to by a click on a row of a tool's table. The next
  * place recorded is marked as a step of that table too.
  *
- * @upstream ByteRipperApp/Window/WindowViewModel.swift#WindowViewModel.arrivedByToolStep
+ * @upstream ByteRipperApp/Navigation/TabHistory.swift#TabHistory.arrivedByToolStep
  */
 let arrivedByToolStep = false;
 
@@ -173,7 +178,7 @@ const changed = (): void => navigationStore.update((state) => ({ version: state.
  * Where `pane` stands: its selection and the first byte on screen — and, in a comparison, the
  * other pane's selection too, since a jump moves both.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.navigationPlace
+ * @upstream ByteRipperApp/Navigation/TabHistory.swift#TabHistory.navigationPlace
  */
 export function navigationPlaceOf(pane: PaneId): NavigationPlace {
   const panes: PaneId[] = [pane];
@@ -201,7 +206,8 @@ export function navigationPlaceOf(pane: PaneId): NavigationPlace {
  * A place can be gone back to while every pane it names is still in this tab and still holds
  * the document it was in.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.isReachable
+ * @upstream ByteRipperApp/Navigation/TabHistory.swift#TabHistory.isReachable
+ * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.isShowing
  */
 export const isReachable = (place: NavigationPlace): boolean =>
   place.isNotes === true
@@ -227,7 +233,7 @@ export function forgetCaretOnScreen(pane: PaneId): void {
  * A jump is about to move `pane`: the place it leaves goes into the history. Called by every
  * jump the app makes on the user's behalf — and by nothing the caret does a row at a time.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.recordJump
+ * @upstream ByteRipperApp/Navigation/TabHistory.swift#TabHistory.recordJump
  */
 export function recordJump(
   pane: PaneId,
@@ -250,7 +256,7 @@ export function recordJump(
  * A card of the Annotations panel is about to take the reader to its place: Back goes to the panel
  * again.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.recordStepFromNotes
+ * @upstream ByteRipperApp/Navigation/TabHistory.swift#TabHistory.recordStepFromNotes
  */
 export function recordStepFromNotes(): void {
   if (walking) return;
@@ -263,7 +269,7 @@ export function recordStepFromNotes(): void {
  * The Annotations panel shown after a step out of `pane` — a note made on it: the place left is
  * where Back returns to.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.showNotesWindow
+ * @upstream ByteRipperApp/Window/SurfaceHost.swift#SurfaceHost.showNotesWindow
  */
 export function showNotesLeaving(pane: PaneId): void {
   // A tab of its own in the shell: the place left is the tab's Back stop, as upstream's window
@@ -300,15 +306,24 @@ const frontPaneId = (): PaneId => paneInFront();
 /**
  * Whether Back has somewhere to go from where the reader stands.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.canNavigateBack
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.canNavigateBack
+ * @upstream ByteRipperApp/Navigation/TabHistory.swift#TabHistory.canGoBack
  */
 export function canNavigateBack(): boolean {
+  if (focusedCodePane()?.canGoBack === true) return true;
   const pane = frontPaneId();
-  return (
-    (paneState(pane) !== undefined || notesAreUp()) &&
-    navigationHistory.canGoBack(placeNow(pane), isReachable)
-  );
+  return canStandOn(pane) && navigationHistory.canGoBack(placeNow(pane), isReachable);
 }
+
+/**
+ * Whether Back and Forward are answered with the reader on `pane`: a pane with a document, the
+ * Annotations panel — or, in a tab with no files of its own, no pane at all: every panel folded,
+ * Back raises the one it comes to.
+ *
+ * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.canNavigate
+ */
+const canStandOn = (pane: PaneId): boolean =>
+  paneState(pane) !== undefined || notesAreUp() || !tabHoldsFiles();
 
 /** Whether the Annotations panel is the place the reader stands on. */
 const notesAreUp = (): boolean => notesPanelIsUp(workspaceStore.getSnapshot());
@@ -317,13 +332,14 @@ const notesAreUp = (): boolean => notesPanelIsUp(workspaceStore.getSnapshot());
 const placeNow = (pane: PaneId): NavigationPlace =>
   notesAreUp() ? NOTES_PLACE : navigationPlaceOf(pane);
 
-/** @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.canNavigateForward */
+/**
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.canNavigateForward
+ * @upstream ByteRipperApp/Navigation/TabHistory.swift#TabHistory.canGoForward
+ */
 export function canNavigateForward(): boolean {
+  if (focusedCodePane()?.canGoForward === true) return true;
   const pane = frontPaneId();
-  return (
-    (paneState(pane) !== undefined || notesAreUp()) &&
-    navigationHistory.canGoForward(placeNow(pane), isReachable)
-  );
+  return canStandOn(pane) && navigationHistory.canGoForward(placeNow(pane), isReachable);
 }
 
 /** Where the reader stands, with how it was come to. */
@@ -335,9 +351,17 @@ const currentPlace = (): NavigationPlace => ({
 /**
  * View ▸ Back: the place the last jump left.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.navigateBack
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.navigateBack
+ * @upstream ByteRipperApp/Navigation/TabHistory.swift#TabHistory.goBack
  */
 export function navigateBack(): void {
+  // In a code screen Back walks the code's own jumps first — a call followed — and the tab's
+  // places after them.
+  const code = focusedCodePane();
+  if (code?.canGoBack === true) {
+    code.goBack();
+    return;
+  }
   const current = currentPlace();
   const place = navigationHistory.goBack(current, isReachable);
   if (place === undefined) return;
@@ -353,9 +377,15 @@ export function navigateBack(): void {
 /**
  * View ▸ Forward: the place Back left.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.navigateForward
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.navigateForward
+ * @upstream ByteRipperApp/Navigation/TabHistory.swift#TabHistory.goForward
  */
 export function navigateForward(): void {
+  const code = focusedCodePane();
+  if (code?.canGoForward === true) {
+    code.goForward();
+    return;
+  }
   const current = currentPlace();
   const place = navigationHistory.goForward(current, isReachable);
   if (place === undefined) return;
@@ -400,7 +430,7 @@ function parkedStop(place: NavigationPlace): { readonly page: string; readonly t
  * tab brought forward and put on it. Back came — so this tab's Forward goes to the Annotations
  * again; or Forward came — so its Back does.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.arriveFromNotes
+ * @upstream ByteRipperApp/Navigation/TabHistory.swift#TabHistory.arriveFromNotes
  */
 export function arriveFromNotes(token: string, back: boolean): void {
   desktopWindowFocus()?.();
@@ -418,7 +448,7 @@ export function arriveFromNotes(token: string, back: boolean): void {
  * place in the tab's own panes — the selections as they were and the view scrolled where it
  * was.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.go
+ * @upstream ByteRipperApp/Navigation/TabHistory.swift#TabHistory.go
  */
 function go(place: NavigationPlace): void {
   if (place.isNotes === true) {
@@ -465,8 +495,13 @@ function go(place: NavigationPlace): void {
   changed();
 }
 
-/** The dump is found in the document: a pane says which one it is (`data-pane`). */
-function focusDump(pane: PaneId): void {
+/**
+ * Gives `pane`'s dump the keyboard. The dump is found in the document: a pane says which one it is
+ * (`data-pane`).
+ *
+ * @upstream ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.focusHexView
+ */
+export function focusDump(pane: PaneId): void {
   if (typeof document === "undefined") return;
   const dump = document.querySelector(`.hex-pane[data-pane="${pane}"] .hex-scroller`);
   if (dump instanceof HTMLElement) dump.focus();

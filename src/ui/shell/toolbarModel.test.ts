@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  appTabToolbarItems,
   identicalBadgeAfter,
   paneLayoutOffer,
   TOOLBAR_DEFAULT_ITEMS,
@@ -13,7 +14,8 @@ import {
 const context = (overrides: Partial<ToolbarContext> = {}): ToolbarContext => ({
   activeOpen: false,
   comparison: false,
-  windowOpen: false,
+  minimapAllowed: true,
+  toolsAllowed: true,
   navigation: { previousDifference: false, nextDifference: false },
   history: { back: false, forward: false },
   ...overrides,
@@ -160,7 +162,15 @@ describe("what each item can do", () => {
   // @upstream ByteRipperTests/MinimapTests.swift#MinimapTests.testViewMenuCarriesTheMinimapToggle
   it("greys the minimap toggle out with no file open", () => {
     expect(toolbarItemEnabled("toggleMinimap", context())).toBe(false);
-    expect(toolbarItemEnabled("toggleMinimap", context({ windowOpen: true }))).toBe(true);
+    expect(toolbarItemEnabled("toggleMinimap", context({ activeOpen: true }))).toBe(true);
+  });
+
+  // A code screen has no map: the toggle is grey over one.
+  // @upstream ByteRipperTests/FragmentMinimapTests.swift#FragmentMinimapTests.testTheToggleShowsTheStateOfTheMapInFront
+  it("greys the minimap toggle out over a code screen", () => {
+    expect(
+      toolbarItemEnabled("toggleMinimap", context({ activeOpen: true, minimapAllowed: false }))
+    ).toBe(false);
   });
 
   // @upstream ByteRipperTests/ToolbarValidationTests.swift#ToolbarValidationTests.testTheArrowsFollowTheCaretsPositionInTheComparison
@@ -201,6 +211,70 @@ describe("the Agent button", () => {
     const at = items.indexOf("agentWindow");
     expect(items.slice(at - 2, at + 3)).toEqual([
       "help",
+      "space",
+      "agentWindow",
+      "space",
+      "paneLayout",
+    ]);
+  });
+});
+
+describe("the analysis server's cloud", () => {
+  // Right after the help book while a server is chosen, before the Agent button when that is
+  // there too — on a dump's tab and on a tab of the app's own alike — and gone with the server.
+  // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheCloudStandsBetweenHelpAndTheAgentButton
+  // @upstream-differs the items worked out for each state, where upstream inserts the item into a
+  // toolbar on screen; that every item fits the window's opening width is not measured here
+  it("stands between the help book and the Agent button", () => {
+    const right = (ids: readonly string[]): string[] => ids.slice(ids.indexOf("help"));
+    const appTab = (agent: boolean, server: boolean): string[] =>
+      right(appTabToolbarItems(agent, true, server).map((one) => one.id));
+
+    expect(appTab(true, false).slice(0, 3)).toEqual(["help", "space", "agentWindow"]);
+    expect(appTab(true, true).slice(0, 5)).toEqual([
+      "help",
+      "space",
+      "analysisServer",
+      "space",
+      "agentWindow",
+    ]);
+    expect(appTab(false, true).slice(0, 3)).toEqual(["help", "space", "analysisServer"]);
+    expect(appTab(false, true)).not.toContain("agentWindow");
+    expect(
+      appTabToolbarItems(false, false, true).find((one) => one.id === "analysisServer")?.enabled
+    ).toBe(true);
+
+    // Over its dock the same bar acts on the panel in front, and Tools not on a code screen.
+    // @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.validateToolbarItem
+    const acting = (pane: ToolbarContext) =>
+      appTabToolbarItems(false, true, true, pane)
+        .filter((one) => one.enabled && one.id !== "space" && one.id !== "flexibleSpace")
+        .map((one) => one.id);
+    const always = ["historyNavigation", "notes", "help", "analysisServer"];
+    expect(acting(context())).toEqual(always);
+    expect(acting(context({ activeOpen: true }))).toEqual([
+      "tools",
+      "historyNavigation",
+      "goTo",
+      "find",
+      "segments",
+      ...always.slice(1),
+    ]);
+    expect(acting(context({ activeOpen: true, toolsAllowed: false }))).not.toContain("tools");
+
+    expect(toolbarItems(false, false)).not.toContain("analysisServer");
+    const main = toolbarItems(false, false, false, false, true);
+    expect(right(main).slice(0, 5)).toEqual([
+      "help",
+      "space",
+      "analysisServer",
+      "space",
+      "paneLayout",
+    ]);
+    expect(right(toolbarItems(false, false, true, false, true)).slice(0, 7)).toEqual([
+      "help",
+      "space",
+      "analysisServer",
       "space",
       "agentWindow",
       "space",

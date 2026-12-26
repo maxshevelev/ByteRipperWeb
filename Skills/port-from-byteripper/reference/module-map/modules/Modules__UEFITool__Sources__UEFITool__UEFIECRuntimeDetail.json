@@ -1,0 +1,13 @@
+{
+  "swift": "Modules/UEFITool/Sources/UEFITool/UEFIECRuntimeDetail",
+  "web": [
+    "src/tools/uefi"
+  ],
+  "status": "ported",
+  "note": [
+    "An EC chip read's run-time data decoded through the module's published review (G141, step 8k3): the review's values and logs laid out as the UEFI tree's run-time data tables, each (i) the review's words with its links to the code (src/tools/uefi/uefiECRuntimeDetail.ts, over the decoder in src/core/codeAnalysis/ecFlashDataDecoder.ts). Where the built-in parser reads the chip read, its tables (uefiECRuntimeTables.ts) take the review's links, by each row's area. The review is read in the page through the tools' seam (CodeAnalyses.object); a browser reads none, so its tables are the built-in parser's alone. Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md)."
+  ],
+  "files": {
+    "Modules/UEFITool/Sources/UEFITool/UEFIECRuntimeDetail.swift": "src/tools/uefi/uefiECRuntimeDetail.ts"
+  }
+}

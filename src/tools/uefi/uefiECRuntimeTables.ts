@@ -15,7 +15,7 @@ import { type ECRuntimeReport, ecRuntimeReport } from "@/firmware/ecRuntimeData/
 import type { ImageReader } from "@/firmware/imageReader";
 import type { UEFIImage } from "@/firmware/uefi/uefiImage";
 import type { UEFINode } from "@/firmware/uefi/uefiNode";
-import type { DetailTable } from "@/tools/toolDetail";
+import type { DetailTable, DetailTableLink } from "@/tools/toolDetail";
 
 /**
  * An EC chip read's run-time data as the detail shows it, read by the built-in parser
@@ -29,9 +29,12 @@ import type { DetailTable } from "@/tools/toolDetail";
  * several; `started` is what the image's own byte says.
  *
  * @upstream Packages/ECRuntimeTables/Sources/ECRuntimeTables/ECRuntimeTables.swift#ECRuntimeTables
+ * With a published review of the module, each row's (i) also lists the code that writes and
+ * reads the area (`links`, by the area's address). Every row says which area it is
+ * (`linkAddresses`), so that links read later can be put on the tables the worker laid out
+ * (`withECRuntimeLinks`).
+ *
  * @upstream Packages/ECRuntimeTables/Sources/ECRuntimeTables/ECRuntimeTables.swift#ECRuntimeTables.tables
- * @upstream-differs no `links`: they are the code a published review names, which the web has no
- * analysis for
  */
 // help: panel.uefi.ec-runtime-data
 export function ecRuntimeTables(
@@ -39,7 +42,8 @@ export function ecRuntimeTables(
   started: boolean | undefined,
   language: AppLanguage,
   only?: ECAreaKind | undefined,
-  at?: number | undefined
+  at?: number | undefined,
+  links: ReadonlyMap<number, readonly DetailTableLink[]> = new Map()
 ): DetailTable[] {
   const report = ecRuntimeReport(runtime, only === undefined ? started : undefined, language);
   const values = report.values.filter(
@@ -64,24 +68,60 @@ export function ecRuntimeTables(
         identifier: value.name,
         text: value.explanation.join("\n\n"),
         buttonName: LIn("What the value means", language),
+        links: value.kind === ECAreaKind.unknown ? [] : (links.get(value.address) ?? []),
       })),
       infoColumn: 0,
       wrapColumn: 2,
+      linkAddresses: values.map((value) =>
+        value.kind === ECAreaKind.unknown ? undefined : value.address
+      ),
     });
   }
-  if (only === undefined || only === ECAreaKind.eventLog)
-    tables.push(ecRuntimeLogTable(report, language));
+  if (only === undefined || only === ECAreaKind.eventLog) {
+    const log = ecRuntimeLogTable(report, links.get(ECRuntimeLayout.eventLog) ?? [], language);
+    tables.push({ ...log, linkAddresses: log.rows.map(() => ECRuntimeLayout.eventLog) });
+  }
   return tables;
+}
+
+/**
+ * A run-time data table of the built-in parser's with the review's links on each row's (i), by
+ * the address of the area the row is (`links`); a table that says no areas is as it was.
+ *
+ * @upstream Packages/ECRuntimeTables/Sources/ECRuntimeTables/ECRuntimeTables.swift#ECRuntimeTables.tables
+ * @upstream-differs the links put on a table already laid out — the worker's — where upstream lays
+ * it out with them
+ */
+export function withECRuntimeLinks(
+  table: DetailTable,
+  links: ReadonlyMap<number, readonly DetailTableLink[]>
+): DetailTable {
+  const addresses = table.linkAddresses;
+  if (addresses === undefined || table.rowInfo === undefined) return table;
+  return {
+    ...table,
+    rowInfo: table.rowInfo.map((info, row) => {
+      const address = addresses[row];
+      return info === undefined || address === undefined
+        ? info
+        : { ...info, links: links.get(address) ?? [] };
+    }),
+  };
 }
 
 /**
  * The event log, a row per written record, oldest first: its number, the event's code
  * in bold with its (i), what it means in grey, and the temperatures recorded with it.
- * The note under it says how full the log is and what is wrong with it.
+ * The note under it says how full the log is and what is wrong with it. Each event's (i) lists
+ * `links`: the code that writes and reads the log.
  *
  * @upstream Packages/ECRuntimeTables/Sources/ECRuntimeTables/ECRuntimeTables.swift#ECRuntimeTables.logTable
  */
-export function ecRuntimeLogTable(report: ECRuntimeReport, language: AppLanguage): DetailTable {
+export function ecRuntimeLogTable(
+  report: ECRuntimeReport,
+  links: readonly DetailTableLink[],
+  language: AppLanguage
+): DetailTable {
   // @upstream Packages/ECRuntimeTables/Sources/ECRuntimeTables/ECRuntimeTables.swift#ECRuntimeTables.hex
   const eventLog = `0x${ECRuntimeLayout.eventLog.toString(16).toUpperCase()}`;
   return {
@@ -100,6 +140,7 @@ export function ecRuntimeLogTable(report: ECRuntimeReport, language: AppLanguage
       identifier: event.code,
       text: event.explanation.join("\n\n"),
       buttonName: LIn("What the event means", language),
+      links,
     })),
     infoColumn: 1,
     // What an event means can run to a sentence: it wraps, and the table stays within

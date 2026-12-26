@@ -37,6 +37,8 @@ export type NoticeGlyph =
   | "copySummary"
   /** And as a picture: the Copy Screenshot button's. */
   | "copyScreenshot"
+  /** The ME region was returned to its factory state: Clear ME's. */
+  | "cleaned"
   /** A help page's address went to the clipboard: a link's sign (G65). */
   | "linkCopied"
   /**
@@ -121,7 +123,7 @@ function clearFade(): void {
  *
  * @upstream ByteRipperApp/Window/TransientNoticeView.swift#TransientNoticePresenter.show
  * @upstream ByteRipperApp/Window/TransientNoticeView.swift#TransientNoticeView.present
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.showNotice
+ * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.showNotice
  */
 export function showNotice(glyph: NoticeGlyph, lines: readonly string[]): void {
   dismissNotice(false);
@@ -172,9 +174,9 @@ export function dismissNotice(animated = true): void {
  * this the difference between "the next one" and "the first one, again" is
  * invisible.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.showWrapNotice
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.wrapForwardGlyph
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.wrapBackwardGlyph
+ * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.showWrapNotice
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/SearchWrapSigns.swift#SearchWrapSigns.forward
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/SearchWrapSigns.swift#SearchWrapSigns.backward
  * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/SearchWrapSigns.swift#SearchWrapSigns.sign
  */
 export function showWrapNotice(direction: "forward" | "backward"): void {

@@ -172,6 +172,26 @@ describe("write", () => {
     expect(await bytesOf(0, 1)).toEqual([0xaa]);
   });
 
+  it("writes nothing when the file changes after the bytes `expect` names were read", async () => {
+    open([1, 2, 3, 4]);
+    service.setEditsAllowed(true);
+    const document = paneState("a")?.document;
+    if (document === undefined) throw new Error("no file is open");
+    const read = document.read.bind(document);
+    let typed = false;
+    document.read = async (at, length) => {
+      const found = await read(at, length);
+      if (!typed) {
+        typed = true;
+        await document.overwrite(0, Uint8Array.of(9));
+      }
+      return found;
+    };
+    const refused = await call("write", { offset: 0, bytes: "AA", label: "X", expect: "01" });
+    expect(refused.text).toContain("The file was changed in the meantime.");
+    expect(await bytesOf(0, 1)).toEqual([9]);
+  });
+
   // @upstream ByteRipperTests/AgentEditToolsTests.swift#AgentEditToolsTests.testWritesThatWouldResizeOrAreNotHexAreRefused
   it("refuses what would resize the file, what is not hex and what has no label", async () => {
     open([1, 2, 3, 4]);

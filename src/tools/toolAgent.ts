@@ -15,7 +15,7 @@ import type { ToolTransaction } from "@/tools/toolTransaction";
  * panel — field labels the panel builds with it — come out in English too: the app runs every
  * query under the English override.
  *
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentQuery
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolAgent.swift#ToolAgentQuery
  */
 
 /**
@@ -23,7 +23,7 @@ import type { ToolTransaction } from "@/tools/toolTransaction";
  * in and whatever the panel there is showing. A pane's reads and its shared parse are the pane's
  * own, so a host that names the pane is all a query needs.
  *
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolHost.swift#ToolReadHost
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolReadHost.swift#ToolReadHost
  * @upstream-differs a pane's id: the stores that hold a pane's parse are keyed by it, and a
  * background document is a part no dock shows
  */
@@ -49,14 +49,14 @@ export interface ToolReadHost {
  * against a read host for the document the agent names. The app adds the `document` argument
  * itself; a query's own schema names only its own arguments.
  *
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentQuery
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentQuery.name
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentQuery.title
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentQuery.description
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentQuery.properties
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentQuery.required
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentQuery.run
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentQuery.init
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolAgent.swift#ToolAgentQuery
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolAgent.swift#ToolAgentQuery.name
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolAgent.swift#ToolAgentQuery.title
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolAgent.swift#ToolAgentQuery.description
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolAgent.swift#ToolAgentQuery.properties
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolAgent.swift#ToolAgentQuery.required
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolAgent.swift#ToolAgentQuery.run
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolAgent.swift#ToolAgentQuery.init
  */
 export interface ToolAgentQuery {
   readonly name: string;
@@ -74,14 +74,14 @@ export interface ToolAgentQuery {
  * what makes an entry in one dump the same entry in another. The app adds both document arguments —
  * `document` and `against` — and hands the query a read host for each.
  *
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentComparison
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentComparison.name
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentComparison.title
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentComparison.description
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentComparison.properties
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentComparison.required
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentComparison.run
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentComparison.init
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolAgent.swift#ToolAgentComparison
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolAgent.swift#ToolAgentComparison.name
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolAgent.swift#ToolAgentComparison.title
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolAgent.swift#ToolAgentComparison.description
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolAgent.swift#ToolAgentComparison.properties
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolAgent.swift#ToolAgentComparison.required
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolAgent.swift#ToolAgentComparison.run
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolAgent.swift#ToolAgentComparison.init
  */
 export interface ToolAgentComparison {
   readonly name: string;
@@ -101,11 +101,11 @@ export interface ToolAgentComparison {
  * What an edit comes to: the writes, and what the module has to say about them beyond the bytes —
  * where a component went, what it replaced, what moved.
  *
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentEdit.Change
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentEdit.Change.transaction
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentEdit.Change.undoDetail
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentEdit.Change.report
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentEdit.Change.init
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolAgent.swift#ToolAgentEdit.Change
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolAgent.swift#ToolAgentEdit.Change.transaction
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolAgent.swift#ToolAgentEdit.Change.undoDetail
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolAgent.swift#ToolAgentEdit.Change.report
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolAgent.swift#ToolAgentEdit.Change.init
  */
 export interface ToolAgentChange {
   readonly transaction: ToolTransaction;
@@ -122,15 +122,15 @@ export interface ToolAgentChange {
  * switch on, only to a document in a pane, as one undo step — so a module cannot write on an
  * agent's behalf by any other door. Throw to refuse, with a sentence the model can act on.
  *
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentEdit
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentEdit.name
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentEdit.title
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentEdit.description
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentEdit.properties
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentEdit.required
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentEdit.undoName
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentEdit.run
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentEdit.init
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolAgent.swift#ToolAgentEdit
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolAgent.swift#ToolAgentEdit.name
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolAgent.swift#ToolAgentEdit.title
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolAgent.swift#ToolAgentEdit.description
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolAgent.swift#ToolAgentEdit.properties
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolAgent.swift#ToolAgentEdit.required
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolAgent.swift#ToolAgentEdit.undoName
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolAgent.swift#ToolAgentEdit.run
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolAgent.swift#ToolAgentEdit.init
  */
 export interface ToolAgentEdit {
   readonly name: string;
@@ -153,12 +153,12 @@ export interface ToolAgentEdit {
 /**
  * A place in the file a tool-module can name: a node of its tree, by the id its own tools take.
  *
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentPlace
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentPlace.kind
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentPlace.id
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentPlace.name
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentPlace.range
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentPlace.init
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolAgent.swift#ToolAgentPlace
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolAgent.swift#ToolAgentPlace.kind
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolAgent.swift#ToolAgentPlace.id
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolAgent.swift#ToolAgentPlace.name
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolAgent.swift#ToolAgentPlace.range
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolAgent.swift#ToolAgentPlace.init
  */
 export interface ToolAgentPlace {
   /** Whose id it is — `"uefi"`, `"me"`: what tells an agent which tool takes it. */
@@ -171,7 +171,7 @@ export interface ToolAgentPlace {
    * What to call it to the person, where the name alone is not enough to tell it from another;
    * nothing for the name.
    *
-   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentPlace.label
+   * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolAgent.swift#ToolAgentPlace.label
    */
   readonly label?: string | undefined;
 }
@@ -184,11 +184,11 @@ export interface ToolAgentPlace {
  * when the module cannot say. Where two modules both answer, the one with the higher `precedence` is
  * the finer one and wins: an ME partition inside the ME region.
  *
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentLocator
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentLocator.precedence
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentLocator.areas
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentLocator.locate
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentLocator.init
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolAgent.swift#ToolAgentLocator
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolAgent.swift#ToolAgentLocator.precedence
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolAgent.swift#ToolAgentLocator.areas
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolAgent.swift#ToolAgentLocator.locate
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolAgent.swift#ToolAgentLocator.init
  */
 export interface ToolAgentLocator {
   readonly precedence: number;
@@ -206,15 +206,15 @@ export interface ToolAgentLocator {
  * holding the document. With no session there, the app answers that the panel is not open, and the
  * agent can open it (`open_panel`) or point at the bytes instead.
  *
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentAction
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentAction.name
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentAction.title
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentAction.description
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentAction.properties
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentAction.required
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentAction.changesView
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentAction.run
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentAction.init
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgentAction.swift#ToolAgentAction
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgentAction.swift#ToolAgentAction.name
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgentAction.swift#ToolAgentAction.title
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgentAction.swift#ToolAgentAction.description
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgentAction.swift#ToolAgentAction.properties
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgentAction.swift#ToolAgentAction.required
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgentAction.swift#ToolAgentAction.changesView
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgentAction.swift#ToolAgentAction.run
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgentAction.swift#ToolAgentAction.init
  */
 export interface ToolAgentAction<Session = unknown> {
   readonly name: string;
@@ -231,17 +231,17 @@ export interface ToolAgentAction<Session = unknown> {
  * What a module hands the app for an agent. Every list is optional: a tool-module that answers no
  * questions is one an agent cannot ask.
  *
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolModule
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgentAction.swift#ToolModule
  * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolModule.swift#ToolModule.agentQueries
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolModule.agentQueries
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgentAction.swift#ToolModule.agentQueries
  * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolModule.swift#ToolModule.agentComparisons
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolModule.agentComparisons
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgentAction.swift#ToolModule.agentComparisons
  * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolModule.swift#ToolModule.agentEdits
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolModule.agentEdits
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgentAction.swift#ToolModule.agentEdits
  * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolModule.swift#ToolModule.agentLocator
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolModule.agentLocator
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgentAction.swift#ToolModule.agentLocator
  * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolModule.swift#ToolModule.agentActions
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolModule.agentActions
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgentAction.swift#ToolModule.agentActions
  */
 export interface ToolAgentSurface {
   readonly agentQueries?: readonly ToolAgentQuery[];

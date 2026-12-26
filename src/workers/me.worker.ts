@@ -2,6 +2,8 @@
 
 import { installCatalogue, L } from "@/core/localization/localization";
 import { ImageReader } from "@/firmware/imageReader";
+import { cleanMeRegion, isMeRegionClean } from "@/firmware/me/cleaning/meRegionCleaner";
+import { CleaningRefused } from "@/firmware/me/cleaning/refusal";
 import { FileTable } from "@/firmware/me/data/fileTable";
 import { MEADatabase } from "@/firmware/me/data/meaDatabase";
 import {
@@ -131,6 +133,17 @@ function parsedDatabase(text: string): MEADatabase {
 
 scope.onmessage = (event: MessageEvent<MeWorkerRequest>) => {
   const request = event.data;
+  try {
+    answer(request);
+  } catch (error) {
+    // Whoever asked is told, rather than left waiting for an answer that will not come.
+    if (!("id" in request)) return;
+    const problem = error instanceof Error ? error.message : L("That image could not be read.");
+    post({ kind: "meFailed", id: request.id, problem });
+  }
+};
+
+function answer(request: MeWorkerRequest): void {
   switch (request.kind) {
     // The words the problems are said in.
     case "speakLanguage":
@@ -196,6 +209,42 @@ scope.onmessage = (event: MessageEvent<MeWorkerRequest>) => {
       return;
     }
 
+    // The region's factory state worked out over the bytes the analysis reads; the writes go
+    // back at offsets of the file, and the app applies them.
+    case "meClean": {
+      const region = meRegionBytes();
+      if (region === undefined) {
+        post({ kind: "meClean", id: request.id, problem: L("That image could not be read.") });
+        return;
+      }
+      const table =
+        request.fileTableText === undefined ? undefined : parsedFileTable(request.fileTableText);
+      try {
+        const outcome = cleanMeRegion(region.bytes, table, (stage) =>
+          post({ kind: "meCleanStage", id: request.id, stage })
+        );
+        const writes = outcome.writes.map(({ offset, bytes }) => ({
+          offset: region.regionOffset + offset,
+          bytes,
+        }));
+        post({ kind: "meClean", id: request.id, outcome: { ...outcome, writes } });
+      } catch (error) {
+        post(
+          error instanceof CleaningRefused
+            ? { kind: "meClean", id: request.id, refusal: error.refusal }
+            : { kind: "meClean", id: request.id, problem: String(error) }
+        );
+      }
+      return;
+    }
+
+    case "meIsClean": {
+      const region = meRegionBytes();
+      const isClean = region !== undefined && isMeRegionClean(region.bytes);
+      post({ kind: "meIsClean", id: request.id, isClean });
+      return;
+    }
+
     // The names an analysis cannot give itself, looked up in `FileTable.dat`
     // off the main thread, as upstream does (`MEReads.fileNames`): the table
     // is parsed here, where it is already parsed for the analysis, and the
@@ -241,4 +290,4 @@ scope.onmessage = (event: MessageEvent<MeWorkerRequest>) => {
       return;
     }
   }
-};
+}

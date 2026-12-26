@@ -8,6 +8,7 @@
 // `file://` would give neither.
 const {
   app,
+  BaseWindow,
   BrowserWindow,
   dialog,
   ipcMain,
@@ -25,14 +26,22 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const agent = require("./agent.cjs");
+const codeAnalysis = require("./codeAnalysis.cjs");
+const restoreProgress = require("./restoreProgress.cjs");
 const updates = require("./update.cjs");
 const appWindows = require("./windows.cjs");
 const projects = require("./projects.cjs");
 const { makeFrames } = require("./tabs.cjs");
-const { checkedShape, checkedState, firstShape, menuTemplate } = require("./appMenu.cjs");
+const {
+  checkedShape,
+  checkedState,
+  firstShape,
+  menuTemplate,
+} = require("./appMenu.cjs");
 const hostDisk = require("./hostDisk.cjs");
 const { pathsOfCommandLine, handedFilesBatch } = require("./handedFiles.cjs");
 const { restrictedPathAnswer } = require("./fileAccess.cjs");
+const { restoreCopies } = require("./beforeRestore.cjs");
 
 const SCHEME = "app";
 const HOST = "byteripper";
@@ -302,6 +311,8 @@ const OWN_SIZES = {
   agent: { width: 720, height: 720 },
   // Upstream's lookup window: 920 by 640 points.
   cpuid: { width: 920, height: 640 },
+  // @upstream ByteRipperApp/AnalysisServer/AnalysisServerWindowController.swift#AnalysisServerWindowController.init
+  analysisServer: { width: 920, height: 640 },
 };
 
 /**
@@ -488,8 +499,9 @@ function showAppMenu(contents) {
           true
         )
         .catch(() => {}),
-    // A dialog up in the window's tab holds the menus as it holds the strip and the toolbar.
-    held: frames?.held(frames.pageOf(contents)) === true,
+    // A dialog up in the window's tab holds the menus as it holds the strip and the toolbar, and
+    // the window over the app while a restore runs holds every window's.
+    held: windows.restoreHeld() || frames?.held(frames.pageOf(contents)) === true,
   });
   const options = state.options;
   // The page's words for the keyless menu's items, in the reader's language; the system's
@@ -585,10 +597,11 @@ const PAGE_PREFERENCES = {
  * launch it is to settle.
  */
 function preparePage(contents, window, launch) {
-  // A link out of the help — [[web:https://…]] — opens in the system's
-  // browser, never in a second app window.
+  // A link out of the help — [[web:https://…]] — or out of a module's
+  // description — http, https or mailto, as upstream's NSWorkspace opens —
+  // opens in the system's browser or mail, never in a second app window.
   contents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith("https://")) void shell.openExternal(url);
+    if (/^(https?:\/\/|mailto:)/i.test(url)) void shell.openExternal(url);
     return { action: "deny" };
   });
   // The window shows the app and nothing else: a link that would take it away —
@@ -604,17 +617,23 @@ function preparePage(contents, window, launch) {
   });
   contents.on("will-attach-webview", (event) => event.preventDefault());
   contents.on("context-menu", (_event, params) => showFieldMenu(window(), params));
-  // The page arms `beforeunload` while anything is unsaved. A browser asks the
-  // reader; Electron, given no handler, silently keeps the window open — Exit
-  // and the window's ✕ would do nothing. So the shell asks, in the system's
-  // language, and lets the window go when the answer is to leave.
+  // A close asks in the page itself, panel by panel (`windows.cjs`, `mayClose`). What is left is a
+  // page going some other way — loaded again — or holding something since it was asked: it arms
+  // `beforeunload` while anything is unsaved. A browser asks the reader; Electron, given no
+  // handler, silently keeps the page. So the shell asks, in the system's language, and lets it go
+  // when the answer is to leave.
   contents.on("will-prevent-unload", (event) => {
+    if (frames?.agreed(contents) === true) {
+      event.preventDefault();
+      return;
+    }
     // A tab asks about its own work in front, not over whichever tab the frame shows.
     frames?.pageOf(contents)?.show();
     if (confirmLeave(window())) {
       event.preventDefault();
     } else {
       frames?.stayed(contents);
+      windows.stays(window());
       updates.stayed();
     }
   });
@@ -647,20 +666,22 @@ function createWindow(bounds, launch, shown = true) {
  * `beside` handed over (Open in New Tab, a pane or panel dragged into a new tab) is its child and
  * goes right after it (the owner's decisions, 2026-12-09 and 2026-12-10).
  */
-function createPage(bounds, launch, shown = true, beside = undefined) {
+function createPage(bounds, launch, shown = true, beside = undefined, behind = false) {
   const view = new WebContentsView({ webPreferences: PAGE_PREFERENCES });
   // The theme's ground until the page paints its own, so a new tab does not flash white in a dark one.
   view.setBackgroundColor(nativeTheme.shouldUseDarkColors ? "#1b1b1f" : "#ffffff");
   const frame =
     beside !== undefined && !beside.isDestroyed() ? beside.frame : frames.newFrame(bounds, shown);
   const child = launch?.handover !== undefined && beside?.frame === frame;
-  const page = frames.attach(frame, view, child ? beside : frame.tabs.at(-1), launch?.own);
+  const page = frames.attach(frame, view, child ? beside : frame.tabs.at(-1), launch?.own, behind);
   preparePage(view.webContents, () => page, launch);
   return page;
 }
 
 /** The app's windows, once the app is ready. */
 let windows;
+/** The agent service, once it is up. */
+let agentService;
 
 app.whenReady().then(() => {
   loadMenuShape();
@@ -716,6 +737,7 @@ app.whenReady().then(() => {
       return canceled || !filePath ? undefined : filePath;
     },
     confirmLeave: async (window) => confirmLeave(window),
+    onGoing: (window, going) => agentService?.leaves(window.webContents, going),
     onStayed: () => updates.stayed(),
     createOwn: (kind, bounds, message, shown, beside, tabbed = false) => {
       const launch = {
@@ -738,12 +760,32 @@ app.whenReady().then(() => {
     moveOwnTab: (tab, beside) => {
       if (beside.frame !== undefined && !frames.held(tab)) frames.moveTab(tab, beside.frame);
     },
+    // The one window over the app while a restore runs: the app's page in its restore part, in the
+    // app's language and theme, given nothing but how the restore stands.
+    // @upstream ByteRipperApp/Workspace/RestoreProgress.swift#RestoreProgressWindow
+    showRestore: (onFail) =>
+      restoreProgress.restoreWindow({
+        BrowserWindow,
+        BaseWindow,
+        app,
+        ipcMain,
+        url: `${SCHEME}://${HOST}${BASE}index.html?part=restore`,
+        preload: path.join(__dirname, "restore-preload.cjs"),
+        background: nativeTheme.shouldUseDarkColors ? "#1b1b1f" : "#ffffff",
+        onQuit: () => void windows.quit(),
+        onFail,
+      }),
+    // The menus held while it is up, as a dialog in a tab holds its window's.
+    onRestoreHeld: () => {
+      for (const contents of menuStates.keys()) showAppMenu(contents);
+    },
   });
   // Pages made while the windows were coming up get their menus now.
   for (const contents of menuStates.keys()) showAppMenu(contents);
   frames.connect({
     newTab: (beside) => windows.makeTab(beside),
     quit: () => windows.quit(),
+    mayClose: (page) => windows.mayClose(page),
     ownSize: {
       read: (kind) => windows.ownSizeOf(kind),
       keep: (kind, bounds) => windows.keepOwnSize(kind, bounds),
@@ -806,7 +848,9 @@ app.whenReady().then(() => {
   // picker — Open…, Save As… — only to code handling one, and a message over IPC carries none.
   ipcMain.on("menu:shape", (event, given) => {
     if (!fromApp(event)) return;
-    const shape = checkedShape(given);
+    setMenuShape(checkedShape(given));
+  });
+  function setMenuShape(shape) {
     if (shape === undefined) return;
     const text = JSON.stringify(shape);
     if (text === JSON.stringify(menuShape)) return;
@@ -817,7 +861,7 @@ app.whenReady().then(() => {
       // Kept for this run only: the next start shows the first menus until a page speaks.
     }
     for (const contents of menuStates.keys()) showAppMenu(contents);
-  });
+  }
   ipcMain.on("menu:state", (event, given) => {
     if (!fromApp(event)) return;
     menuStates.set(event.sender, checkedState(given));
@@ -834,6 +878,12 @@ app.whenReady().then(() => {
       words[key] = typeof labels?.[key] === "string" ? labels[key] : FIELD_MENU[key];
     }
     fieldMenus.set(event.sender, words);
+  });
+
+  // Where a raised panel stands in the tab's page, for the strip to carry its shadow on.
+  ipcMain.on("tabs:shadow", (event, edges) => {
+    const page = fromApp(event) ? frames.pageOf(event.sender) : undefined;
+    if (page !== undefined) frames.setShadow(page, edges);
   });
 
   // The theme's colours for the tab strip, from the tab's page (Design/DESKTOP_TABS.md).
@@ -882,10 +932,50 @@ app.whenReady().then(() => {
     event.returnValue = fromApp(event) ? (launches.get(event.sender) ?? { adopt: false }) : null;
   });
   // The page says which workspace it is, and whether it records it.
-  ipcMain.on("workspace:hold", (event, id, restores) => {
+  ipcMain.on("workspace:hold", (event, id, restores, leftOut) => {
     if (!fromApp(event) || typeof id !== "string") return;
     const window = holderOf(event.sender);
-    if (window) windows.hold(window, id, restores === true);
+    if (window) windows.hold(window, id, restores === true, leftOut === true);
+  });
+  // A window's workspace, copied before its restore reads it, and its word on how the restore
+  // went: the launch's copies stay while a restore has not opened everything.
+  // @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.restoreWorkspace
+  // @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.rebuild
+  let copies;
+  const restoreCopiesOfLaunch = () => {
+    copies ??= restoreCopies(path.dirname(structureFile()));
+    return copies;
+  };
+  ipcMain.handle("workspace:copy-before-restore", (event, id, workspace) =>
+    fromApp(event) ? restoreCopiesOfLaunch().copy(id, workspace) : undefined
+  );
+  ipcMain.on("workspace:restore-noted", (event, id, openedEverything) => {
+    if (fromApp(event)) restoreCopiesOfLaunch().noted(id, openedEverything === true);
+  });
+  // Whether the page carries what its restore could not open, and a tab of its own for what it
+  // carried and had no free slot for.
+  // @upstream ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.carry
+  ipcMain.on("workspace:carries", (event, _id, carrying) => {
+    const window = fromApp(event) ? holderOf(event.sender) : null;
+    if (window) windows.setCarries(window, carrying === true);
+  });
+  ipcMain.on("workspace:restoring", (event, _id, on, waiting) => {
+    const window = fromApp(event) ? holderOf(event.sender) : null;
+    if (window) windows.setRestoring(window, on === true, waiting === true);
+  });
+  // How a window's restore stands, for the one window over the app (`restoreProgress.cjs`).
+  ipcMain.on("workspace:restore-progress", (event, _id, standing) => {
+    const window = fromApp(event) ? holderOf(event.sender) : null;
+    if (window) windows.restoreProgress(window, standing);
+  });
+  ipcMain.handle("workspace:restore-shown", (event) => {
+    const window = fromApp(event) ? holderOf(event.sender) : null;
+    return window ? windows.restoreShown() : undefined;
+  });
+  ipcMain.handle("workspace:open-carried", (event, id, workspace) => {
+    const window = fromApp(event) ? holderOf(event.sender) : null;
+    if (!window || typeof id !== "string" || !/^[A-Za-z0-9-]{1,100}$/.test(id)) return false;
+    return windows.openCarried(window, id, workspace);
   });
   // File ▸ New Window and File ▸ Close Window.
   // @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.newWindow
@@ -909,8 +999,7 @@ app.whenReady().then(() => {
       return;
     }
     const page = frames.pageOf(event.sender);
-    if (page === undefined) windows.makeWindow({ handover });
-    else if (!frames.held(page)) windows.makeWindow({ handover }, page).focus();
+    if (page === undefined || !frames.held(page)) windows.openHanded(handover, page);
   });
   // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.closeWindow
   // A tab's page closes its frame, every tab in it; an app's own window, itself.
@@ -952,6 +1041,12 @@ app.whenReady().then(() => {
     const page = fromApp(event) ? frames.pageOf(event.sender) : undefined;
     if (page !== undefined) void page.close();
   });
+  // A tab made of files, left with nothing in it.
+  // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.openInNewTab
+  ipcMain.on("tab:left-empty", (event, shownElsewhere) => {
+    const page = fromApp(event) ? frames.pageOf(event.sender) : undefined;
+    if (page !== undefined) windows.closeEmptyNewTab(page, shownElsewhere === true);
+  });
   // The app's own windows (D7): Help ▸ …, Window ▸ Annotations and Agent open the one window of
   // the kind, or bring it forward, at what the page names.
   ipcMain.on("window:own", (event, kind, message) => {
@@ -959,14 +1054,15 @@ app.whenReady().then(() => {
     // A tab of the kind opens in the window of the tab it was asked from, after its last tab.
     windows.openOwn(kind, ownMessage(message), true, frames.pageOf(event.sender));
   });
-  // An app tab's word on what it shows, kept with the workspace: the Annotations' cards selected.
-  ipcMain.on("own:state", (event, state) => {
+  // An app tab's word on what it shows, kept with the workspace: the Annotations' cards selected,
+  // the Analysis Server's Code panels.
+  ipcMain.handle("own:state", (event, state) => {
     const page = fromApp(event) ? frames.pageOf(event.sender) : undefined;
-    const cards = state?.cards;
-    if (page === undefined || !Array.isArray(cards) || cards.length > 10_000) return;
-    windows.setOwnState(page, {
-      cards: cards.filter((one) => typeof one === "string" && one.length <= 200),
-    });
+    const taken = page === undefined ? undefined : windows.setOwnState(page, state);
+    // A page loaded again brings back the panels it said last, not those of the launch.
+    if (taken?.codePanels !== undefined) {
+      launches.set(event.sender, { ...launches.get(event.sender), show: taken });
+    }
   });
 
   // Projects (D3): every window's, written by this process into the folder of the one open. A page
@@ -982,13 +1078,18 @@ app.whenReady().then(() => {
     const window = sender(event);
     return window ? windows.projectWindow(window) : undefined;
   });
-  ipcMain.handle("project:record", (event, workspace) => {
+  // Each names the project the page means it for, taken only while that one is open (G147).
+  const projectNamed = (into) => (typeof into === "string" ? into : null);
+  ipcMain.handle("project:record", (event, workspace, into) => {
     const window = sender(event);
-    if (window) windows.projectRecorded(window, workspace);
+    if (window) return windows.projectRecorded(window, workspace, projectNamed(into));
   });
-  ipcMain.handle("project:keeps", (event, keys) => {
+  ipcMain.handle("project:standing", (event, into) => {
+    if (sender(event)) return windows.projectStanding(projectNamed(into));
+  });
+  ipcMain.handle("project:keeps", (event, keys, into) => {
     const window = sender(event);
-    if (window && Array.isArray(keys)) windows.projectKeeps(window, keys);
+    if (window && Array.isArray(keys)) windows.projectKeeps(window, keys, projectNamed(into));
   });
   // A kept document's content (P5–P6 of the persistent-undo port): its log, its base, written,
   // read, cut back and put on the disk by name, under the open project's `Kept/` and nowhere else.
@@ -997,12 +1098,18 @@ app.whenReady().then(() => {
   ipcMain.on("host:port", (event) => {
     if (!fromApp(event)) return;
     const { port1, port2 } = new MessageChannelMain();
-    hostDisk.serve(port1, app.getPath("userData"), () => windows.currentProject());
+    hostDisk.serve(
+      port1,
+      app.getPath("userData"),
+      () => windows.currentProject(),
+      () => windows.projectBeingLeft()
+    );
     event.sender.postMessage("host:port", null, [port2]);
   });
-  ipcMain.handle("project:kept", (event, request) => {
+  ipcMain.handle("project:kept", (event, request, into) => {
     if (!sender(event)) throw new Error("Not the app's page.");
     const folder = openFolder();
+    if (projectNamed(into) !== folder) throw new Error("That project is not open.");
     const at = Number(request?.at ?? 0);
     if (!Number.isSafeInteger(at) || at < 0) throw new Error("Not a place in a kept file.");
     switch (request?.op) {
@@ -1045,8 +1152,13 @@ app.whenReady().then(() => {
   });
   ipcMain.handle("project:recent", (event) => (sender(event) ? recentProjects.list() : []));
   ipcMain.handle("project:clear-recent", (event) => {
-    if (sender(event)) recentProjects.clear();
+    if (!sender(event)) return;
+    recentProjects.clear();
+    windows.projectsChanged();
   });
+  ipcMain.handle("project:current", (event) =>
+    sender(event) ? (windows.projectInfo() ?? null) : null
+  );
 
   // Show in Its Window (D4): the window holding a file brings itself forward. A page cannot raise
   // its own window; the windows find the file among themselves (`openOnce.ts`).
@@ -1076,14 +1188,34 @@ app.whenReady().then(() => {
     fromApp,
     () => void windows.quit()
   );
+  // The code-analysis client is the app's too (Design/CODE_ANALYSIS_CLIENT.md): one connection
+  // and one mirror for every window, the token kept here, never in a page. Made before the agent
+  // service, which runs the client's tools itself (10f).
+  const codeAnalysisShell = codeAnalysis.register(ipcMain, fromApp, app, {
+    restoreEpisode: () => windows.restoreEpisode(),
+  });
   // The agent service is the app's, and runs here, apart from every window and tab (the owner's
   // decision, 2026-12-09): a window turns it on, and it goes on whatever is closed. The tools the
   // pages last described are kept, so it answers before a window has come up.
-  agent.register(ipcMain, fromApp, app, {
+  agentService = agent.register(ipcMain, fromApp, app, {
     catalogue: {
       read: () => JSON.parse(fs.readFileSync(agentCatalogueFile(), "utf8")),
       write: (value) => fs.writeFileSync(agentCatalogueFile(), JSON.stringify(value)),
     },
+    // `ghidra_create` by a node asks the window holding the dump for the node's image.
+    ownTools: (windows) => codeAnalysisShell.agentTools(windows),
+    // The review kit of the analysis server, as prompts and resources (10k); its roles sign
+    // with this computer's name, and nothing else is told it.
+    content: codeAnalysisShell.agentContent(() => codeAnalysis.reviewKitMachineName()),
+    // The tools of the code are listed by the account's level on the server, as it changes.
+    access: {
+      now: () => codeAnalysisShell.agentAccess(),
+      changed: (listener) => codeAnalysisShell.subscribe({ access: listener }),
+    },
+    // A call with every dump's tab closed, an app tab open, runs in a dump's tab made beside it.
+    openWindow: () => windows.windowForAgent(),
+    closeWindow: (contents) => windows.closeMadeForAgent(contents),
+    pagesComing: () => windows.dumpTabOpen(),
   });
 
   // Files handed to the app (`handedFiles.cjs`): what came before the windows were up, and
@@ -1130,5 +1262,5 @@ app.on("open-file", (event, file) => {
 });
 // A Mac's Dock icon clicked with every window closed.
 app.on("activate", () => {
-  if (windows !== undefined && windows.windows().length === 0) windows.makeWindow();
+  windows?.reopen();
 });

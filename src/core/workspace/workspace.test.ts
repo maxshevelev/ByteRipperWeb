@@ -6,10 +6,12 @@ import {
   type SegmentationState,
   segmentationApplies,
   stampIsUnchanged,
+  tabKeptFiles,
   WORKSPACE_VERSION,
   type Workspace,
   workspaceIsEmpty,
 } from "@/core/workspace/workspace";
+import { loadWorkspace } from "@/core/workspace/workspaceMigration";
 
 /**
  * The workspace as it is written down, and what of it a restore applies.
@@ -113,5 +115,84 @@ describe("the workspace", () => {
     expect(relativePathOf("/Users/me/Jobs/shared/b.bin", folder)).toBe("../shared/b.bin");
     expect(relativePathOf("/Volumes/USB/c.bin", folder)).toBeUndefined();
     expect(relativePathOf("C:\\Jobs\\1234\\a.bin", "C:\\Jobs\\1234")).toBe("a.bin");
+  });
+
+  // @upstream Packages/Workspace/Tests/WorkspaceTests/WorkspaceTests.swift#WorkspaceTests.testWhatDidNotOpenIsKeptAndReadBack
+  it("keeps what a restore did not open, an added optional field, and reads it back", () => {
+    const tab = {
+      panes: [undefined, undefined],
+      activePane: 0,
+      surface: { minimapVisible: false },
+      fragments: [],
+    };
+    const workspace: Workspace = { version: WORKSPACE_VERSION, tab };
+    expect(workspaceIsEmpty(workspace)).toBe(true);
+    const gone = {
+      ...pane(0, 0, 0),
+      document: {
+        kind: "file" as const,
+        file: { path: "/dumps/gone.bin", name: "gone.bin", size: 1, modified: 0 },
+      },
+    };
+    const carrying: Workspace = { ...workspace, unopened: [{ ...tab, panes: [gone, undefined] }] };
+    expect(workspaceIsEmpty(carrying), "the next launch tries it again").toBe(false);
+    // Written and read back as the record keeps it: JSON, a slot with nothing in it gone.
+    const written = JSON.parse(JSON.stringify(carrying)) as unknown;
+    const read = loadWorkspace(written);
+    expect(read.ok && read.value.unopened?.[0]?.panes[0]).toEqual(gone);
+    // A record written before it reads as before.
+    const earlier = loadWorkspace({ version: WORKSPACE_VERSION, tab });
+    expect(earlier.ok && earlier.value.unopened).toBeUndefined();
+  });
+
+  // @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#TabState.keptFiles
+  it("names the kept files a tab's documents are read from", () => {
+    const content = (file: string) => ({
+      id: file,
+      base: { kind: "bytes" as const, file: `${file}.bin`, serial: 0, hash: "" },
+      head: 0,
+      nextSerial: 1,
+      log: { file: `${file}.log`, length: 0, hash: "" },
+    });
+    const untitled = {
+      ...pane(0, 0, 0),
+      document: {
+        kind: "untitled" as const,
+        untitled: { content: content("u"), size: 1, dirty: true },
+      },
+    };
+    const edited = { ...pane(0, 0, 0), kept: content("f") };
+    const files = tabKeptFiles({
+      panes: [edited, undefined],
+      activePane: 0,
+      surface: { minimapVisible: false },
+      fragments: [{ pane: untitled, surface: { minimapVisible: false } }],
+    });
+    expect(files).toEqual(["f.bin", "f.log", "u.bin", "u.log"]);
+  });
+
+  // A part put back into its parent says so; a record of an earlier build, without the key, reads.
+  // @upstream Packages/Workspace/Tests/WorkspaceTests/WorkspaceTests.swift#WorkspaceTests.testAPartSaysThatItWasPutBack
+  it("says of a part that it was put back", () => {
+    const read = (putBack: { putBack?: true }) => {
+      const part = {
+        parent: "p1",
+        sourceStart: 0,
+        sourceEnd: 1,
+        name: "zone",
+        size: 1,
+        ...putBack,
+      };
+      const slot = { ...pane(0, 0, 0), document: { kind: "part" as const, part } };
+      const surface = { minimapVisible: false };
+      const tab = { panes: [slot, undefined], activePane: 0, surface, fragments: [] };
+      const text = JSON.stringify({ version: WORKSPACE_VERSION, tab });
+      const loaded = loadWorkspace(JSON.parse(text) as unknown);
+      const document = loaded.ok ? loaded.value.tab.panes[0]?.document : undefined;
+      return document?.kind === "part" ? document.part : undefined;
+    };
+    expect(read({ putBack: true })?.putBack).toBe(true);
+    expect(read({})?.name).toBe("zone");
+    expect(read({})?.putBack).toBeUndefined();
   });
 });

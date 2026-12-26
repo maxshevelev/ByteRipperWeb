@@ -2,7 +2,7 @@
 
 import { AgentArguments } from "@/core/agent/agentArguments";
 import { AgentToolError } from "@/core/agent/agentTool";
-import { bareHexNumber, hexNumber } from "@/core/hexText/hexText";
+import type { Json } from "@/core/agent/json";
 import { installCatalogue, L, withEnglish } from "@/core/localization/localization";
 import { maskedFromWire } from "@/core/search/maskedSearch";
 import { SearchCancelled } from "@/core/search/searchEngine";
@@ -66,20 +66,22 @@ import {
 } from "@/firmware/uefi/uefiNode";
 import { planRebuild, targetForFileRange } from "@/firmware/uefi/uefiRebuild";
 import { installBundledMapsInWorker } from "@/platform/mapData/bundledMaps";
+import type { DependencyOutline } from "@/tools/dependencyOutline";
 import { editReport } from "@/tools/fit/agent/fitAgentAnswers";
 import {
   addOrReplaceMicrocode,
-  type FITEditOutcome,
-  type FITRemovalOutcome,
   fitEditProblemMessage,
   removeMicrocodeAt,
   replaceMicrocodeAt,
 } from "@/tools/fit/fitEditor";
+import { editNote, removalNote } from "@/tools/fit/fitNotes";
 import type { NodeDetail } from "@/tools/toolDetail";
 import { EMPTY_DETAIL } from "@/tools/toolDetail";
 import type { RowRole } from "@/tools/toolRowMarks";
+import { ghidraNodeImage } from "@/tools/uefi/agent/ghidraNodeImage";
 import { annotationQuery } from "@/tools/uefi/agent/uefiAgentAnnotations";
 import { fixChecksumAnswer, uefiChecksums } from "@/tools/uefi/agent/uefiAgentChecksums";
+import { codeModuleNodes } from "@/tools/uefi/agent/uefiAgentCode";
 import { uefiDMI } from "@/tools/uefi/agent/uefiAgentDMI";
 import { type FindInNodeParams, findInNode } from "@/tools/uefi/agent/uefiAgentFind";
 import { areasIn, locateIn, place, placesJson } from "@/tools/uefi/agent/uefiAgentLocator";
@@ -101,6 +103,9 @@ import {
   volumeErasePolarityOf,
   volumeRevisionOf,
 } from "@/tools/uefi/uefiChecksumCheck";
+import { UEFICodeCandidates } from "@/tools/uefi/uefiCodeCandidates";
+import { imageNode, treeDependencyOutline } from "@/tools/uefi/uefiCodeOpening";
+import { type CodeScanIndex, UEFICodeScan } from "@/tools/uefi/uefiCodeScan";
 import { type ContentSearchResult, runContentSearch } from "@/tools/uefi/uefiContentSearch";
 import { hpDMIRowText } from "@/tools/uefi/uefiHPDMIDetail";
 import {
@@ -120,6 +125,7 @@ import { isEmptySpace, subtypeText, typeText } from "@/tools/uefi/uefiTreeDispla
 import { BlobByteSource } from "@/workers/blobByteSource";
 import { dvarSettingsFromWire, dvarSettingsToWire } from "@/workers/dvarWire";
 import type {
+  FirmwareCodeScanRequest,
   FirmwareWorkerRequest,
   FirmwareWorkerResponse,
   WireDiagnostic,
@@ -155,61 +161,6 @@ const NO_EDIT = {
   outcomeKind: undefined,
   landed: undefined,
 } as const;
-
-/** What the edit came to, in the sentence the panel says afterwards. */
-function summaryOf(outcome: FITEditOutcome | FITRemovalOutcome): string {
-  const moved = outcome.moved;
-  const protection = protectionNote(outcome.protectionWarnings);
-  // That the Top Swap backup of the boot block got the same change is said,
-  // because it is a second place in the file the edit wrote to.
-  const backup = outcome.topSwapBackup;
-  const topSwap =
-    backup === undefined
-      ? ""
-      : ` ${L("The Top Swap backup at 0x%1$@ got the same change.", bareHexNumber(backup.start))}`;
-  // Whole sentences per case, as upstream's notes are: a clause glued on in
-  // English is not a clause any other language can be built from.
-  let sentence: string;
-  if (!("range" in outcome)) {
-    sentence =
-      moved === 0
-        ? L("The microcode is out of the table.")
-        : L("The microcode is out of the table, and %1$@ behind it moved up to suit.", moved);
-  } else {
-    const where = hexNumber(outcome.range.start);
-    if (outcome.kind === "added") {
-      sentence =
-        moved === 0
-          ? L("The microcode went in at %1$@.", where)
-          : L("The microcode went in at %1$@, and %2$@ behind it moved up to suit.", where, moved);
-    } else {
-      sentence =
-        moved === 0
-          ? L("The microcode at %1$@ was replaced.", where)
-          : L(
-              "The microcode at %1$@ was replaced, and %2$@ behind it moved up to suit.",
-              where,
-              moved
-            );
-    }
-  }
-  return `${sentence}${topSwap}${protection}`;
-}
-
-/**
- * What the protected ranges said about the edit — and, where they were not read
- * at all, that they were not.
- *
- * @upstream Modules/FITTool/Sources/FITToolUI/FITToolModule.swift#FITToolSession.protectionNote
- */
-function protectionNote(warnings: readonly string[] | undefined): string {
-  if (warnings === undefined)
-    return ` ${L("Boot Guard and vendor protected ranges were not checked.")}`;
-  if (warnings.length === 0) {
-    return ` ${L("Nothing was written inside a Boot Guard or vendor protected range.")}`;
-  }
-  return ` ${warnings.join(" ")}`;
-}
 
 /**
  * The image currently open. One per worker, as one worker serves one pane.
@@ -885,6 +836,89 @@ async function verifyNewChecksums(job: number): Promise<void> {
 const CHECKSUMS_A_TURN = 64;
 
 /**
+ * The candidates a code scan has examined, by id, so each branch is hashed once as it appears; a
+ * new tree or other modules to look for start it over.
+ *
+ * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.codeAnalysisChecked
+ */
+let codeChecked = new Set<string>();
+/** Which scan is current: one asked again stops the one before between its turns. */
+let codeScanGeneration = 0;
+
+/**
+ * Hashes the code-analysis candidates that have appeared since the last scan against the modules
+ * the page named, and posts what matched, a turn at a time.
+ *
+ * Only a body whose length a module was made from is read and hashed — an EC image excepted, whose
+ * module is shorter than its node and is read off the bytes — so an empty index reads nothing. In
+ * turns of the worker's loop, so a branch of many files holds up no other question; a tree
+ * replaced meanwhile, or a scan asked again, drops the rest.
+ *
+ * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.refreshCodeAnalysis
+ * @upstream-differs the index's digests and sizes come with the ask; what matched goes back as each
+ * node's module digest, which the page looks up in the index it holds
+ */
+async function scanCode(job: number, request: FirmwareCodeScanRequest): Promise<void> {
+  codeScanGeneration += 1;
+  const generation = codeScanGeneration;
+  const tree = treeGeneration;
+  if (request.restart) codeChecked = new Set();
+  const answer = (
+    found: readonly (readonly [string, string])[],
+    hashed: number,
+    first: boolean,
+    done: boolean
+  ) =>
+    post({
+      kind: "firmwareCodeScan",
+      id: job,
+      restart: request.restart && first,
+      found,
+      hashed,
+      done,
+    });
+  if (reader === undefined || request.modules.length === 0) {
+    answer([], 0, true, true);
+    return;
+  }
+  const digests = new Set(request.modules.map(([digest]) => digest));
+  const index: CodeScanIndex<string> = {
+    isEmpty: false,
+    analyzedSizes: new Set(request.modules.map(([, size]) => size)),
+    newest: (digest) => (digests.has(digest) ? digest : undefined),
+  };
+  const image = new UEFIImage({ size: reader.count, roots });
+  const fresh = image.allNodes
+    .filter((node) => UEFICodeCandidates.isCandidate(node))
+    .map((node) => nodeIdText(node.id))
+    .filter((id) => !codeChecked.has(id));
+  if (fresh.length === 0) {
+    answer([], 0, true, true);
+    return;
+  }
+  const readers = new SpaceReaders(reader, { limits: DEFAULT_LIMITS, buffers });
+  for (let at = 0; at < fresh.length; at += CODE_CANDIDATES_A_TURN) {
+    if (at > 0) await pause();
+    if (codeScanGeneration !== generation || treeGeneration !== tree) return;
+    const only = new Set(fresh.slice(at, at + CODE_CANDIDATES_A_TURN));
+    let hashed = 0;
+    const found = UEFICodeScan.scan(image, index, {
+      only,
+      bytesOf: (node) => readers.readerFor(node.space)?.bytes(node.body),
+      hashed: () => {
+        hashed += 1;
+      },
+    });
+    for (const id of only) codeChecked.add(id);
+    const last = at + CODE_CANDIDATES_A_TURN >= fresh.length;
+    answer([...found], hashed, at === 0, last);
+  }
+}
+
+/** How many candidates one turn of a code scan examines. */
+const CODE_CANDIDATES_A_TURN = 32;
+
+/**
  * The writes that would put a node's checksums right, which is what lets the
  * detail say a checksum is wrong and what it should read.
  *
@@ -913,6 +947,7 @@ scope.onmessage = (event: MessageEvent<FirmwareWorkerRequest>) => {
         reader = new ImageReader(new BlobByteSource(request.content));
         treeGeneration += 1;
         checkedIds = new Set();
+        codeChecked = new Set();
         buffers = new DecompressedBuffers();
         protectedRanges = undefined;
         dvarSettings = undefined;
@@ -947,6 +982,9 @@ scope.onmessage = (event: MessageEvent<FirmwareWorkerRequest>) => {
         reader = new ImageReader(new BlobByteSource(request.content));
         treeGeneration += 1;
         checkedIds = new Set();
+        // Every module is hashed again: an edit may have changed one's bytes, and a changed byte
+        // is another module.
+        codeChecked = new Set();
         // A buffer whose section the edit touched is stale with the nodes that
         // came out of it: an overwrite drops what it overlaps, and an insert or
         // a delete drops everything at or past it, the offsets behind it having
@@ -1107,6 +1145,10 @@ scope.onmessage = (event: MessageEvent<FirmwareWorkerRequest>) => {
         void verifyNewChecksums(request.id);
         return;
 
+      case "firmwareCodeScan":
+        void scanCode(request.id, request);
+        return;
+
       case "firmwareRepair": {
         const node = nodeAt(request.node);
         if (reader === undefined || node === undefined) {
@@ -1140,6 +1182,38 @@ scope.onmessage = (event: MessageEvent<FirmwareWorkerRequest>) => {
         post({ kind: "firmwareHeldBytes", id: request.id, bytes: buffers.byteCount });
         return;
 
+      // The dependency expression of an analysed module, for a Code panel that did not come by
+      // way of the tree: the module's image found in it, then its file's expression.
+      // @upstream ByteRipperApp/Fragments/FragmentPanels+Dependencies.swift#CodePaneView.readDependencies
+      case "firmwareCodeDependencies": {
+        const answer = (dependencies?: DependencyOutline) =>
+          post({ kind: "firmwareCodeDependencies", id: request.id, dependencies });
+        if (reader === undefined) {
+          answer();
+          return;
+        }
+        const tree = agentTreeHere(reader, []);
+        const node = imageNode(request.module, tree, request.fileName);
+        if (node === undefined) {
+          answer();
+          return;
+        }
+        void treeDependencyOutline(node, tree).then(answer, () => answer());
+        return;
+      }
+
+      // The module's image in the tree: where an annotation on the code of a Code panel opened
+      // over this dump is kept.
+      // @upstream ByteRipperApp/Agent/AgentCodeTools.swift#AgentCodeTools.imageNode
+      case "firmwareCodeImageNode": {
+        const node =
+          reader === undefined
+            ? undefined
+            : imageNode(request.module, agentTreeHere(reader, []), request.fileName);
+        post({ kind: "firmwareCodeImageNode", id: request.id, node });
+        return;
+      }
+
       // A question an agent asked of the tree, answered here where the tree is and in English
       // (`Design/PORT_AGENT.md`).
       case "agentUefi": {
@@ -1154,6 +1228,33 @@ scope.onmessage = (event: MessageEvent<FirmwareWorkerRequest>) => {
         }
         const tree = agentTreeHere(reader, diagnostics);
         // The questions that are asked of bytes, not of the tree alone: the search reads in chunks.
+        // `ghidra_create` by a node: its image, its module's name and, asked for, the dump's
+        // reading for the catalogue, which waits for the tree's opening; a tree changed meanwhile
+        // gives no reading.
+        if (request.query === "ghidra_node_image") {
+          const args = new AgentArguments(request.values, request.answerBound);
+          void withEnglish(() =>
+            ghidraNodeImage(
+              tree,
+              args.string("node"),
+              request.values.origin === true,
+              treeGeneration,
+              () => treeGeneration
+            )
+          ).then(
+            (image) => post({ kind: "agentUefi", id: request.id, answer: null, image }),
+            (error: unknown) =>
+              post({
+                kind: "agentUefi",
+                id: request.id,
+                error:
+                  error instanceof AgentToolError
+                    ? error.message
+                    : `The tool failed: ${String(error)}`,
+              })
+          );
+          return;
+        }
         if (request.query === "uefi_find_bytes" || request.query === "uefi_refs") {
           void (
             request.query === "uefi_refs"
@@ -1233,8 +1334,19 @@ scope.onmessage = (event: MessageEvent<FirmwareWorkerRequest>) => {
                   ? { answer, needs: "lenovoReaders" as const }
                   : { answer };
               }
+              // The image nodes whose bytes are a module of the store, with what the tree says of
+              // each: what `code_modules` lists.
+              // @upstream Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings.swift#CodeReadings.modules
+              case "code_modules": {
+                const modules = (request.values.modules ?? []) as unknown as readonly (readonly [
+                  string,
+                  number,
+                ])[];
+                return { answer: codeModuleNodes(tree, modules) as unknown as Json };
+              }
               case "uefi_find_bytes":
               case "uefi_refs":
+              case "ghidra_node_image":
                 return { answer: null };
               default: {
                 const answer = runUefiAgentQuery(request.query, tree, args, context);
@@ -1318,7 +1430,7 @@ scope.onmessage = (event: MessageEvent<FirmwareWorkerRequest>) => {
       // as it is now, reading the protected ranges in the parse it makes anyway
       // (`Design/UEFI/UPDATE_IN_PARENT.md` §6, §6.4).
       //
-      // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.performUpdateInParent
+      // @upstream ByteRipperApp/Window/SurfaceHost+UpdateInParent.swift#SurfaceHost.performUpdateInParent
       // @upstream Packages/UEFIContentSource/Sources/UEFIContentSource/UEFIPartCodec.swift#UEFIPartCodec.encode
       case "firmwareRebuild": {
         const file = new BlobByteSource(request.content);
@@ -1479,7 +1591,13 @@ scope.onmessage = (event: MessageEvent<FirmwareWorkerRequest>) => {
             bytes: one.bytes,
           })),
           problem: undefined,
-          summary: summaryOf(result.outcome),
+          summary:
+            "range" in result.outcome
+              ? editNote(
+                  result.outcome,
+                  request.edit.kind === "remove" ? undefined : request.edit.describedAs
+                )
+              : removalNote(result.outcome),
           outcomeKind: "range" in result.outcome ? result.outcome.kind : "removed",
           landed:
             "range" in result.outcome

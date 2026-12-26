@@ -53,10 +53,10 @@ From upstream's `TABS_PLAN.md`, `PANE_DRAG_PLAN.md`, `WORKSPACE_PLAN.md` and
 | The window's title (`Empty`, the file, `A ↔ B`, `— project`) | Already the page's `document.title`; the shell's window follows it | D1 |
 | One menu bar, routed to the key window | A menu per window (Windows/Linux `setMenu`), the focused window's as the app's (macOS) | D1 |
 | Close Window (⇧⌘W), ⌘W stepping pane → window | ⌘W/Ctrl+W as upstream; Close Window closes the window | D1 |
-| Quit with several windows: each asked about unsaved work in turn, then the last snapshot | File ▸ Exit closes every window, each asking; the app quits after the last | D1 (asking), D2 (snapshot) |
+| Quit with several windows: each asked about unsaved work in turn, then the last snapshot | File ▸ Exit asks every window, each in its own page and panel by panel (`src/state/closingWindow.ts`), about what the workspace does not hold; the first Cancel keeps them all; the shell's own question is for a page that hangs or has gone | D1 (asking), D2 (snapshot) |
 | The workspace: `windows[]` front to back, each with its frame and its tab | Same, version up; each window records its own `TabState`, the main process the structure | D2 |
 | Restore at launch: every window, the front one last and key, frames | Same: the main process opens one window per recorded window, hands each its id | D2 |
-| Closing the last window quits, keeping it in the workspace | Same | D2 |
+| Closing the last window quits, keeping it in the workspace | Same; with an app tab open, the last dump's tab closes and the app runs on with it (`DESKTOP_TABS.md`) | D2 |
 | Closing a window that is not the last removes it from the workspace | Same | D2 |
 | A project is every window; opening one replaces them all | Same; Save as Project… writes all windows | D3 |
 | A file already open elsewhere: Show in Its Window / Move to This Window / Cancel | Same, through the main registry | D4 |
@@ -68,9 +68,9 @@ From upstream's `TABS_PLAN.md`, `PANE_DRAG_PLAN.md`, `WORKSPACE_PLAN.md` and
 | Bookmarks: copied with a torn-off pane, a moved pane adopting the receiving window's | Same | D5 |
 | The agent sees every window's documents (`AgentDesk`, front to back), brings a window forward | Same, the main process routing a call to the window that holds the document | D7 |
 | App-wide: the annotations, the find string, the settings | Kept in step across windows (`BroadcastChannel`, `storage` events) | D7 |
-| The Annotations, Agent, Help and Intel CPUID Lookup windows (singletons, the app's and not a window's) | **One each.** The help a window of its own (the owner's decision, 2026-10-22); the Annotations, the Agent and Intel CPUID Lookup tabs beside the dumps, as upstream's (the owner's decisions, 2026-12-09; `Design/DESKTOP_TABS.md`, G130): Window ▸ Annotations, Agent and Intel CPUID Lookup bring the one there is into the window asked from, Help brings its window forward; an app tab taken out into a window of its own takes the size it last had standing alone, as upstream's `AppTabToolbar.keepOwnSize`; in the browser they stay panels of the dock | D7b–D7d |
+| The Annotations, Agent, Help, Intel CPUID Lookup and Analysis Server windows (singletons, the app's and not a window's) | **One each.** The help a window of its own (the owner's decision, 2026-10-22); the Annotations, the Agent, Intel CPUID Lookup and the Analysis Server tabs beside the dumps, as upstream's (the owner's decisions, 2026-12-09; `Design/DESKTOP_TABS.md`, G130): Window ▸ Annotations, Agent, Intel CPUID Lookup and Analysis Server (a tab since 2026-12-25, G145) bring the one there is into the window asked from — with no window of the workspace open, beside the app tab open, or standing alone in a window of its own (G130) — Help brings its window forward; an app tab taken out into a window of its own takes the size it last had standing alone, as upstream's `AppTabToolbar.keepOwnSize`; in the browser they stay panels of the dock | D7b–D7d |
 | The Settings window | Stays the dialog of the window it was opened from; the settings themselves are the app's (D7a) | — |
-| Tabs: New Tab, the tab bar, Merge All Windows, Move Tab to New Window | Not here — issue #1, `DESKTOP_TABS.md` | — |
+| Tabs: New Tab, the tab bar, Merge All Windows, Move Tab to New Window | Ported — issue #1, `DESKTOP_TABS.md` (G105, closed) | T1–T9 |
 
 ## How a pane crosses from one window to another
 
@@ -85,7 +85,10 @@ its pieces' links name — over `BroadcastChannel`; the window it reaches shows
 the same session. Nothing of the document is written out or rebuilt, so
 nothing can be left behind: Undo in the window a pane went to takes back what
 was done in the window it came from. Only once the target has the session does
-the source let the pane go, and its going does not end the session.
+the source let the pane go, and its going does not end the session. A target
+that goes or hangs before then leaves the pane where it was; one asked for
+twice is the later asker's, and the earlier takes it off its screen again; a
+window asked to close meanwhile waits for it, four seconds at most.
 
 A `FileSystemFileHandle`, a `File` and a `Blob` cross between same-origin
 windows over `BroadcastChannel` without a copy through the main process; the
@@ -115,6 +118,10 @@ storage, a project in its folder through IPC.**
   from a worker, and every window of the app reads it, which is also what lets
   a pane carried into another window take its history along. Today it is whole
   values in IndexedDB.
+- **How a restore stands** is the main process's too (2026-12-26, upstream
+  `7f25ae06`): every window's page tells it its steps and documents, and it
+  shows the one window over the app until they are through
+  (`desktop/restoreProgress.cjs`, `Design/WORKSPACE.md`, "Restoring").
 - **The structure** — the windows front to back, each one's id and frame — is
   the main process's own, `userData/Workspace/Windows.json`, written by Node
   when it changes (D2). Nothing of the page's crosses to be written there.
@@ -150,7 +157,12 @@ the module map moved.
   `04d9d31`, so nothing there changes.
 - [x] **D3 — projects of every window.** Open / Save as / Close Project at
   the app's level, a project replacing every window, the folder chosen by
-  path.
+  path. The windows replaced are closed as at a quit, each page hearing
+  `pagehide`, one second for all of them; a window, a tab or a file asked for
+  from outside meanwhile waits for the project's windows (`outside` in
+  `windows.cjs`), and at a quit is not made. The commands are given from the
+  app's own tabs as from a dump's, with or without a dump open (G164,
+  `Design/DESKTOP_TABS.md`).
 - [x] **D4 — a file open once in the app.** The registry in the main process,
   Show in Its Window / Move to This Window.
 - [x] **D5 — a pane carried between windows.** The parcel; pane drop on
@@ -178,7 +190,8 @@ the module map moved.
     the kind handed to its page by the launch (`WindowLaunch.own`), keeps
     where each stood (`Workspace/OwnWindows.json`), and leaves them out of the
     workspace's windows, its structure and a project; they do not hold the app
-    open once the last window of the workspace has gone. A Mac's menu bar over
+    open once the last window of the workspace has gone — since the app tabs (2026-12-09) the help
+    alone, an app tab keeping the app running as upstream's does (`DESKTOP_TABS.md`). A Mac's menu bar over
     one of them stays the workspace window's in front. The help book moved into
     its window: every `?` and Help ▸ … asks the shell to open or raise it at
     the page named (`showHelp`), and the window keeps the reader's place;
@@ -214,7 +227,17 @@ the module map moved.
     are refused. The service tells every page what it is doing
     (`agent:status`) and the Agent tab its log (`agent:log`); the Agent tab is a
     view of it, titled with the connections, and closing it leaves the service
-    running. A place shown brings its window forward.
+    running. A place shown brings its window forward. A window says itself to
+    the service before its restore is over — at a launch, after a reload —
+    and says that it is restoring (`Runner.restoring`): a call waits for it, as
+    upstream's endpoint serves nothing until its launch has reopened the
+    windows' files; a call naming a document already open does not wait, and
+    past `WINDOW_ARRIVAL_MS` a call is answered with what there is. A restore
+    waiting for a person's click is over for this.
+    The Analysis Server's tab says so too while its Code panels come back
+    (`startAnalysisServerWindow`): their first reading, which begins once the
+    shell has said how the server stands; a panel left waiting for the server
+    is over for this.
 
 Then persistent undo (P3–P8 of the port window) lands on top of D2's writer,
 and a moved pane carries its history.

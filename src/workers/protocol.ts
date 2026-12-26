@@ -22,6 +22,8 @@ import type { SearchDirection } from "@/core/find/findContent";
 import type { Catalogue, LocalizedTextData } from "@/core/localization/localization";
 import type { ByteQuery } from "@/core/search/byteFindContent";
 import type { FITReport } from "@/firmware/fit/fitTable";
+import type { CleaningOutcome, CleaningStage } from "@/firmware/me/cleaning/meRegionCleaner";
+import type { CleaningRefusal } from "@/firmware/me/cleaning/refusal";
 import type { EFSVolume, MFSVolume } from "@/firmware/me/models/fileSystemFacts";
 import type { FirmwareAnalysis } from "@/firmware/me/models/firmwareAnalysis";
 import type { ProtectedRanges } from "@/firmware/uefi/protectedRanges";
@@ -29,12 +31,15 @@ import type { UEFIRootLayout } from "@/firmware/uefi/rootLayout";
 import type { NameText } from "@/firmware/uefi/uefiNode";
 import type { RebuildCaution } from "@/firmware/uefi/uefiRebuild";
 import type { ConfigRecordPaths } from "@/tools/configRecordPaths";
+import type { DependencyOutline } from "@/tools/dependencyOutline";
 import type { EFSFileNames } from "@/tools/efsFileNames";
 import type { MFSFileNames } from "@/tools/mfsFileNames";
 import type { NodeDetail } from "@/tools/toolDetail";
 import type { RowRole } from "@/tools/toolRowMarks";
+import type { GhidraNodeImage } from "@/tools/uefi/agent/ghidraNodeImage";
 import type { VariableRow } from "@/tools/uefi/agent/uefiAgentVariables";
 import type { ChecksumField } from "@/tools/uefi/uefiChecksumCheck";
+import type { CodeImageModule } from "@/tools/uefi/uefiCodeOpening";
 
 /** A job number. Monotonic per worker client; never reused. */
 export type JobId = number;
@@ -322,6 +327,23 @@ export interface FirmwareChecksumsRequest {
 }
 
 /**
+ * Which image nodes are modules a stored code analysis was made from: the candidates that have
+ * appeared since the last ask hashed against the modules named — each a digest's hex and the
+ * module's size, which is the prefilter: a body of another length is neither read nor hashed.
+ * `restart` says the modules are not the ones last named, so every candidate is examined again.
+ *
+ * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.refreshCodeAnalysis
+ * @upstream-differs the hashing runs where the bytes are, the worker's tree, handed the index's
+ * digests and sizes rather than the index
+ */
+export interface FirmwareCodeScanRequest {
+  readonly kind: "firmwareCodeScan";
+  readonly id: JobId;
+  readonly modules: readonly (readonly [digest: string, size: number])[];
+  readonly restart: boolean;
+}
+
+/**
  * The Boot Guard and vendor protected ranges, read over a copy of the tree
  * opened as far as the lists need — every volume's files, and the compressed
  * sections only when a range cannot be placed without them.
@@ -465,7 +487,7 @@ export interface WireRebuildTarget {
  * protected ranges it checks against come from the tree this worker holds.
  *
  * @upstream Packages/UEFIImage/Sources/UEFIImage/UEFIRebuild.swift#UEFIRebuild.plan
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.performUpdateInParent
+ * @upstream ByteRipperApp/Window/SurfaceHost+UpdateInParent.swift#SurfaceHost.performUpdateInParent
  */
 export interface FirmwareRebuildRequest {
   readonly kind: "firmwareRebuild";
@@ -555,11 +577,22 @@ export interface FitEditRequest {
   /**
    * `addOrReplace` decides by the component's CPUID, `replaceAt` by the row the
    * user pointed at, and `remove` takes one out. The first two carry the bytes
-   * of the file that was picked.
+   * of the file that was picked, and what the panel's note calls it — the file's
+   * name, or the catalogue entry's CPUID; an agent's change, which no note
+   * follows, names none.
    */
   readonly edit:
-    | { readonly kind: "addOrReplace"; readonly component: Uint8Array }
-    | { readonly kind: "replaceAt"; readonly index: number; readonly component: Uint8Array }
+    | {
+        readonly kind: "addOrReplace";
+        readonly component: Uint8Array;
+        readonly describedAs?: string | undefined;
+      }
+    | {
+        readonly kind: "replaceAt";
+        readonly index: number;
+        readonly component: Uint8Array;
+        readonly describedAs?: string | undefined;
+      }
     | { readonly kind: "remove"; readonly index: number };
   /**
    * Answered in English whatever the page speaks: an agent asked, and reads the refusal and the
@@ -628,6 +661,28 @@ export interface MeChecksumsRequest {
 }
 
 /**
+ * The region's factory state worked out, nothing written: `FileTable.dat` crosses as text for the
+ * two generations whose EFS volume is laid out by it, and for no other.
+ *
+ * @upstream Modules/MEATool/Sources/MEATool/MEACleaning.swift#MEACleaning.plan
+ */
+export interface MeCleanRequest {
+  readonly kind: "meClean";
+  readonly id: JobId;
+  readonly fileTableText: string | undefined;
+}
+
+/**
+ * Whether the region holds nothing of a board.
+ *
+ * @upstream Modules/MEATool/Sources/MEATool/MEACleaning.swift#MEACleaning.isClean
+ */
+export interface MeIsCleanRequest {
+  readonly kind: "meIsClean";
+  readonly id: JobId;
+}
+
+/**
  * The image the ME worker reads its region from: the blob the pane's tree is read from, handed
  * over again whenever that one is replaced.
  *
@@ -644,10 +699,19 @@ export type MeWorkerRequest =
   | MeOpenRequest
   | MeAnalyzeRequest
   | MeChecksumsRequest
-  | MeFileNamesRequest;
+  | MeFileNamesRequest
+  | MeCleanRequest
+  | MeIsCleanRequest;
 
 /** What the ME worker answers. @web-only see {@link MeOpenRequest} */
-export type MeWorkerResponse = MeAnalyzeResponse | MeChecksumsResponse | MeFileNamesResponse;
+export type MeWorkerResponse =
+  | MeAnalyzeResponse
+  | MeChecksumsResponse
+  | MeFileNamesResponse
+  | MeCleanStageResponse
+  | MeCleanResponse
+  | MeIsCleanResponse
+  | MeFailedResponse;
 
 /**
  * The words the worker is to speak.
@@ -689,7 +753,9 @@ export interface AgentUefiRequest {
     | "uefi_areas"
     | "uefi_locate"
     | "uefi_find_bytes"
-    | "uefi_find_pattern";
+    | "uefi_find_pattern"
+    | "code_modules"
+    | "ghidra_node_image";
   readonly values: { readonly [key: string]: Json };
   readonly answerBound: number;
   readonly contentVersion: number;
@@ -705,6 +771,8 @@ export interface AgentUefiResponse {
    * DMI store. The page waits for them, and asks again.
    */
   readonly needs?: "lenovoReaders" | undefined;
+  /** `ghidra_node_image`'s answer: bytes, which no `Json` carries. */
+  readonly image?: GhidraNodeImage | undefined;
   readonly error?: string | undefined;
 }
 
@@ -726,9 +794,57 @@ export interface FirmwareHeldBytesResponse {
   readonly bytes: number;
 }
 
+/**
+ * The dependency expression of the module an analysis was made from, looked for in the tree: what
+ * a Code panel that did not come by way of the UEFI tree — one brought back with the workspace —
+ * shows in its Interfaces tab. The analysis's module and source as plain data.
+ *
+ * @upstream ByteRipperApp/Fragments/FragmentPanels+Dependencies.swift#CodePaneView.readDependencies
+ * @upstream-differs a question to the worker that holds the tree, upstream's tree being in-process
+ */
+export interface FirmwareCodeDependenciesRequest {
+  readonly kind: "firmwareCodeDependencies";
+  readonly id: JobId;
+  readonly module: CodeImageModule;
+  /** The name of the file the tree is of: a source node is a hint only for its own document. */
+  readonly fileName: string;
+}
+
+export interface FirmwareCodeDependenciesResponse {
+  readonly kind: "firmwareCodeDependencies";
+  readonly id: JobId;
+  /** Nothing where the tree has no such module, or it sits in no file. */
+  readonly dependencies?: DependencyOutline | undefined;
+}
+
+/**
+ * The image node of the module an analysis was made from, looked for in the tree: where an
+ * annotation the person makes on a Code panel's code is kept in the dump the panel was opened
+ * over.
+ *
+ * @upstream ByteRipperApp/Agent/AgentCodeTools.swift#AgentCodeTools.imageNode
+ * @upstream-differs a question to the worker that holds the tree, upstream's tree being in-process
+ */
+export interface FirmwareCodeImageNodeRequest {
+  readonly kind: "firmwareCodeImageNode";
+  readonly id: JobId;
+  readonly module: CodeImageModule;
+  /** The name of the file the tree is of: a source node is a hint only for its own document. */
+  readonly fileName: string;
+}
+
+export interface FirmwareCodeImageNodeResponse {
+  readonly kind: "firmwareCodeImageNode";
+  readonly id: JobId;
+  /** Nothing where the tree has no such module. */
+  readonly node?: readonly number[] | undefined;
+}
+
 export type FirmwareWorkerRequest =
   | AgentUefiRequest
   | FirmwareHeldBytesRequest
+  | FirmwareCodeDependenciesRequest
+  | FirmwareCodeImageNodeRequest
   | FirmwareOpenRequest
   | SpeakLanguageRequest
   | FirmwareDetailRequest
@@ -747,6 +863,7 @@ export type FirmwareWorkerRequest =
   | FirmwareAddressesRequest
   | FirmwareRepairRequest
   | FirmwareChecksumsRequest
+  | FirmwareCodeScanRequest
   | FirmwareRebuildRequest
   | FitReadRequest
   | FitEditRequest
@@ -1028,6 +1145,20 @@ export interface FirmwareChecksumsResponse {
   readonly badChecksums: ReadonlyMap<string, readonly ChecksumField[]>;
 }
 
+/**
+ * A turn of a code scan: the nodes found in it, by id text, each with its module's digest; how many
+ * bodies it read and hashed; whether it is the first turn of a scan that started over, whose
+ * findings replace the ones held, and whether it is the last.
+ */
+export interface FirmwareCodeScanResponse {
+  readonly kind: "firmwareCodeScan";
+  readonly id: JobId;
+  readonly restart: boolean;
+  readonly found: readonly (readonly [node: string, digest: string])[];
+  readonly hashed: number;
+  readonly done: boolean;
+}
+
 export interface FirmwareRepairResponse {
   readonly kind: "firmwareRepair";
   readonly id: JobId;
@@ -1230,9 +1361,52 @@ export interface MeChecksumsResponse {
   readonly crc32: number | undefined;
 }
 
+/**
+ * A stage of a cleaning begun, told before its answer.
+ *
+ * @upstream Modules/MEATool/Sources/MEATool/MEACleaning.swift#MEACleaning.Step.init
+ */
+export interface MeCleanStageResponse {
+  readonly kind: "meCleanStage";
+  readonly id: JobId;
+  readonly stage: CleaningStage;
+}
+
+/**
+ * The changes, at offsets of the file; or why the region is left as it is; or what went wrong
+ * reading it.
+ *
+ * @upstream Modules/MEATool/Sources/MEATool/MEACleaning.swift#MEACleaning.Plan
+ * @upstream Modules/MEATool/Sources/MEATool/MEACleaning.swift#MEACleaning.Plan.outcome
+ * @upstream Modules/MEATool/Sources/MEATool/MEACleaning.swift#MEACleaning.Plan.writes
+ */
+export interface MeCleanResponse {
+  readonly kind: "meClean";
+  readonly id: JobId;
+  readonly outcome?: CleaningOutcome;
+  readonly refusal?: CleaningRefusal;
+  readonly problem?: string;
+}
+
+/** An ask the ME worker could not answer, whichever it was. @web-only see {@link MeOpenRequest} */
+export interface MeFailedResponse {
+  readonly kind: "meFailed";
+  readonly id: JobId;
+  readonly problem: string;
+}
+
+/** False as well when the region cannot be read, so that the button is there to say why. */
+export interface MeIsCleanResponse {
+  readonly kind: "meIsClean";
+  readonly id: JobId;
+  readonly isClean: boolean;
+}
+
 export type FirmwareWorkerResponse =
   | AgentUefiResponse
   | FirmwareHeldBytesResponse
+  | FirmwareCodeDependenciesResponse
+  | FirmwareCodeImageNodeResponse
   | FitEditResponse
   | FitReportResponse
   | FirmwareRootsResponse
@@ -1252,6 +1426,7 @@ export type FirmwareWorkerResponse =
   | FirmwareContentSearchResponse
   | FirmwareRepairResponse
   | FirmwareChecksumsResponse
+  | FirmwareCodeScanResponse
   | FirmwareRebuildProgress
   | FirmwareRebuildResponse
   | FirmwareProgress

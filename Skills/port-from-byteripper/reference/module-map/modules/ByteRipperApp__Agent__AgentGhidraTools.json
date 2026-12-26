@@ -1,0 +1,18 @@
+{
+  "swift": "ByteRipperApp/Agent/AgentGhidraTools",
+  "web": [
+    "src/core/agent",
+    "desktop/codeAnalysis.cjs"
+  ],
+  "status": "ported",
+  "note": [
+    "The ghidra_* tools relayed to the server (G143, stages 10e–10k). Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). Ported: CurrentGhidraBackend (src/core/codeAnalysis/ghidraBackend.ts), the tools of src/core/codeAnalysis/ghidraTools.ts and ghidra_create by a node of an open dump (src/core/codeAnalysis/ghidraNodeOpen.ts), run in the shell's main process."
+  ],
+  "unported": {
+    "ByteRipperApp/Agent/AgentGhidraTools.swift#CurrentGhidraBackend.location": "n/a — a test's hook; the shell hands the backend the one location it holds",
+    "ByteRipperApp/Agent/AgentGhidraTools.swift#AgentGhidraTools.init": "n/a — upstream's tools hold the desk; the web's are made by `AgentGhidraTools.tools` over the windows the main process asks (`GhidraNodeOpen.windows`)"
+  },
+  "files": {
+    "ByteRipperApp/Agent/AgentGhidraTools.swift": "src/core/codeAnalysis/ghidraNodeOpen.ts"
+  }
+}

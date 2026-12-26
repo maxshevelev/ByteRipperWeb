@@ -45,6 +45,17 @@ contextBridge.exposeInMainWorld("byteripperDesktop", {
         ipcRenderer.send("agent:progress", id, progress, total, message),
     },
   },
+  // The code-analysis client, the app's, in the main process (Design/CODE_ANALYSIS_CLIENT.md): its
+  // few questions — the connection, the settings shown (whether a token is kept, never the token),
+  // a choice, the mirror's modules and its index, a module, an object — and what it says as they
+  // change.
+  codeAnalysis: {
+    request: (request) => ipcRenderer.invoke("codeAnalysis:request", request),
+    onStatus: (callback) => listen("codeAnalysis:status", callback),
+    onSettings: (callback) => listen("codeAnalysis:settings", callback),
+    onChanged: (callback) => listen("codeAnalysis:changed", callback),
+    onCatalogue: (callback) => listen("codeAnalysis:catalogue", () => callback()),
+  },
   // The full path of a file the person opened — through the picker, the file input or a drop —
   // which a page is never told; and that file read again by it.
   files: {
@@ -61,6 +72,7 @@ contextBridge.exposeInMainWorld("byteripperDesktop", {
   setMenuState: (state) => ipcRenderer.send("menu:state", state),
   setFieldMenu: (labels) => ipcRenderer.send("menu:field", labels),
   setTabColors: (colors) => ipcRenderer.send("tabs:colors", colors),
+  setPanelShadow: (edges) => ipcRenderer.send("tabs:shadow", edges),
   setTabWords: (words) => ipcRenderer.send("tabs:words", words),
   setToolbarState: (state) => ipcRenderer.send("tabs:toolbar-state", state),
   zoom: (step) => ipcRenderer.send("zoom", step),
@@ -69,6 +81,7 @@ contextBridge.exposeInMainWorld("byteripperDesktop", {
   // Tabs (Design/DESKTOP_TABS.md): File ▸ New Tab, and Close on a tab with nothing left in it.
   newTab: () => ipcRenderer.send("tab:new"),
   closeTab: () => ipcRenderer.send("tab:close"),
+  newTabLeftEmpty: (shownElsewhere) => ipcRenderer.send("tab:left-empty", shownElsewhere),
   setModal: (up) => ipcRenderer.send("tab:modal", up === true),
   moveTabToNewWindow: () => ipcRenderer.send("tab:move-to-new-window"),
   mergeAllWindows: () => ipcRenderer.send("tab:merge-all"),
@@ -83,19 +96,36 @@ contextBridge.exposeInMainWorld("byteripperDesktop", {
   // asked once as the page starts, and the page's word back on which it is and whether it records.
   workspace: {
     launch: () => ipcRenderer.sendSync("window:launch"),
-    hold: (id, restores) => ipcRenderer.send("workspace:hold", id, restores),
+    hold: (id, restores, leftOut) =>
+      ipcRenderer.send("workspace:hold", id, restores, leftOut === true),
+    // Before a restore reads the window's workspace, a copy of it; after, how it went.
+    copyBeforeRestore: (id, workspace) =>
+      ipcRenderer.invoke("workspace:copy-before-restore", id, workspace),
+    noteRestore: (id, openedEverything) =>
+      ipcRenderer.send("workspace:restore-noted", id, openedEverything),
+    // Whether the page carries what its restore could not open; a tab of its own for what it had
+    // no free slot for.
+    carries: (id, carrying) => ipcRenderer.send("workspace:carries", id, carrying),
+    restoring: (id, on, waiting) => ipcRenderer.send("workspace:restoring", id, on, waiting),
+    // How its restore stands, for the window over the app; and once that window is down.
+    restoreProgress: (id, standing) => ipcRenderer.send("workspace:restore-progress", id, standing),
+    restoreShown: () => ipcRenderer.invoke("workspace:restore-shown"),
+    openCarried: (id, workspace) => ipcRenderer.invoke("workspace:open-carried", id, workspace),
   },
   // Projects (D3): every window's, kept by the shell in the folder of the one open.
   project: {
     window: () => ipcRenderer.invoke("project:window"),
-    record: (workspace) => ipcRenderer.invoke("project:record", workspace),
-    keeps: (keys) => ipcRenderer.invoke("project:keeps", keys),
-    kept: (request) => ipcRenderer.invoke("project:kept", request),
+    record: (workspace, into) => ipcRenderer.invoke("project:record", workspace, into),
+    standing: (into) => ipcRenderer.invoke("project:standing", into),
+    keeps: (keys, into) => ipcRenderer.invoke("project:keeps", keys, into),
+    kept: (request, into) => ipcRenderer.invoke("project:kept", request, into),
     open: (path, suggestedName) => ipcRenderer.invoke("project:open", path, suggestedName),
     saveAs: (suggestedName) => ipcRenderer.invoke("project:save-as", suggestedName),
     close: () => ipcRenderer.invoke("project:close"),
     recent: () => ipcRenderer.invoke("project:recent"),
     clearRecent: () => ipcRenderer.invoke("project:clear-recent"),
+    current: () => ipcRenderer.invoke("project:current"),
+    onChanged: (callback) => listen("project:changed", () => callback()),
   },
   // The session host's disk (Design/FILE_SESSIONS.md, S7): a port to the shell, handed to the
   // page as a message, which the page hands on to the host in its worker.
@@ -106,8 +136,9 @@ contextBridge.exposeInMainWorld("byteripperDesktop", {
   own: {
     open: (kind, message) => ipcRenderer.send("window:own", kind, message),
     onShow: (callback) => listen("own:show", callback),
-    // What the app's tab shows, which the workspace keeps: the Annotations' cards selected.
-    setState: (state) => ipcRenderer.send("own:state", state),
+    // What the app's tab shows, which the workspace keeps: the Annotations' cards selected, the
+    // Analysis Server's Code panels. Answered once the shell has it.
+    setState: (state) => ipcRenderer.invoke("own:state", state),
     // Through the shell, which keeps where the window stood: a page's own `window.close()` ends
     // the page and leaves the shell nothing to hear.
     close: () => ipcRenderer.send("window:close"),

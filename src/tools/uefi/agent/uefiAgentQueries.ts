@@ -265,6 +265,9 @@ export function uefiTree(tree: AgentTree, args: AgentArguments, context: UefiAge
   if (id.length === 0) {
     answer.image = summary(displayRoots(tree.roots));
   } else {
+    // The id is of an earlier answer; the containers above it may be closed since: a tree read
+    // anew opens each at its first use.
+    reachable(tree, id);
     const node = nodeAtPath(tree, id);
     if (node === undefined) throw unknownNode(id);
     answer.node = nodeSummary(tree, node);

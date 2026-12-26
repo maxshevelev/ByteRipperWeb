@@ -25,9 +25,10 @@ vi.mock("@/platform/files/opfsScratchStore", async () => {
   };
 });
 
-const { closePane, duplicatePane, openInPane, workspaceStore } = await import(
+const { closePane, duplicatePane, openInPane, setPaneCode, workspaceStore } = await import(
   "@/state/workspaceStore"
 );
+const { CODE_RANGE_ZONE, clearZones, publishZones, zonesFor } = await import("@/state/zoneStore");
 
 /** Opens `bytes` in pane A, as a file of its own. */
 function openSource(bytes: readonly number[]) {
@@ -174,5 +175,45 @@ describe("Duplicate", () => {
     closePane("a");
 
     expect(await readAll("b")).toEqual([0xaa, ...bytes.slice(1)]);
+  });
+
+  // The copy goes over a code screen: the screen ends, and its zone with it, as another document
+  // in a pane that was a code screen ends it.
+  // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.apply
+  // @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.clearCodeRange
+  // @web-only the stores' half; upstream's is the window's
+  it("ends a code screen in the pane the copy goes into", async () => {
+    openSource([0x00, 0x01, 0x02, 0x03]);
+    openInPane("b", {
+      name: "other.bin",
+      size: 4,
+      lastModified: 0,
+      source: new Blob([new Uint8Array([4, 5, 6, 7])]),
+    });
+    // Only whether the pane is a code screen matters here, not which.
+    setPaneCode("a", { kind: "held", record: {} } as never);
+    publishZones("a", {
+      zones: [{ id: CODE_RANGE_ZONE, name: "entry", start: 0, end: 4 }],
+      focus: CODE_RANGE_ZONE,
+    });
+    expect(zonesFor("a").focus).toBe(CODE_RANGE_ZONE);
+    await duplicatePane("b");
+    expect(workspaceStore.getSnapshot().panes.a?.untitled).toBe(true);
+    expect(zonesFor("a").zones).toEqual([]);
+    clearZones("a");
+  });
+
+  // The command and a pane dragged onto the free half are one, and each says what it did on the
+  // copy's pane (§23).
+  // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.duplicate
+  it("says so on the copy's pane", async () => {
+    const { duplicateWithNote } = await import("@/ui/shell/duplicateNote");
+    const { transientMessageStore } = await import("@/state/transientMessageStore");
+    openSource(range(0, 32));
+    await duplicateWithNote("a");
+    const said = JSON.stringify(transientMessageStore.getSnapshot());
+    expect(said).toContain(
+      `Duplicated dump.bin as ${workspaceStore.getSnapshot().panes.b?.name}. Size: 32 bytes.`
+    );
   });
 });

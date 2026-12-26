@@ -221,6 +221,23 @@ describe("how the file holds a node", () => {
       })
     );
 
+  // An id outlives the tree it was listed on: the first question of a tree read anew is about a
+  // node inside containers nobody has opened since, and the tree opens the way to it.
+  // @upstream Modules/UEFITool/Sources/UEFITool/UEFIAgentQueries.swift#UEFIAgentQueries.tree
+  it("opens the way to a node an earlier answer named, over a tree read anew", () => {
+    const sections = member(
+      uefiFind(compressedTree(), args({ type: "Section" }), context),
+      "matches"
+    ) as Json[];
+    const inside = sections.find((one) => member(one, "compressed_in") !== undefined);
+    const id = member(inside, "id") as string;
+    expect(id.split(".").length).toBeGreaterThan(2);
+
+    const answer = uefiTree(compressedTree(), args({ node: id }), context);
+
+    expect(member(member(answer, "node"), "id")).toBe(id);
+  });
+
   // A compressed section and every node it decompresses to say how the file holds them, and the
   // latter which section to open.
   // @upstream ByteRipperTests/AgentFindToolsTests.swift#AgentFindToolsTests.testACompressedSectionAndWhatItHoldsSayTheyAreCompressed

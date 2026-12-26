@@ -182,6 +182,27 @@ describe("the profile in the CSME 12 to 14 record", () => {
     expect(bootGuardProfileInRecordUEPArea(earlierUEPArea(0x46), 12)).toBe("0");
   });
 
+  // `FdvEnabled` sits beside the mask on CSME 12 (+0x35) and 13 (+0x41): "no" and "yes" leave the
+  // profile readable. On 14 nothing is known there.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/ManufacturingTests.swift#BootGuardReaderTests.testDescriptorVerificationBesideTheMaskIsNotTheMask
+  it("reads the profile whatever descriptor verification says beside the mask", () => {
+    for (const fdv of [0x000, 0xc00, 0xf00]) {
+      const of = (flags: number, mask: number) =>
+        bootGuardProfileInRecordUEPArea(earlierUEPArea(flags, { mask: mask | fdv }), 12);
+      expect(of(0x79, 0xff)).toBe("5");
+      expect(of(0x40, 0xcc)).toBe("0");
+    }
+    expect(
+      bootGuardProfileInRecordUEPArea(earlierUEPArea(0x79, { mask: 0xcff }), 14)
+    ).toBeUndefined();
+    expect(
+      bootGuardProfileInRecordUEPArea(earlierUEPArea(0x79, { mask: 0x10ff }), 12)
+    ).toBeUndefined();
+    const on = iceLakeUEPArea(0x79);
+    on[0x20 + 0x41] = 0xf0;
+    expect(bootGuardProfileInRecordUEPArea(on, 13)).toBe("5");
+  });
+
   // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/ManufacturingTests.swift#BootGuardReaderTests.testTheEarlierContainerIsNotGuessedAt
   it("is not guessed at", () => {
     const erased = new Uint8Array(0x200).fill(0xff);

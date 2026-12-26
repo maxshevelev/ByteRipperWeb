@@ -1,4 +1,5 @@
 import {
+  type ReactNode,
   useCallback,
   useContext,
   useEffect,
@@ -15,6 +16,9 @@ import type { DiffBlockIndex } from "@/core/diff/diffBlock";
 import type { InputRegion, TypingController } from "@/core/edit/typingController";
 import { hexDigitCount } from "@/core/hexText/hexText";
 import { L } from "@/core/localization/localization";
+// Both aliased: this pane already has a `beginDrag`/`endDrag` pair of its own
+// for a selection, and the two must not be confused for each other.
+import type { PartBadge as PartBadgeData } from "@/core/parts/partCodec";
 import type { ByteMatchSet } from "@/core/search/byteFindContent";
 import { segmentReadout } from "@/core/segments/segmentation";
 import type { SessionView } from "@/core/session/sessionView";
@@ -54,8 +58,6 @@ import {
 } from "@/state/bookmarksStore";
 import { editStore } from "@/state/editStore";
 import { backspaceDeletesBytes } from "@/state/keyboardShortcuts";
-// Both aliased: this pane already has a `beginDrag`/`endDrag` pair of its own
-// for a selection, and the two must not be confused for each other.
 import { beginPartDrag, beginPaneDrag as startPaneDrag } from "@/state/paneDragStore";
 import { panelOf } from "@/state/paneId";
 import type { SearchStatus } from "@/state/searchStore";
@@ -167,6 +169,20 @@ export interface HexPaneProps {
   /** @upstream ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.onClose */
   readonly onClose: () => void;
   /**
+   * No ✕ in the title bar: the tab's code screen, which the tab itself closes — the pane's own
+   * ✕ would be a second close.
+   *
+   * @upstream ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.hidesCloseButton
+   */
+  readonly hidesCloseButton?: boolean | undefined;
+  /**
+   * What stands before the panel's own buttons in the title bar for whoever reads this pane — a
+   * code screen's help button — or nothing.
+   *
+   * @upstream ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.setHeaderAccessory
+   */
+  readonly headerAccessory?: ReactNode;
+  /**
    * Folds this pane's panel into its pill. Set on a fragment panel's pane and
    * nowhere else: setting it is what puts the ⌄ in the header, because a pane
    * of the workspace has nothing to fold into.
@@ -213,11 +229,25 @@ export interface HexPaneProps {
          *
          * @upstream ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.codecBadge
          */
-        readonly badge?: { readonly text: string; readonly explanation: string } | undefined;
+        readonly badge?:
+          | {
+              readonly text: string;
+              readonly explanation: string;
+              readonly symbolName?: string | undefined;
+            }
+          | undefined;
         /** Whether the codec is a conversion, which the badge marks with ⇄. */
         readonly transforms?: boolean | undefined;
       }
     | undefined;
+  /** The badge of a pane that is a part of nothing: a module's code from the catalogue. */
+  readonly badge?: PartBadgeData | undefined;
+  /**
+   * The bytes are read-only, which the header and the status line say.
+   *
+   * @upstream ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.lockLabel
+   */
+  readonly readOnly?: boolean | undefined;
   /** The comparison, when there are two files. */
   readonly differences?: DiffBlockIndex | undefined;
   /**
@@ -371,7 +401,10 @@ export interface HexPaneProps {
   readonly resultsShown?: boolean | undefined;
   /** How far the pane's search has got, so an open panel can say "Searching…". */
   readonly searchStatus?: SearchStatus | undefined;
+  /** The search's current match, which its results table marks. */
   readonly currentMatch?: { start: number; end: number } | undefined;
+  /** What the dump draws the yellow plate on: the match, or the bytes the code pointed at. */
+  readonly plate?: { start: number; end: number } | undefined;
 }
 
 const platform = detectKeyboardPlatform();
@@ -464,8 +497,12 @@ export function HexPane({
   paneId,
   onActivate,
   onClose,
+  hidesCloseButton,
+  headerAccessory,
   onCollapse,
   onOpenInTab,
+  badge: ownBadge,
+  readOnly,
   differences,
   companionSize,
   peerSelection,
@@ -485,6 +522,7 @@ export function HexPane({
   matches,
   listedMatches,
   currentMatch,
+  plate,
   resultsShown,
   searchStatus,
 }: HexPaneProps) {
@@ -972,6 +1010,12 @@ export function HexPane({
     return () => observer.disconnect();
   }, [drawNow, applyViewport, paneId, keepingGlide]);
 
+  // Who is told of a selection: read when the selection changes, so that a new function from a
+  // render of the parent — a panel raised, a pane activated — is not itself a change of selection
+  // reported again to whoever acts on one (a Code panel choosing the instruction under it).
+  const selectionListener = useRef(onSelectionChanged);
+  selectionListener.current = onSelectionChanged;
+
   // Selection changes from anywhere — a click, a key, an edit's clamp.
   useEffect(() => {
     const apply = () => {
@@ -986,12 +1030,12 @@ export function HexPane({
       // only where this component's own keys changed it.
       setMode(typing.modeLabel);
       setRegion(typing.inputRegion);
-      onSelectionChanged?.({ start: current.start, end: current.end });
+      selectionListener.current?.({ start: current.start, end: current.end });
       scheduleDraw();
     };
     apply();
     return doc.onSelectionChanged(apply);
-  }, [doc, scheduleDraw, onSelectionChanged, typing]);
+  }, [doc, scheduleDraw, typing]);
 
   // The pieces and the links they carry, which is what the baseline's spans
   // are built from. Read here rather than where the tints use it, because the
@@ -1072,9 +1116,9 @@ export function HexPane({
   }, [peerSelection, scheduleDraw]);
 
   useEffect(() => {
-    rendererRef.current?.setMatches(matches, currentMatch);
+    rendererRef.current?.setMatches(matches, plate);
     scheduleDraw();
-  }, [matches, currentMatch, scheduleDraw]);
+  }, [matches, plate, scheduleDraw]);
 
   // Difference navigation asks the pane to show a range. The token makes a
   // repeat of the same range a fresh request — pressing Next twice on a file
@@ -1308,7 +1352,7 @@ export function HexPane({
    * A mark just made is where the eye lands once it is named — on the commit,
    * after the popover has let the keyboard go, so the move is not lost behind it.
    *
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.revealBookmark
+   * @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.revealBookmark
    */
   const onBookmarkCommitted = useCallback(
     (session: BookmarkEditSession, row: number) => {
@@ -1633,11 +1677,8 @@ export function HexPane({
   // a file slot's are the list as it is, a panel's are the part's (§20.7).
   // Memoised on the published list, because a panel's are derived and a fresh
   // array every render would repaint the dump every render.
-  const publishedMarks = useStore(bookmarksStore).bookmarks;
-  const marks = useMemo(
-    () => bookmarksIn({ bookmarks: publishedMarks }, paneId),
-    [publishedMarks, paneId]
-  );
+  const publishedMarks = useStore(bookmarksStore);
+  const marks = useMemo(() => bookmarksIn(publishedMarks, paneId), [publishedMarks, paneId]);
   useEffect(() => {
     rendererRef.current?.setBookmarks(new Set(marks.map((mark) => mark.row)));
     scheduleDraw();
@@ -1935,8 +1976,8 @@ export function HexPane({
    *
    * @upstream ByteRipperApp/Hex/HexView.swift#HexView.onOffsetDoubleClick
    * @upstream ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.onOffsetDoubleClick
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.handleOffsetDoubleClick
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.wireBookmarkDoubleClick
+   * @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.handleOffsetDoubleClick
+   * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.wireBookmarkDoubleClick
    */
   const onDoubleClick = useCallback(
     (event: React.MouseEvent<HTMLDivElement>) => {
@@ -2060,6 +2101,7 @@ export function HexPane({
    * @upstream ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.hoistHeader
    * @upstream-differs a portal into the panel's strip, where upstream moves the view itself
    */
+  const badge = link === undefined ? ownBadge : link.badge;
   const paneHeader = (
     <>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: a context menu is
@@ -2103,7 +2145,7 @@ export function HexPane({
           </span>
         )}
         {/* help: pane.header.codec-badge */}
-        {link?.badge === undefined ? null : (
+        {badge === undefined ? null : (
           /*
            * The codec's word in a capsule, its sentence under the pointer.
            *
@@ -2112,9 +2154,10 @@ export function HexPane({
            * upstream draws its capsule so the fill follows the appearance
            */
           <PartBadge
-            text={link.badge.text}
-            isTransform={link.transforms}
-            title={link.badge.explanation}
+            text={badge.text}
+            isTransform={link?.transforms}
+            symbolName={badge.symbolName}
+            title={badge.explanation}
           />
         )}
         {link === undefined ? null : (
@@ -2136,7 +2179,7 @@ export function HexPane({
            * @upstream ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.linkSymbolName
            * @upstream-differs which of the two glyphs is showing is said by `data-state` on the button, which the glyph follows, rather than by the symbol's name kept beside its image
            * @upstream ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.linkTapped
-           * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.revealOrigin
+           * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.revealOrigin
            */
           <button
             type="button"
@@ -2211,9 +2254,19 @@ export function HexPane({
           @upstream ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.collapseTapped */}
         <DockPanelControls
           closeLabel={L("Close %1$@", label)}
-          onClose={onClose}
+          onClose={hidesCloseButton === true ? undefined : onClose}
           onCollapse={onCollapse}
           onOpenInTab={onOpenInTab}
+          accessory={
+            readOnly === true ? (
+              <>
+                <span className="pane-lock">🔒 {L("Read-Only")}</span>
+                {headerAccessory}
+              </>
+            ) : (
+              headerAccessory
+            )
+          }
         />
       </header>
     </>
@@ -2239,7 +2292,7 @@ export function HexPane({
       data-header-hoisted={headerHost === undefined ? undefined : ""}
       // Which pane this is, for the one thing that has to find a dump without
       // holding a reference to it: the keyboard, when a panel is raised or
-      // folded (`fragmentFocusChanged`).
+      // folded (`FragmentPanels.focusChanged`).
       data-pane={paneId}
       data-active={isActive ? "" : undefined}
       onPointerDownCapture={onActivate}
@@ -2338,6 +2391,7 @@ export function HexPane({
           cursorOffset={caret}
           selectionLength={selectionLength}
           isDirty={dirty}
+          isReadOnly={readOnly}
           segment={segmentReadout(partition, caret)}
         />
         {/*

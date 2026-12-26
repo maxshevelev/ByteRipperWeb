@@ -80,6 +80,21 @@ describe("a join and the pane's file", () => {
   // Undoing the join removes the inserted bytes and re-attaches the pane to the
   // file it came from — the pane looks exactly as it did before the join.
   // @upstream Packages/ByteRipperCore/Tests/ByteRipperCoreTests/BinaryDocumentJoinTests.swift#BinaryDocumentJoinTests.testUndoingAJoinReattachesToTheOriginalFile
+  // @upstream Packages/ByteRipperCore/Sources/ByteRipperCore/BinaryDocument.swift#BinaryDocument.readOnly
+  it("may be changed though its file was read-only, which an undo makes it again", async () => {
+    openInPane("a", file("dump.bin", range(0x10, 0x20)));
+    workspaceStore.update((state) => ({
+      ...state,
+      panes: { ...state.panes, a: { ...slot(), readOnly: true } },
+    }));
+    await joinAtEnd([0xa0, 0xa1]);
+    expect(slot().readOnly).toBeUndefined();
+    await undoLast("a", false);
+    expect(slot().readOnly).toBe(true);
+    await redoLast("a");
+    expect(slot().readOnly).toBeUndefined();
+  });
+
   it("re-attaches the file when the join is undone", async () => {
     const original = file("dump.bin", range(0x10, 0x20));
     openInPane("a", original);

@@ -5,7 +5,7 @@ import { agentService } from "@/state/agent/agentService";
 import { noteToolStep, showNotesLeaving } from "@/state/navigationStore";
 import { askNote } from "@/state/noteFormStore";
 import { showNotice } from "@/state/noticeStore";
-import { openLinkedPart } from "@/state/openLinkedPart";
+import { openCodePart, openLinkedPart } from "@/state/openLinkedPart";
 import { beginFileDrag, draggedPaneId, endDrag, paneDragStore } from "@/state/paneDragStore";
 import {
   activate,
@@ -38,6 +38,7 @@ import {
   windowPanesAreReachable,
   workspaceStore,
 } from "@/state/workspaceStore";
+import { pickToolFile } from "@/tools/pickToolFile";
 import type { ToolContext } from "@/tools/toolModule";
 import { DropTargetView } from "@/ui/drag/DropTargetView";
 import { dropZonePlates, singleFileDropTargetTitle } from "@/ui/drag/dragDrop";
@@ -203,6 +204,7 @@ export function ToolPanel({
   if (tool === undefined || boundPane === undefined || slot === undefined) return null;
   const context: ToolContext = {
     pane: boundPane,
+    isReadOnly: slot.readOnly === true,
     // @upstream ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.makePatternQuery
     patternQuery: TOOL_PATTERN_QUERY,
     // @upstream ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.annotateNode
@@ -251,6 +253,9 @@ export function ToolPanel({
     // @upstream ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.report
     beginBlockingWork,
     reportResult: reportToolResult,
+    // The app's picker, its size cap and its alerts, for every tool alike.
+    // @upstream ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.requestFile
+    requestFile: (kinds) => pickToolFile(kinds, reportAlert),
     // The window's own plate, through the presenter every other notice goes
     // through, so a tool's confirmation cannot come to look like another app's.
     // @upstream ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.showNotice
@@ -275,6 +280,12 @@ export function ToolPanel({
         selecting,
         focusing,
       });
+    },
+    // A module's bytes and its stored code, through the window's fragment machinery: the codec is
+    // read-only, and the panel is the code screen.
+    // @upstream ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.openCode
+    openCode: (opening) => {
+      void openCodePart({ parent: boundPane, name: opening.partName, ...opening });
     },
   };
 

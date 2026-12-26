@@ -333,18 +333,43 @@ export interface AgentCall {
  */
 export interface CancelSignal {
   readonly aborted: boolean;
+  /** Why it was aborted: the connection's `AgentCancelled`. */
+  readonly reason?: unknown;
+  /**
+   * Hears the abort once: a tool that waits on something else — a request to a server — breaks it
+   * off at the moment the call is withdrawn rather than at its next look. A signal a test makes
+   * may have none.
+   */
+  addEventListener?(type: "abort", listener: () => void, options?: { once?: boolean }): void;
+  removeEventListener?(type: "abort", listener: () => void): void;
 }
 
 /** The side that cancels: held by the connection, its signal handed to the tool. */
 export class CancelSource implements CancelSignal {
   aborted = false;
+  reason: unknown;
+  private readonly listeners = new Set<() => void>();
 
   get signal(): CancelSignal {
     return this;
   }
 
+  addEventListener(_type: "abort", listener: () => void): void {
+    if (this.aborted) return;
+    this.listeners.add(listener);
+  }
+
+  removeEventListener(_type: "abort", listener: () => void): void {
+    this.listeners.delete(listener);
+  }
+
   cancel(): void {
+    if (this.aborted) return;
     this.aborted = true;
+    this.reason = new AgentCancelled();
+    const heard = [...this.listeners];
+    this.listeners.clear();
+    for (const listener of heard) listener();
   }
 }
 

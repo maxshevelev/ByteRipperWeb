@@ -1,0 +1,102 @@
+{
+  "swift": "ByteRipperApp/AnalysisServer",
+  "web": [
+    "src/ui/analysisServer",
+    "desktop/codeAnalysis.cjs"
+  ],
+  "status": "ported",
+  "note": [
+    "The Analysis Server tab, desktop shell only, as the rest of the code-analysis client (G145; the owner's decision of 2026-12-23: after stage 10). Ported (stage 11a, at 1d24671e): the tab, one for the app, opened by Window ▸ Analysis Server and by the cloud; the connection's line with Settings…; the catalogue as a tree, a firmware's modules read as it opens, read again after a failure while the connection holds, the branches and the choice kept across a read. The main process reads the server (`catalog` of src/core/codeAnalysis/codeAnalysisShell.ts over CatalogClient) and answers a page typed failures, which the page words. Read again in place when the server's feed says its catalogue may have changed (11b): the location tells the shell, the shell every page (`codeAnalysis:catalogue`). The card of the chosen node (11c, CatalogNodeCard.tsx over catalogCard): a module's own part, whether its code opens and its description, is `catalogModule` of the shell (src/core/codeAnalysis/catalogModuleOpening.ts), its firmware the catalogue's `module` question; the description is drawn by CodeDescriptionReader.tsx, which shares CodeDescriptionBlocks.tsx with the Code panel. The page is the workspace's shell with no file slots (11d), a module's code opens in its dock (11e), and a panel leaves it for a tab of its own or a dump's, or arrives on its New Tab strip (11f: AppShell, paneTransfer.ts). Its panels come back with the session and a project (11g): src/state/analysisServer/sessionPanels.ts is +Session.swift, the store read by the main process (`restoreCatalogPanel`), the state told to it (`own:state`) and kept in the tab's entry (desktop/ownState.cjs, windows.cjs). An agent sees and raises them (11h)."
+  ],
+  "unported": {
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.init": "n/a — AppKit plumbing; the view is React over the controller's store",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.outline": "n/a — AppKit plumbing; the view is React over the controller's store",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.showSettings": "n/a — a closure the window controller sets; the view takes `onSettings` as a property (src/app/OwnWindow.tsx)",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.clientForTesting": "n/a — the test's seam; the web's controller is handed its bridge, a test's own",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#CatalogGroupCell.init": "n/a — an AppKit cell; the mark and its look on a selected row are CodeNavigatorTable's, drawn by the stylesheet",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#CatalogGroupCell.mark": "n/a — an AppKit cell; the mark and its look on a selected row are CodeNavigatorTable's, drawn by the stylesheet",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#CatalogGroupCell.backgroundStyle": "n/a — an AppKit cell; the mark and its look on a selected row are CodeNavigatorTable's, drawn by the stylesheet",
+    "ByteRipperApp/AnalysisServer/AnalysisServerWindowController.swift#AnalysisServerWindowController.serverController": "n/a — AppKit plumbing; the page of the tab is React (src/app/OwnWindow.tsx)",
+    "ByteRipperApp/AnalysisServer/AnalysisServerWindowController.swift#AnalysisServerWindowController.ownSizeKey": "n/a — the desktop shell's main process (desktop/windows.cjs `ownSizeOf`), outside src/, which the anchor check reads",
+    "ByteRipperApp/AnalysisServer/AnalysisServerWindowController.swift#AnalysisServerWindowController.tabSymbol": "n/a — the desktop shell's tab strip (desktop/tabstrip.html, the tab's glyph), outside src/, which the anchor check reads; the toolbar's title draws the same glyph (ToolbarView.tsx)",
+    "ByteRipperApp/AnalysisServer/AnalysisServerWindowController.swift#AnalysisServerWindowController.windowDidBecomeKey": "n/a — AppKit dresses a window's tab when it becomes key; the shell's tab strip draws every tab's glyph and name",
+    "ByteRipperApp/AnalysisServer/AnalysisServerWindowController.swift#AnalysisServerWindowController.init": "n/a — the desktop shell's main process (desktop/main.cjs, the own windows' sizes), outside src/, which the anchor check reads; the least size, 560 by 380, is not kept: no window of the shell has one (GAPS §2.2)",
+    "ByteRipperApp/AnalysisServer/CatalogNodeCard.swift#CatalogNodeCard.canOpenCode": "n/a — a test's look at the view; the web's test reads the markup",
+    "ByteRipperApp/AnalysisServer/CatalogNodeCard.swift#CatalogNodeCard.shownCodeNote": "n/a — a test's look at the view; the web's test reads the markup",
+    "ByteRipperApp/AnalysisServer/CatalogNodeCard.swift#CatalogNodeCard.shownDescription": "n/a — a test's look at the view; the web's test reads the markup",
+    "ByteRipperApp/AnalysisServer/CatalogNodeCard.swift#CatalogNodeCard.shownFields": "n/a — a test's look at the view; the web's test reads the markup",
+    "ByteRipperApp/AnalysisServer/CatalogNodeCard.swift#CatalogNodeCard.shownHint": "n/a — a test's look at the view; the web's test reads the markup",
+    "ByteRipperApp/AnalysisServer/CatalogNodeCard.swift#CatalogNodeCard.shownSentence": "n/a — a test's look at the view; the web's test reads the markup",
+    "ByteRipperApp/AnalysisServer/CatalogNodeCard.swift#CatalogNodeCard.shownTitle": "n/a — a test's look at the view; the web's test reads the markup",
+    "ByteRipperApp/AnalysisServer/CatalogNodeCard.swift#CatalogNodeCard.draw": "n/a — AppKit drawing; the ground is the stylesheet's (.catalog-card)",
+    "ByteRipperApp/AnalysisServer/AnalysisServerWindowController.swift#AnalysisServerWindowController.windowWillClose": "n/a — the tab closed takes its page with it, where upstream's controller lives on and is emptied",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.tabIsClosing": "n/a — the tab closed takes its page with it, its panels, its history and what was being read",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.fragments": "n/a — an object or a field of upstream's tab; the web's tab is the workspace's page, whose stores and dialogs are there in every tab",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.openDocuments": "n/a — an object or a field of upstream's tab; the web's tab is the workspace's page, whose stores and dialogs are there in every tab",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.dialogs": "n/a — an object or a field of upstream's tab; the web's tab is the workspace's page, whose stores and dialogs are there in every tab",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.menus": "n/a — an object or a field of upstream's tab; the web's tab is the workspace's page, whose stores and dialogs are there in every tab",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.notices": "n/a — an object or a field of upstream's tab; the web's tab is the workspace's page, whose stores and dialogs are there in every tab",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.history": "n/a — an object or a field of upstream's tab; the web's tab is the workspace's page, whose stores and dialogs are there in every tab",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.lastAlert": "n/a — an object or a field of upstream's tab; the web's tab is the workspace's page, whose stores and dialogs are there in every tab",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.joinConfirm": "n/a — the seam for AppKit's modal panels and alerts under XCTest",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.joinOpenPanel": "n/a — the seam for AppKit's modal panels and alerts under XCTest",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.updateConfirm": "n/a — the seam for AppKit's modal panels and alerts under XCTest",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.toolOpenPanel": "n/a — the seam for AppKit's modal panels and alerts under XCTest",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.toolSavePanel": "n/a — the seam for AppKit's modal panels and alerts under XCTest",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.navigateBack": "n/a — the page's own history, navigationStore, records and goes in every tab alike",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.navigateForward": "n/a — the page's own history, navigationStore, records and goes in every tab alike",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.caretLeftView": "n/a — the page's own history, navigationStore, records and goes in every tab alike",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.minimapWillJump": "n/a — the page's own history, navigationStore, records and goes in every tab alike",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.activeFilePaneModel": "n/a — the answer \"none\" of a tab with no files, marks or code of its own to what the dock's protocols ask; the web's tab is the workspace's shell with no file slots (AppShell's `tab`, panelTab.ts), whose stores hold none",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.comparisonIndexBuild": "n/a — the answer \"none\" of a tab with no files, marks or code of its own to what the dock's protocols ask; the web's tab is the workspace's shell with no file slots (AppShell's `tab`, panelTab.ts), whose stores hold none",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.comparisonIndexIsSettling": "n/a — the answer \"none\" of a tab with no files, marks or code of its own to what the dock's protocols ask; the web's tab is the workspace's shell with no file slots (AppShell's `tab`, panelTab.ts), whose stores hold none",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.activatePane": "n/a — the answer \"none\" of a tab with no files, marks or code of its own to what the dock's protocols ask; the web's tab is the workspace's shell with no file slots (AppShell's `tab`, panelTab.ts), whose stores hold none",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.findIsCaseSensitive": "n/a — the answer \"none\" of a tab with no files, marks or code of its own to what the dock's protocols ask; the web's tab is the workspace's shell with no file slots (AppShell's `tab`, panelTab.ts), whose stores hold none",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.goToInFilePanes": "n/a — the answer \"none\" of a tab with no files, marks or code of its own to what the dock's protocols ask; the web's tab is the workspace's shell with no file slots (AppShell's `tab`, panelTab.ts), whose stores hold none",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.minimapPairLayout": "n/a — the answer \"none\" of a tab with no files, marks or code of its own to what the dock's protocols ask; the web's tab is the workspace's shell with no file slots (AppShell's `tab`, panelTab.ts), whose stores hold none",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.ownCodePane": "n/a — the answer \"none\" of a tab with no files, marks or code of its own to what the dock's protocols ask; the web's tab is the workspace's shell with no file slots (AppShell's `tab`, panelTab.ts), whose stores hold none",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.ownCodeScreen": "n/a — the answer \"none\" of a tab with no files, marks or code of its own to what the dock's protocols ask; the web's tab is the workspace's shell with no file slots (AppShell's `tab`, panelTab.ts), whose stores hold none",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.ownContentSlack": "n/a — the answer \"none\" of a tab with no files, marks or code of its own to what the dock's protocols ask; the web's tab is the workspace's shell with no file slots (AppShell's `tab`, panelTab.ts), whose stores hold none",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.panesMoving": "n/a — the answer \"none\" of a tab with no files, marks or code of its own to what the dock's protocols ask; the web's tab is the workspace's shell with no file slots (AppShell's `tab`, panelTab.ts), whose stores hold none",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.placeWasPutBack": "n/a — the answer \"none\" of a tab with no files, marks or code of its own to what the dock's protocols ask; the web's tab is the workspace's shell with no file slots (AppShell's `tab`, panelTab.ts), whose stores hold none",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.redrawOwnCode": "n/a — the answer \"none\" of a tab with no files, marks or code of its own to what the dock's protocols ask; the web's tab is the workspace's shell with no file slots (AppShell's `tab`, panelTab.ts), whose stores hold none",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.activate": "n/a — the dock's protocols answered for the tab's panels; the web's tab is the workspace's shell (AppShell's `tab`, panelTab.ts), whose dock, menus and stores do it for a panel here as over a dump",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.bringForward": "n/a — the dock's protocols answered for the tab's panels; the web's tab is the workspace's shell (AppShell's `tab`, panelTab.ts), whose dock, menus and stores do it for a panel here as over a dump",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.cancelOperation": "n/a — the dock's protocols answered for the tab's panels; the web's tab is the workspace's shell (AppShell's `tab`, panelTab.ts), whose dock, menus and stores do it for a panel here as over a dump",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.close": "n/a — the dock's protocols answered for the tab's panels; the web's tab is the workspace's shell (AppShell's `tab`, panelTab.ts), whose dock, menus and stores do it for a panel here as over a dump",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.filePaneView": "n/a — the dock's protocols answered for the tab's panels; the web's tab is the workspace's shell (AppShell's `tab`, panelTab.ts), whose dock, menus and stores do it for a panel here as over a dump",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.isShowing": "n/a — the dock's protocols answered for the tab's panels; the web's tab is the workspace's shell (AppShell's `tab`, panelTab.ts), whose dock, menus and stores do it for a panel here as over a dump",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.overviewSource": "n/a — the dock's protocols answered for the tab's panels; the web's tab is the workspace's shell (AppShell's `tab`, panelTab.ts), whose dock, menus and stores do it for a panel here as over a dump",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.revalidateToolbar": "n/a — the dock's protocols answered for the tab's panels; the web's tab is the workspace's shell (AppShell's `tab`, panelTab.ts), whose dock, menus and stores do it for a panel here as over a dump",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.surface": "n/a — the dock's protocols answered for the tab's panels; the web's tab is the workspace's shell (AppShell's `tab`, panelTab.ts), whose dock, menus and stores do it for a panel here as over a dump",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.toolZonesChanged": "n/a — the dock's protocols answered for the tab's panels; the web's tab is the workspace's shell (AppShell's `tab`, panelTab.ts), whose dock, menus and stores do it for a panel here as over a dump",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.tools": "n/a — the dock's protocols answered for the tab's panels; the web's tab is the workspace's shell (AppShell's `tab`, panelTab.ts), whose dock, menus and stores do it for a panel here as over a dump",
+    "ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.closeWindow": "n/a — File ▸ Close Window is the shell's own command over every tab (desktop/main.cjs `runAppCommand` → desktop/tabs.cjs `closeFrameOf`), outside src/, which the anchor check reads; tested in desktop/test/tabs.test.cjs"
+  },
+  "files": {
+    "AnalysisServerViewController.swift": [
+      "src/ui/analysisServer/analysisServerController.ts",
+      "src/ui/analysisServer/AnalysisServerView.tsx",
+      "src/ui/analysisServer/catalogTree.ts"
+    ],
+    "AnalysisServerWindowController.swift": [
+      "src/ui/analysisServer/analysisServerController.ts",
+      "src/platform/desktop/desktopWindows.ts"
+    ],
+    "CatalogModuleOpening.swift": "src/core/codeAnalysis/catalogModuleOpening.ts",
+    "CatalogNodeCard.swift": [
+      "src/ui/analysisServer/CatalogNodeCard.tsx",
+      "src/ui/analysisServer/catalogTree.ts"
+    ],
+    "AnalysisServerViewController+Dock.swift": [
+      "src/ui/shell/AppShell.tsx",
+      "src/ui/shell/panelTab.ts",
+      "src/state/workspace/paneTransfer.ts"
+    ],
+    "AnalysisServerViewController+Session.swift": [
+      "src/state/analysisServer/sessionPanels.ts",
+      "src/core/codeAnalysis/codeAnalysisShell.ts",
+      "src/state/codeAnalysisIndex.ts"
+    ]
+  }
+}

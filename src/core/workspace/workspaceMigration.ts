@@ -38,7 +38,9 @@ export type MigrationStep = (workspace: Record<string, unknown>) => void;
 
 /**
  * The steps, by the version each one reads: `MIGRATION_STEPS[2]` makes version 3 out of version 2.
- * One for every version from `OLDEST_READABLE` up to `WORKSPACE_VERSION`.
+ * One for every version from `OLDEST_READABLE` up to `WORKSPACE_VERSION`. A step that changes a tab
+ * changes the tabs of `unopened` as well — what a restore could not open is a tab as `tab` is, and
+ * is read back as one.
  *
  * @upstream Packages/Workspace/Sources/Workspace/WorkspaceMigration.swift#WorkspaceMigration.steps
  */

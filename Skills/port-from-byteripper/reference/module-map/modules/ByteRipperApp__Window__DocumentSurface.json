@@ -17,7 +17,10 @@
     "ByteRipperApp/Window/DocumentSurface.swift#DocumentSurface.*PaneIndex": "n/a — AppKit split furniture: the web lays the surface out in CSS",
     "ByteRipperApp/Window/DocumentSurface.swift#DocumentSurface.host": "n/a — a surface is an id the stores are keyed by, not an object with an owner",
     "ByteRipperApp/Window/DocumentSurface.swift#DocumentSurface.*": "n/a — AppKit split furniture and the accessors over it: the web lays the surface out in CSS and keys its stores by SurfaceId",
-    "ByteRipperApp/Window/DocumentSurface.swift#DocumentSurface.shownCodePane": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-    "ByteRipperApp/Window/DocumentSurface.swift#DocumentSurface.findMade": "code-analysis service, not ported (the owner's decision, 2026-12-10)"
+    "ByteRipperApp/Window/DocumentSurface.swift#DocumentSurface.shownCodePane": "later — the code-analysis client, desktop shell only (G135–G144)",
+    "ByteRipperApp/Window/DocumentSurface.swift#DocumentSurface.findMade": "later — the code-analysis client, desktop shell only (G135–G144)",
+    "ByteRipperApp/Window/DocumentSurface.swift#DocumentSurface.minimapDefaults": "n/a — a test seam: where the suite keeps the minimap's width instead of the user's defaults",
+    "ByteRipperApp/Window/DocumentSurface.swift#DocumentSurface.minimapView": "n/a — AppKit view accessors; the minimap is a component (MinimapPanel)",
+    "ByteRipperApp/Window/DocumentSurface.swift#DocumentSurface.minimapPanel": "n/a — AppKit view accessors; the minimap is a component (MinimapPanel)"
   }
 }

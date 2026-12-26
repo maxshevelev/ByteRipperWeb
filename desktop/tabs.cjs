@@ -158,6 +158,8 @@ function tabStep(input) {
  *   `cascadeFrom`, as New Window cascades)
  * @param deps.newTab makes a tab beside the page given, selected
  * @param deps.quit the app's quit walk, for the last frame closing
+ * @param deps.mayClose whether a tab may close now: asked in its page, or nothing said for a page
+ *   with nothing to ask about (`windows.cjs`)
  * @param deps.titled the window's title bar is the strip's (T7): the menu drawn in it, the
  *   system's window buttons over its right end
  * @param deps.titleHeight the height of that title row, so a frame is laid out right before its
@@ -208,6 +210,8 @@ function makeFrames({
   const bars = new Map();
   let newTab = () => undefined;
   let quit = () => undefined;
+  /** Whether a tab may close, asked in its page; nothing said, the page's own word is taken. */
+  let mayClose = () => undefined;
   /**
    * The size a tab of the app's own kinds last had in a window of its own (`ownSize.read(kind)`,
    * `ownSize.keep(kind, bounds)`), given by the windows once registered.
@@ -270,6 +274,7 @@ function makeFrames({
         view.webContents.send("strip:state", state);
       }
     }
+    sendShadow(frame);
     const title = frame.selected?.webContents.getTitle();
     frame.window.setTitle(title || "ByteRipper");
   }
@@ -308,6 +313,44 @@ function makeFrames({
     };
     frame.bar?.setBounds(frame.barCovered === true ? fromBar : placed.toolbar);
     page?.view.setBounds(placed.page);
+    frame.placed = placed;
+    sendShadow(frame);
+  }
+
+  /**
+   * Tells the views over the selected tab's page — the strip, the title bar, the toolbar — where
+   * the panel raised in it stands, each in its own CSS pixels from its own top, or that none is:
+   * each draws the panel's shadow on over itself, so the panel lies over the whole window.
+   */
+  /** What each view was last told of a raised panel's shadow, as its JSON. */
+  const shadowsSent = new WeakMap();
+
+  function sendShadow(frame) {
+    const placed = frame.placed;
+    if (placed === undefined || frame.window.isDestroyed()) return;
+    const shadow = frame.selected?.shadow;
+    const views = [
+      [frame.strip, placed.strip.y, "strip:shadow"],
+      [frame.head, placed.head.y, "strip:shadow"],
+      [frame.bar, placed.toolbar.y, "bar:shadow"],
+    ];
+    for (const [view, y, channel] of views) {
+      if (view === undefined || view.webContents.isDestroyed()) continue;
+      const zoom = view.webContents.getZoomFactor?.() ?? 1;
+      const edges =
+        shadow === undefined
+          ? null
+          : {
+              left: shadow.left / zoom,
+              right: shadow.right / zoom,
+              top: (placed.page.y + shadow.top - y) / zoom,
+            };
+      // Only what changed: a view starts with no shadow, and is told nothing until one comes.
+      const text = JSON.stringify(edges);
+      if ((shadowsSent.get(view.webContents) ?? "null") === text) continue;
+      shadowsSent.set(view.webContents, text);
+      view.webContents.send(channel, edges);
+    }
   }
 
   /** Shows `page` in its frame: its view under the strip, its menu, its title. */
@@ -754,6 +797,13 @@ function makeFrames({
       if (alone?.own === undefined || window.isMaximized() || window.isFullScreen()) return;
       ownSize?.keep(alone.own, window.getBounds());
     });
+    // Moved, it keeps the place too, with the size that is its own already.
+    // @upstream ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.init
+    window.on("moved", () => {
+      const alone = frame.tabs.length === 1 ? frame.tabs[0] : undefined;
+      if (alone?.own === undefined || window.isMaximized() || window.isFullScreen()) return;
+      ownSize?.keep(alone.own, { ...window.getBounds(), ...ownSize.read(alone.own) });
+    });
     // The ✕ and Close Window: every tab closes, each asking about its own work. In the last
     // frame that is the quit, which asks every tab and writes the workspace first.
     window.on("close", (event) => {
@@ -812,8 +862,11 @@ function makeFrames({
     if (keyboardTo(page.frame, page.webContents)) page.emit("focus");
   }
 
-  /** The page in `view`, the frame's tab after `after` — or its last — and selected. */
-  function attach(frame, view, after, own = undefined) {
+  /**
+   * The page in `view`, the frame's tab after `after` — or its last — and selected; `behind`, the
+   * one selected stays so, its focus with it, as a tab opened in the background does.
+   */
+  function attach(frame, view, after, own = undefined, behind = false) {
     const page = Object.assign(new EventEmitter(), {
       id: view.webContents.id,
       view,
@@ -831,6 +884,8 @@ function makeFrames({
     // A page closed by itself leaves the frame as a closed tab does. (A crashed one stays, as a
     // window's crashed page did.)
     view.webContents.once("destroyed", () => finish(page));
+    // Its dialog has gone with it, and holds the strip no more: the tab can be closed.
+    view.webContents.on("render-process-gone", () => setModal(page, false));
     // A tab moves between frames (T3), so everything below asks for its frame as it is now.
     view.webContents.on("page-title-updated", () => {
       refresh(page.frame);
@@ -885,7 +940,17 @@ function makeFrames({
         });
         return queued;
       },
-      // At once, asking nothing: the quit, a project replacing every window.
+      // Asking nothing, its page told that it goes; settles once it has.
+      leave() {
+        if (page.destroyed || view.webContents.isDestroyed()) return Promise.resolve();
+        const gone = new Promise((resolve) => {
+          page.once("closed", resolve);
+        });
+        letGo(page);
+        return gone;
+      },
+      // At once, asking nothing and telling its page nothing: what is left of a quit, and of a
+      // project replacing every window, once the pages had their moment.
       destroy() {
         if (page.destroyed) return;
         finish(page);
@@ -895,7 +960,8 @@ function makeFrames({
     const at = after === undefined ? -1 : frame.tabs.indexOf(after);
     frame.tabs.splice(at < 0 ? frame.tabs.length : at + 1, 0, page);
     pages.set(view.webContents, page);
-    select(page);
+    if (behind && frame.selected !== undefined && !frame.selected.destroyed) refresh(frame);
+    else select(page);
     counted(frame);
     return page;
   }
@@ -914,8 +980,37 @@ function makeFrames({
       };
     });
     page.closing = closing;
-    page.webContents.close({ waitForBeforeUnload: true });
+    void askPage(page);
     return closing;
+  }
+
+  /**
+   * `page` asked whether it may close: by the app, in the page itself (`windows.cjs`, `mayClose`),
+   * and by the page's own `beforeunload` where the app has nothing to ask of it.
+   */
+  async function askPage(page) {
+    let agreed = false;
+    try {
+      agreed = await mayClose(page);
+    } catch (error) {
+      // A question that failed is no word to go: the tab stays, and may be closed again.
+      console.error("a tab's close could not be asked:", error);
+    }
+    if (page.destroyed) return;
+    if (agreed === true) letGo(page);
+    else if (agreed === false) stayed(page.webContents);
+    else page.webContents.close({ waitForBeforeUnload: true });
+  }
+
+  /**
+   * Closes `page`, asked already: its page hears that it goes (`pagehide`), which a plain close
+   * does not tell it, and its `beforeunload` asks nothing again (`agreed`). The page goes first and
+   * the tab with it (`finish`, by "destroyed"). Chromium lets a page that hangs half a second for
+   * that, and one whose process has gone none.
+   */
+  function letGo(page) {
+    page.agreed = true;
+    page.webContents.close({ waitForBeforeUnload: true });
   }
 
   /** The page's word on leaving was to stay: its close is over. */
@@ -1378,6 +1473,20 @@ function makeFrames({
     return frame.selected?.modal === true;
   }
 
+  /**
+   * The tab's page has a dialog up, or the last one went: while it is up the strip, the tab keys
+   * and the tab commands of its window do nothing, so the dialog is modal to the window.
+   */
+  function setModal(page, up) {
+    if (page.destroyed) return;
+    page.modal = up === true;
+    // A dialog up mid-drag ends the drag: the lifted strip would cover the dialog.
+    if (page.modal && page.frame.selected === page) endLift(page.frame);
+    if (page.frame.selected !== page) return;
+    refresh(page.frame);
+    tellBar(page.frame);
+  }
+
   /** The strip's request from `event`, for its own frame's tab `id`, unless a dialog holds it. */
   function stripTab(event, id) {
     const frame = strips.get(event.sender);
@@ -1440,16 +1549,18 @@ function makeFrames({
 
   /**
    * Close Window and the frame's ✕: its tabs close one after another, each asking about its own
-   * work; one whose reader stays keeps the frame open with it. The last frame holding a dump quits
-   * instead, as the last window did — a frame of the app's own tabs alone (the annotations, the
-   * agent, the CPUID lookup) is not the workspace going on, and quitting keeps it with the rest.
+   * work; one whose reader stays keeps the frame open with it. The last frame quits instead, as the
+   * last window did, and quitting keeps it with the rest. Another frame holding a tab — a dump's,
+   * or only an app tab (the annotations, the agent, the CPUID lookup, the analysis server) — keeps
+   * the app running: the tabs of this one close, its dumps' among them, and the app tab stays.
+   *
+   * @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabWindow.shouldClose
+   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.quitsInsteadOfClosing
    */
   async function closeFrameNow(frame) {
     // Gone already, or closed with the frame before it.
     if (!frames.has(frame) || frame.window.isDestroyed()) return;
-    const others = [...frames].some(
-      (one) => one !== frame && one.tabs.some((page) => page.own === undefined)
-    );
+    const others = [...frames].some((one) => one !== frame && one.tabs.length > 0);
     if (!others) {
       // The next close waits for the quit's questions: a reader staying leaves the app as it was.
       await quit();
@@ -1623,7 +1734,11 @@ function makeFrames({
   // a frame made for a tab that already had its toolbar is told before its page has drawn.
   ipcMain.on("bar:ready", (event) => {
     const frame = bars.get(event.sender);
-    if (frame !== undefined) tellBar(frame);
+    if (frame === undefined) return;
+    tellBar(frame);
+    // A toolbar loaded again has lost the shadow it was drawing too.
+    shadowsSent.delete(event.sender);
+    sendShadow(frame);
   });
   // A list dropped from the toolbar, or folded: its view over the window, or back; the page has
   // the keyboard again once it folds.
@@ -1634,6 +1749,8 @@ function makeFrames({
     layout(frame);
     if (!frame.barCovered) keyboardToPage(frame);
   });
+  // The strip's `+`: a tab beside the one shown in its own window.
+  // @upstream ByteRipperApp/App/MainWindowController.swift#MainWindowController.newWindowForTab
   ipcMain.on("strip:new", (event) => {
     const frame = stripTab(event);
     if (frame?.selected !== undefined) newTab(frame.selected);
@@ -1642,19 +1759,7 @@ function makeFrames({
   return {
     newFrame,
     attach,
-    /**
-     * The tab's page has a dialog up, or the last one went: while it is up the strip, the tab keys
-     * and the tab commands of its window do nothing, so the dialog is modal to the window.
-     */
-    setModal(page, up) {
-      if (page.destroyed) return;
-      page.modal = up === true;
-      // A dialog up mid-drag ends the drag: the lifted strip would cover the dialog.
-      if (page.modal && page.frame.selected === page) endLift(page.frame);
-      if (page.frame.selected !== page) return;
-      refresh(page.frame);
-      tellBar(page.frame);
-    },
+    setModal,
     /** Whether a dialog in `page`'s window holds its tabs. */
     held: (page) => page !== undefined && !page.destroyed && held(page.frame),
     /** The tab's page says which colours its theme draws the strip in. */
@@ -1702,7 +1807,28 @@ function makeFrames({
         if (!page.frame.window.isDestroyed()) page.frame.window.setBackgroundColor(colors.tab);
       }
     },
+    /**
+     * Where the panel raised in `page` stands, in `page`'s own pixels, or nothing when none is up:
+     * the strip, the title bar and the toolbar carry its shadow on over themselves while `page` is
+     * the one selected, so the panel lies over the whole window and no edge is drawn where the page
+     * meets them.
+     */
+    setShadow(page, given) {
+      if (page.destroyed || page.webContents.isDestroyed()) return;
+      const zoom = page.webContents.getZoomFactor?.() ?? 1;
+      const edges = panelShadow(given);
+      const shadow =
+        edges === undefined
+          ? undefined
+          : { left: edges.left * zoom, right: edges.right * zoom, top: edges.top * zoom };
+      const before = page.shadow;
+      if (JSON.stringify(before) === JSON.stringify(shadow)) return;
+      page.shadow = shadow;
+      if (page.frame?.selected === page) sendShadow(page.frame);
+    },
     stayed,
+    /** Whether the tab of `contents` was asked already: its page is not asked again. */
+    agreed: (contents) => pages.get(contents)?.agreed === true,
     /** The tab whose page is `contents`, or nothing. */
     pageOf: (contents) => pages.get(contents),
     /** The frame of the page `page`, as the `BrowserWindow` a dialog goes over. */
@@ -1732,16 +1858,37 @@ function makeFrames({
     connect: (handlers) => {
       newTab = handlers.newTab;
       quit = handlers.quit;
+      if (handlers.mayClose !== undefined) mayClose = handlers.mayClose;
       ownSize = handlers.ownSize;
       if (handlers.tabsChanged !== undefined) tabsChanged = handlers.tabsChanged;
     },
   };
+}
+/** The farthest a panel's shadow is taken to stand from the strip, in the window's pixels. */
+const SHADOW_REACH = 100000;
+
+/**
+ * A raised panel's edges in `given` — `left`, `right` and `top`, in the window's pixels from the
+ * top left of the tab's page — or nothing when there is no panel up or `given` is not one.
+ */
+function panelShadow(given) {
+  if (given === null || typeof given !== "object") return undefined;
+  const edges = {};
+  for (const name of ["left", "right", "top"]) {
+    const value = given[name];
+    if (typeof value !== "number" || !Number.isFinite(value) || Math.abs(value) > SHADOW_REACH) {
+      return undefined;
+    }
+    edges[name] = Math.round(value);
+  }
+  return edges.right > edges.left ? edges : undefined;
 }
 
 module.exports = {
   makeFrames,
   memoryTabBar,
   stripColors,
+  panelShadow,
   frameLayout,
   selectedAfterClosing,
   cycled,

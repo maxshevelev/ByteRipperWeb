@@ -13,6 +13,7 @@ import type {
   Runner,
   RunnerCall,
   RunnerFailure,
+  RunnerInternalAnswer,
 } from "@/core/agent/agentHost";
 import type { AgentAnswer } from "@/core/agent/agentTool";
 import type { AgentClient } from "@/core/analytics/analyticsEvent";
@@ -111,7 +112,7 @@ export interface AgentServiceBridge {
   runner(runner: Runner): void;
   onCall(callback: (call: RunnerCall) => void): () => void;
   onCancel(callback: (id: number) => void): () => void;
-  answer(id: number, answer: AgentAnswer): void;
+  answer(id: number, answer: AgentAnswer | RunnerInternalAnswer): void;
   failed(id: number, how: RunnerFailure, message: string): void;
   progress(
     id: number,

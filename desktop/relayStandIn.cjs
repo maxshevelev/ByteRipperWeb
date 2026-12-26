@@ -4,17 +4,13 @@
 // A client opens its session once. If the handshake (`initialize`, or a modern `server/discover`)
 // is answered with an error, the client keeps the server without tools for the whole session;
 // Claude Code does. So the relay answers the handshake itself: a server with no tools yet, whose
-// lists may change. When the app comes, the relay sends `notifications/tools/list_changed` and the
-// client asks for the list again — Claude Code does, in the same session. A tool call meanwhile is
-// still answered with the reason.
+// lists may change. When the app comes, the relay sends `notifications/*/list_changed` and the
+// client asks for the lists again — Claude Code does, in the same session. A tool call meanwhile
+// is still answered with the reason.
 //
 // The handshake is not asked again: the instructions the stand-in gives stay the session's. So the
 // relay keeps the app's own instructions from the last handshake it passed on (`instructionsCache`),
 // and the stand-in gives those.
-//
-// Only the tools list (@upstream-differs): the web's app offers no prompts or resources — upstream's
-// are the code-analysis review kit, which is not ported — so the stand-in declares, answers and
-// announces the tools list alone, as upstream's does for a server with tools only.
 const fs = require("node:fs");
 const path = require("node:path");
 const { ENVIRONMENT_KEY, endpoint } = require("./agent-endpoint.cjs");
@@ -29,12 +25,32 @@ const SERVER_INFO_META = "io.modelcontextprotocol/serverInfo";
 const STAND_IN_INFO = { name: "byteripper", version: "relay", title: "ByteRipper" };
 
 /**
- * The capabilities a relay and the app declare alike: the list can change, because the relay says
+ * The lists a server offers, and so the ones a stand-in declares and says have changed: a client
+ * told of a list the server does not have would ask for it and be refused. The app offers all
+ * three — its tools, and the review kit as prompts and resources (`AgentServer.content`) — and its
+ * relay stands in for all three, as upstream's does.
+ *
+ * @upstream Packages/AgentKit/Sources/AgentKit/RelayStandIn.swift#RelayStandIn.Lists
+ */
+const LISTS = {
+  tools: { tools: true, prompts: false, resources: false },
+  all: { tools: true, prompts: true, resources: true },
+};
+
+/**
+ * The capabilities a relay and the app declare alike: the lists can change, because the relay says
  * so when the app comes back.
  *
  * @upstream Packages/AgentKit/Sources/AgentKit/RelayStandIn.swift#RelayStandIn.capabilities
  */
-const capabilities = () => ({ tools: { listChanged: true } });
+function capabilities(legacy, lists = LISTS.all) {
+  const members = { tools: { listChanged: true } };
+  if (lists.prompts) members.prompts = { listChanged: true };
+  if (lists.resources) {
+    members.resources = legacy ? { subscribe: false, listChanged: true } : { listChanged: true };
+  }
+  return members;
+}
 
 /** A message, or undefined for a line that is not a JSON object. */
 function messageOf(line) {
@@ -66,13 +82,14 @@ function wrap(result, info, modern, list) {
 const encodedLine = (value) => `${JSON.stringify(value)}\n`;
 
 /**
- * The answer to `line` when the relay can give one itself: the handshake, the tools list (empty),
- * a ping. Undefined for a notification, for a line that is not a request, and for a request only
- * the app can answer — the caller answers that one with why it cannot.
+ * The answer to `line` when the relay can give one itself: the handshake, a list (empty), a ping.
+ * Undefined for a notification, for a line that is not a request, and for a request only the app
+ * can answer — the caller answers that one with why it cannot.
  *
+ * @param lists the lists the app offers (`LISTS`)
  * @upstream Packages/AgentKit/Sources/AgentKit/RelayStandIn.swift#RelayStandIn.answer
  */
-function answer(line, info, instructions) {
+function answer(line, info, instructions, lists = LISTS.all) {
   const message = messageOf(line);
   if (message === undefined || typeof message.method !== "string") return undefined;
   const id = message.id;
@@ -88,7 +105,7 @@ function answer(line, info, instructions) {
       const agreed = LEGACY_VERSIONS.includes(requested) ? requested : LEGACY_VERSIONS[0];
       result = {
         protocolVersion: agreed,
-        capabilities: capabilities(),
+        capabilities: capabilities(true, lists),
         serverInfo: info,
         instructions,
       };
@@ -98,7 +115,7 @@ function answer(line, info, instructions) {
       result = wrap(
         {
           supportedVersions: [...MODERN_VERSIONS, ...LEGACY_VERSIONS],
-          capabilities: capabilities(),
+          capabilities: capabilities(false, lists),
           instructions,
         },
         info,
@@ -108,6 +125,18 @@ function answer(line, info, instructions) {
       break;
     case "tools/list":
       result = wrap({ tools: [] }, info, modern, true);
+      break;
+    case "prompts/list":
+      if (!lists.prompts) return undefined;
+      result = wrap({ prompts: [] }, info, modern, true);
+      break;
+    case "resources/list":
+      if (!lists.resources) return undefined;
+      result = wrap({ resources: [] }, info, modern, true);
+      break;
+    case "resources/templates/list":
+      if (!lists.resources) return undefined;
+      result = wrap({ resourceTemplates: [] }, info, modern, true);
       break;
     case "ping":
       result = wrap({}, info, modern, false);
@@ -119,12 +148,17 @@ function answer(line, info, instructions) {
 }
 
 /**
- * The notification that tells a client to ask for its list again: sent when the app comes.
+ * The notifications that tell a client to ask for `lists` again, one line each: sent when the app
+ * comes.
  *
  * @upstream Packages/AgentKit/Sources/AgentKit/RelayStandIn.swift#RelayStandIn.listsChanged
  */
-const listsChanged = () =>
-  encodedLine({ jsonrpc: "2.0", method: "notifications/tools/list_changed" });
+function listsChanged(lists = LISTS.all) {
+  return ["tools", "prompts", "resources"]
+    .filter((name) => lists[name])
+    .map((name) => encodedLine({ jsonrpc: "2.0", method: `notifications/${name}/list_changed` }))
+    .join("");
+}
 
 /**
  * The instructions a stand-in gives: the app's own from its last handshake, with a word that it is
@@ -215,6 +249,7 @@ function instructionsFile(address, env = process.env, home = require("node:os").
 }
 
 module.exports = {
+  LISTS,
   STAND_IN_INFO,
   answer,
   capabilities,

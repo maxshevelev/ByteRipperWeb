@@ -57,6 +57,7 @@ export const MenuCommandID = {
   findNext: "menu.edit.find-next",
   findPrevious: "menu.edit.find-previous",
   useSelectionForFind: "menu.edit.use-selection",
+  findInFunctions: "menu.edit.find-in-functions",
   toggleBookmark: "menu.edit.bookmark-toggle",
   editBookmark: "menu.edit.bookmark-edit",
   /**
@@ -94,6 +95,7 @@ export const MenuCommandID = {
   agent: "menu.window.agent",
   notes: "menu.window.notes",
   cpuidLookup: "menu.window.cpuid-lookup",
+  analysisServer: "menu.window.analysis-server",
 
   // Help
   helpBook: "menu.help.book",
@@ -169,6 +171,7 @@ export const STANDARD_SHORTCUTS: ReadonlyMap<string, KeyShortcut> = keys({
   [MenuCommandID.findNext]: "primary+g",
   [MenuCommandID.findPrevious]: "shift+primary+g",
   [MenuCommandID.useSelectionForFind]: "primary+e",
+  [MenuCommandID.findInFunctions]: "shift+primary+f",
   [MenuCommandID.toggleBookmark]: "primary+d",
   [MenuCommandID.editBookmark]: "shift+primary+d",
   [MenuCommandID.bookmarks]: "option+primary+b",

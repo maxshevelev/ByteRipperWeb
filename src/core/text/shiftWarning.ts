@@ -29,9 +29,9 @@ import { L } from "@/core/localization/localization";
  * bytes. The insert-mode keystroke is one byte and upstream's sentence for it
  * names only the offset, so nothing reads the count there.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.flipInsertMode
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.pasteInsert
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.deleteSelectionOrCaret
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#PaneViewModel.flipInsertMode
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.pasteInsert
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.deleteSelectionOrCaret
  */
 export interface ShiftingEdit {
   /**
@@ -59,9 +59,9 @@ export interface ShiftWarning {
 /**
  * The warning for one shifting edit, in upstream's words.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.flipInsertMode
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.pasteInsert
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.deleteSelectionOrCaret
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#PaneViewModel.flipInsertMode
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.pasteInsert
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.deleteSelectionOrCaret
  */
 export function shiftWarning(edit: ShiftingEdit): ShiftWarning {
   const at = hexNumber(edit.at);

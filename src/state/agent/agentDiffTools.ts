@@ -14,6 +14,7 @@ import { analytics } from "@/core/analytics/analytics";
 import type { DiffBlock } from "@/core/diff/diffBlock";
 import { DiffCancelled, scanDiffRange } from "@/core/diff/diffEngine";
 import { hexNumber } from "@/core/hexText/hexText";
+import { tabHoldsFiles } from "@/platform/desktop/desktopWindows";
 import type { AgentDesk, AgentPlace } from "@/state/agent/agentDesk";
 import { rangeJson } from "@/state/agent/agentHostTools";
 import type { AgentModuleTools } from "@/state/agent/agentModuleTools";
@@ -446,7 +447,12 @@ export class AgentDiffTools {
     return { a: pair.a.id, b: pair.b.id, was_shown: was, names: [pair.a.name, pair.b.name] };
   }
 
-  /** @upstream ByteRipperApp/Agent/AgentDiffTools.swift#AgentDiffTools.compare */
+  /**
+   * @upstream ByteRipperApp/Agent/AgentDiffTools.swift#AgentDiffTools.compare
+   * @upstream-differs the Analysis Server's tab has no panes to set the two in, and a pair is not
+   * sent on to a window of its own: it is refused there, in the words upstream refuses a pair with
+   * no window to open it in
+   */
   async compare(args: AgentArguments): Promise<Json> {
     const place = this.desk.placeNamed(args.optionalString("document"));
     const other = this.desk.placeNamed(args.string("against"));
@@ -459,6 +465,12 @@ export class AgentDiffTools {
     if (already !== undefined) {
       agentShell.bringForward?.("a");
       return this.shown(already, true);
+    }
+    // The catalogue's tab holds no files: its panes are never shown.
+    if (!tabHoldsFiles()) {
+      throw new AgentToolError(
+        "There is no window to open the pair in; put one of the documents on screen with `show`."
+      );
     }
     // Where each goes: the pane it is in, or a free one; never over a file the window holds.
     const taken = (slot: SlotId) => paneState(slot) !== undefined;

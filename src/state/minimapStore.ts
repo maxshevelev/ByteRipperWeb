@@ -174,7 +174,7 @@ export const minimapStore = createStore<MinimapsState>({ surfaces: {} });
  * beside it nobody asked for. The moment anything about that panel's map is
  * changed it becomes the panel's own.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.prepareFragmentMinimap
+ * @upstream ByteRipperApp/Fragments/FragmentPanels+Wiring.swift#FragmentPanels.prepareMinimap
  * @upstream-differs upstream prepares a panel's map as the panel opens; here the
  * default answers for a surface nobody has touched, which is the same rule
  * without a copy to keep in step
@@ -383,7 +383,7 @@ export function setMinimapWidth(surface: SurfaceId, width: number): void {
 }
 
 /**
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.toggleMinimap
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.toggleMinimap
  * @upstream ByteRipperApp/Minimap/SurfaceMinimapController.swift#SurfaceMinimapController.togglePanel
  */
 export function toggleMinimap(surface: SurfaceId = frontSurface()): void {
@@ -394,7 +394,7 @@ export function toggleMinimap(surface: SurfaceId = frontSurface()): void {
  * @upstream ByteRipperApp/Minimap/MinimapView.swift#MinimapView.setRenderMode
  * @upstream ByteRipperApp/Minimap/MinimapPanelView.swift#MinimapPanelView.onModeChange
  * @upstream ByteRipperApp/Minimap/SurfaceMinimapController.swift#SurfaceMinimapController.setRenderMode
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.toggleMinimapOverview
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.toggleMinimapOverview
  * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.applyPreferredMinimapMode
  */
 export function setMinimapMode(surface: SurfaceId, mode: MinimapMode): void {

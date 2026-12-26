@@ -25,7 +25,7 @@ export interface WirePlace {
   readonly kind: string;
   readonly id: string;
   readonly name: string;
-  /** @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgent.swift#ToolAgentPlace.label */
+  /** @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolAgent.swift#ToolAgentPlace.label */
   readonly label?: string;
   readonly start?: number;
   readonly end?: number;

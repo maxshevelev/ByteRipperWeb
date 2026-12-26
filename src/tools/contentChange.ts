@@ -15,7 +15,7 @@ import { type OperationSpan, spanOf } from "@/core/session/sessionProtocol";
  *
  * What crosses this seam is therefore the damage, never the content.
  *
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolSession.swift#ToolContentChange
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolContentChange.swift#ToolContentChange
  */
 export type ToolContentChange =
   | {
@@ -48,7 +48,7 @@ export type ToolContentChange =
  * offsets are already measured in a file the first one moved, and the number a
  * session can act on is where the damage *starts*.
  *
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolSession.swift#ToolContentChange.merged
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolContentChange.swift#ToolContentChange.merged
  */
 export function mergedWith(
   earlier: ToolContentChange,
@@ -67,7 +67,7 @@ export function mergedWith(
  * Where the content stopped being what the session last read, or nothing for a
  * reload, which invalidates all of it.
  *
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolSession.swift#ToolContentChange.earliestAffectedOffset
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolContentChange.swift#ToolContentChange.earliestAffectedOffset
  */
 export function earliestAffectedOffset(change: ToolContentChange): number | undefined {
   return change.kind === "edited" ? change.start : undefined;

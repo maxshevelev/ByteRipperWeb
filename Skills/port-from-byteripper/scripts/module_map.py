@@ -28,6 +28,7 @@ As a command, for a model or a person — short answers, one item per line:
     module_map.py unported add <key> <reason>
     module_map.py unported remove <key>...
     module_map.py claim <upstream-file> <web-file>...
+    module_map.py unclaim <upstream-file> <web-file>...
     module_map.py status <module> planned|in-progress|ported
     module_map.py note <module> add <paragraph>
     module_map.py note <module> set <n> <paragraph>
@@ -388,6 +389,16 @@ def cmd_unported(args) -> None:
                 fail(f"{path} is claimed in `files` of {claims[0][0]['swift']}; "
                      "a file ported whole cannot be left out whole")
         kind, module = classify(path, layout)
+        if kind == "not-applicable":
+            # A prefix not applicable to the report can still hold files the web anchors — tests
+            # ported alongside the sources they test — and check_anchors asks every declaration of
+            # an anchored file for an anchor or a reason. The reason goes to the module the path
+            # would belong to without the rule, where the file's other entries are.
+            rule = module
+            kind, module = classify(path, {**layout, "notApplicable": []})
+            if kind == "mapped":
+                print(f"note: {path} is under the not-applicable prefix {rule['prefix']}; "
+                      f"recorded in {module['swift']}", file=sys.stderr)
         if kind != "mapped":
             fail(f"{path} is {kind}; it belongs to no module")
         if not reason.startswith(("later —", "n/a —")):
@@ -445,6 +456,32 @@ def cmd_claim(args) -> None:
             if k.split("#", 1)[0] == path]
     if kept:
         print(f"kept {len(kept)} unported entries for this file (unported grep {path}#)")
+
+
+def cmd_unclaim(args) -> None:
+    """Takes web files off an upstream file's claim: a web file that no longer
+    holds the port of it, its code having moved to another (which is claimed).
+    The key goes when no web file is left on it."""
+    layout = load_layout()
+    path = args.upstream
+    claims = claimed_by(layout, path)
+    if not claims:
+        fail(f"{path} is claimed by no module")
+    module, key = claims[0]
+    files = module["files"]
+    held = files[key]
+    web = list(held) if isinstance(held, list) else [held]
+    missing = [item for item in args.web if item not in web]
+    if missing:
+        fail(f"{key} does not claim {', '.join(missing)}; it claims {web_text(held)}")
+    web = [item for item in web if item not in args.web]
+    if web:
+        files[key] = web[0] if len(web) == 1 else web
+        print(f"{module['swift']}: {key} → {web_text(files[key])}")
+    else:
+        del files[key]
+        print(f"{module['swift']}: {key} claimed by no web file")
+    save_module(module)
 
 
 def cmd_status(args) -> None:
@@ -564,6 +601,11 @@ def main() -> None:
     p.add_argument("upstream")
     p.add_argument("web", nargs="+")
     p.set_defaults(run=cmd_claim)
+
+    p = sub.add_parser("unclaim", help="take web files off an upstream file's claim")
+    p.add_argument("upstream")
+    p.add_argument("web", nargs="+")
+    p.set_defaults(run=cmd_unclaim)
 
     p = sub.add_parser("status", help="set a module's status")
     p.add_argument("module")

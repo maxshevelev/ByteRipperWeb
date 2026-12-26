@@ -45,6 +45,39 @@ test("the open project's kept files are its own", () => {
   assert.ok(fs.existsSync(path.join(project, "Kept", "d-2.bin")));
 });
 
+test("a project being left is read while a Save as Project moves into the new one, and no more", () => {
+  const userData = profile();
+  const left = path.join(profile(), "Old.brw");
+  const open = path.join(profile(), "New.brw");
+  // Written while it was the one open.
+  hostDisk.answer(
+    { folder: { kind: "project", project: left }, op: "write", name: "d-3.bin", at: 0, bytes: Uint8Array.of(7) },
+    userData,
+    () => left
+  );
+  let leaving = left;
+  const ask = (project, request) => () =>
+    hostDisk.answer(
+      { folder: { kind: "project", project }, name: "d-3.bin", ...request },
+      userData,
+      () => open,
+      () => leaving
+    );
+  assert.equal(ask(left, { op: "size" })(), 1);
+  assert.deepEqual([...ask(left, { op: "read", at: 0, count: 1 })()], [7]);
+  for (const request of [
+    { op: "write", at: 0, bytes: Uint8Array.of(1) },
+    { op: "truncate", at: 0 },
+    { op: "removeExcept", names: [] },
+    { op: "sync" },
+  ]) {
+    assert.throws(ask(left, request), /not open/, `no ${request.op} in the project being left`);
+  }
+  assert.throws(ask(path.join(profile(), "Other.brw"), { op: "size" }), /not open/);
+  leaving = undefined;
+  assert.throws(ask(left, { op: "size" }), /not open/, "once the move is over, not any more");
+});
+
 test("the switch turned off forgets every workspace's kept folder but a newer build's", () => {
   const userData = profile();
   const write = (workspace) =>

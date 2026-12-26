@@ -36,7 +36,7 @@ export const PAGE_HEADER_SIZE = 0x10;
 /** @upstream Packages/MEFirmware/Sources/MEFirmware/FileSystem/EFS.swift#EFSParser.crcLength */
 const CRC_LENGTH = 0x04;
 /** @upstream Packages/MEFirmware/Sources/MEFirmware/FileSystem/EFS.swift#EFSParser.indexPaddingLength */
-const INDEX_PADDING_LENGTH = 0x08;
+export const INDEX_PADDING_LENGTH = 0x08;
 /**
  * @upstream Packages/MEFirmware/Sources/MEFirmware/FileSystem/EFS.swift#FITCParser
  * @upstream Packages/MEFirmware/Sources/MEFirmware/FileSystem/EFS.swift#FITCParser.headerSize

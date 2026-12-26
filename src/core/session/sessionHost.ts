@@ -320,6 +320,9 @@ export class SessionHost {
       case "overwrite":
         await document.overwrite(request.at, request.bytes);
         return none;
+      case "overwriteAll":
+        await document.overwriteAll(request.writes, request.label, request.generation);
+        return none;
       case "insert":
         await document.insert(request.at, request.bytes);
         return none;
@@ -375,8 +378,7 @@ export class SessionHost {
         document.endEditGroup();
         return none;
       case "cancelEditGroup":
-        await document.cancelEditGroup();
-        return none;
+        return { kind: "changed", changed: await document.cancelEditGroup() };
       case "beginSeries":
         document.beginSeries(request.id);
         return none;

@@ -27,7 +27,7 @@ import { dumpMenu, type PaneMenuActions } from "@/ui/shell/paneMenus";
  * Upstream builds the menu with `makeOffsetMenu` and reads its titles; here the
  * menu is a value, so its labels are read and an item is picked by name.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.addBookmarkMenuItems
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.addBookmarkMenuItems
  */
 
 /** Nothing here calls the shell back: the bookmark items are the stores' own acts. */

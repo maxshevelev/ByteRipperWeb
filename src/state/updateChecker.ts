@@ -33,6 +33,13 @@ export interface UpdateCheckerOptions {
    * not stacked over it; it waits.
    */
   readonly isBusy: () => boolean;
+  /**
+   * Runs a scheduled check in its turn, after any another page of the app is making. None where a
+   * page is alone.
+   *
+   * @web-only upstream's app has one updater, and here each page has a checker of its own
+   */
+  readonly inTurn?: ((check: () => Promise<void>) => Promise<unknown>) | undefined;
   /** Shows the offer; settles when it is answered. */
   readonly present: (release: Release, running: AppVersion) => void | Promise<void>;
   /** Tells the answer of a check someone asked for: a title and a sentence. */
@@ -157,39 +164,63 @@ export class UpdateChecker {
    */
   checkIfDue(): void {
     void this.offerPendingIfActive();
-    if (!isUpdateCheckDue(this.lastCheck, this.now(), this.lastFailure)) return;
-    void this.check();
+    if (this.isDue) void this.check(true);
   }
 
-  /** Asks the source and offers what it answers, if that is to be offered. */
-  async check(): Promise<void> {
+  private get isDue(): boolean {
+    return isUpdateCheckDue(this.lastCheck, this.now(), this.lastFailure);
+  }
+
+  /** What waits to be offered was found by another page of the app, or by this one. */
+  offerWaiting(): void {
+    void this.offerPendingIfActive();
+  }
+
+  /**
+   * Asks the source and offers what it answers, if that is to be offered: at a launch whatever the
+   * day, or only when the day is over (`ifDue`). One page of the app asks at a time: what another
+   * has just been answered is not asked again.
+   */
+  async check(ifDue = false): Promise<void> {
     if (this.checking || this.askedByHand) return;
     this.checking = true;
+    const wanted = this.now();
+    let found = false;
     try {
-      // Only an answer starts the day: a check that could not be made — a
-      // bench offline at launch — is tried again on the next tick.
-      let answer: Release | undefined;
-      try {
-        answer = await this.latestAnswer();
-      } catch {
-        this.recordFailure();
-        return;
-      }
-      this.recordAnswer();
-      // Check for Update… was chosen while this one waited: it has the same
-      // answer and shows it.
-      if (this.askedByHand) return;
-      if (
-        answer === undefined ||
-        !shouldOfferRelease(answer, this.options.running(), this.skippedVersion)
-      ) {
-        return;
-      }
-      this.writePending(answer);
-      await this.offerPendingIfActive();
+      const ask = async () => {
+        if (ifDue ? !this.isDue : (this.lastCheck ?? 0) > wanted) return;
+        found = await this.askAndKeep();
+      };
+      await (this.options.inTurn?.(ask) ?? ask());
+      if (found) await this.offerPendingIfActive();
     } finally {
       this.checking = false;
     }
+  }
+
+  /** Asks the source, and keeps what it answers to be offered; whether there is anything. */
+  private async askAndKeep(): Promise<boolean> {
+    // Only an answer starts the day: a check that could not be made — a
+    // bench offline at launch — is tried again on the next tick.
+    let answer: Release | undefined;
+    try {
+      answer = await this.latestAnswer();
+    } catch {
+      this.recordFailure();
+      return false;
+    }
+    this.recordAnswer();
+    // Check for Update… was chosen while this one waited: it has the same
+    // answer and shows it.
+    if (this.askedByHand) return false;
+    if (
+      answer === undefined ||
+      !shouldOfferRelease(answer, this.options.running(), this.skippedVersion)
+    ) {
+      return false;
+    }
+    this.writePending(answer);
+    return true;
   }
 
   /**
@@ -252,11 +283,12 @@ export class UpdateChecker {
   /**
    * The newest release, asked once for any number of callers waiting at the
    * same time — asked again rather than answered by what is held, since the
-   * point of the daily question is today's answer.
+   * point of the daily question is today's answer. One not answered in time has failed: the
+   * pages of the app ask in turn, and the next one's question waits for this one's end.
    */
   private latestAnswer(): Promise<Release | undefined> {
     if (this.answer !== undefined) return this.answer;
-    const task = this.options.source().latestRelease({ refresh: true });
+    const task = answeredInTime(this.options.source().latestRelease({ refresh: true }));
     this.answer = task;
     const done = () => {
       if (this.answer === task) this.answer = undefined;
@@ -377,6 +409,20 @@ export class UpdateChecker {
       if (value !== undefined) this.unkept.set(key, value);
     }
   }
+}
+
+/**
+ * How long a source has to answer: past the shell's own limit (`latestRelease` in
+ * `desktop/update.cjs`), so that one's reason is heard first.
+ */
+export const ANSWER_LIMIT_MS = 40_000;
+
+/** `answer`, or a failure once `ANSWER_LIMIT_MS` has passed without it. */
+function answeredInTime<T>(answer: Promise<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const late = setTimeout(() => reject(new Error("no answer in time")), ANSWER_LIMIT_MS);
+    answer.then(resolve, reject).finally(() => clearTimeout(late));
+  });
 }
 
 /**

@@ -9,7 +9,7 @@
 /**
  * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolHost.swift#ToolHost.exportFile
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.exportFileForTool
+ * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.exportFileForTool
  * @upstream ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.exportFile
  */
 export function downloadBlob(blob: Blob, name: string): void {

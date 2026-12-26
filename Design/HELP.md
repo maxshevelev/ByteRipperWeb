@@ -158,8 +158,7 @@ Every English topic is ported and then read against `ANALYSIS.md` §2 and
 - **`settings`** — settings live in this browser profile, not in a user
   account, and the language changes without a relaunch (`LOCALIZATION.md`).
 - **`databases`** — fetched from GitHub through the Cache API, a day's
-  freshness rule, yesterday's copy on a bench with no network, and the date
-  shown so yesterday's data is never mistaken for today's.
+  freshness rule, and yesterday's copy on a bench with no network.
 - **`fragments`** — the dock is here as upstream has it, but a panel cannot be
   torn off into a window; and the dock is also where the help itself sits.
 - **`bench-safety`**, **`editing`**, **`join-duplicate`** — the rules are the
@@ -202,11 +201,37 @@ the browser's: that manifest is the review surface for the port cycle, for when
 an upstream change re-writes a page and the shell's half — the one the browser
 never shows — is the claim to re-check.
 
+### A page for one edition
+
+A phrase is not enough when a whole page has nothing to say to one of the
+editions — the Code panel's, Settings ▸ Code Analysis', which the browser does
+not have. Such a page is registered in `helpContents.ts` as any other, and
+named in `HELP_TOPIC_EDITIONS` beside the contents with the edition that reads
+it: `[TOPIC.codePanel]: "desktop"`. It is declared there rather than by a marker
+in the page's file, so every language agrees on it. The other edition's book
+does not read the page at all: it is in neither the contents nor the search, a
+section left with no page is not drawn, a link to it has nowhere to go, and an
+address to it opened in a browser lands on the overview.
+
+So a page both editions read may link to it only from that edition's half of an
+`[[edition:…||…]]` phrase — `[[edition:||see [[topic:code-panel]].]]` — and
+`Skills/help-editions` fails, in every language, naming the file and line, on a
+`[[topic:…]]` or a `@see` to it anywhere else; the page itself, and another page
+of the same edition alone, link to it freely. A `@see` line has no halves, so a
+`@see` to it is always refused (and the other edition's load drops one, should
+it get through). Links are found as the book reads them, so a link written in a
+code span is not one. The manifest lists the pages one edition reads. The
+content tests read each page — its sections, sources and anchors — in each
+edition that holds it, and check every link in every language and each
+edition's book. The `?` beside a panel is not drawn for a page the edition does
+not read. Like the phrases, this is `@web-only`.
+
 ## Writing a page, in any language
 
 - **A page**: write `Topics/<id>.md` in English, register it in
   `helpContents.ts`, give it its `@covers` anchors. The tests require it in
-  every shipped language.
+  every shipped language. A page for one edition is also named in
+  `HELP_TOPIC_EDITIONS` ("A page for one edition", above).
 - **A term**: add a `@term` block to the right `Terms/<group>.md`; point at it
   from a node (`helpTerm`, `uefiHelpTerm`) or from prose.
 - **A language**: copy `content/en` to `content/<code>` and write each page

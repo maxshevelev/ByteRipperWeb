@@ -12,25 +12,31 @@ import { shareAnnotationsAcrossWindows, startNotesWindow } from "@/state/agent/a
 import { startCpuidLookupWindow } from "@/state/cpuidLookupStore";
 import { startHelpWindow } from "@/state/helpStore";
 import { languageStore } from "@/state/settingsStore";
+import { startUpdateChecks } from "@/state/updateStore";
 import { useStore } from "@/state/useStore";
+import { followProjects } from "@/state/workspace/projectRecords";
+import { startShellAppTab } from "@/state/workspace/shellWorkspace";
 import { AgentWindow } from "@/ui/agent/AgentWindow";
 import { CpuidLookupPanel } from "@/ui/cpuidLookup/CpuidLookupPanel";
+import { AppTabDropZone } from "@/ui/drag/AppTabDropZone";
 import { HelpPanel } from "@/ui/help/HelpPanel";
 import { NoteFormDialog } from "@/ui/notes/NoteFormDialog";
 import { NotesPanel } from "@/ui/notes/NotesPanel";
 import { SettingsDialog, type SettingsTab } from "@/ui/settings/SettingsDialog";
+import { AppDialogs } from "@/ui/shell/AppDialogs";
 import { ContextMenuHost } from "@/ui/shell/ContextMenu";
 import { AppTabToolbar } from "@/ui/shell/Toolbar";
 
 /**
  * One of the app's own windows in the desktop shell — the help book, the annotations, the agent's
  * log, Intel CPUID Lookup — which a browser tab holds as a panel of its dock (`Design/DESKTOP_WINDOWS.md`, D7). The
- * page holds no workspace: only what the kind shows.
+ * page holds no workspace: only what the kind shows. The Analysis Server's tab, which has a dock,
+ * is `AppShell`'s (`analysisServerTab.tsx`).
  *
  * @upstream Packages/HelpUI/Sources/HelpUI/HelpWindowController.swift#HelpWindowController
  * @upstream-differs a page of its own in the window, the kind named by the window's launch
  */
-export function OwnWindow({ kind }: { readonly kind: OwnWindowKind }) {
+export function OwnWindow({ kind }: { readonly kind: Exclude<OwnWindowKind, "analysisServer"> }) {
   // Everything here is built from words, so a language changed in any window rebuilds it.
   const language = useStore(languageStore);
   const agent = useStore(agentService.store);
@@ -44,6 +50,18 @@ export function OwnWindow({ kind }: { readonly kind: OwnWindowKind }) {
   useEffect(() => {
     agentService.follow(kind === "agent");
   }, [kind]);
+
+  // A tab beside the dumps keeps the app running once their tabs have closed, and tidies the
+  // records the last of them leaves (`startShellAppTab`). The help is a window apart, which does not.
+  useEffect(() => (tab && kind !== "help" ? startShellAppTab() : undefined), [tab, kind]);
+  // The project the app has open and the recent ones, for File's commands over it.
+  useEffect(() => (tab && kind !== "help" ? followProjects(true) : undefined), [tab, kind]);
+
+  // The app's daily check for a newer version, which any of its tabs may ask and offer.
+  useEffect(
+    () => (tab && kind !== "help" ? startUpdateChecks(Promise.resolve()) : undefined),
+    [tab, kind]
+  );
 
   useEffect(() => {
     if (kind === "help") return startHelpWindow(windowLaunch()?.show);
@@ -115,6 +133,10 @@ export function OwnWindow({ kind }: { readonly kind: OwnWindowKind }) {
         tab={settings === "closed" ? undefined : settings}
         onClose={() => setSettings("closed")}
       />
+      {/* What the app's own commands show, given in this tab. */}
+      {tab && kind !== "help" ? <AppDialogs /> : null}
+      {/* A dropped file opens in a new tab beside this one. */}
+      {tab && kind !== "help" ? <AppTabDropZone /> : null}
     </div>
   );
 }

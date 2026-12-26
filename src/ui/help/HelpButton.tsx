@@ -22,8 +22,10 @@
  */
 
 import { helpTerm, helpTopic } from "@/core/help/helpBook";
+import { helpTopicInEdition } from "@/core/help/helpContents";
 import type { HelpLink } from "@/core/help/helpIds";
 import { L } from "@/core/localization/localization";
+import { appEdition } from "@/platform/edition";
 import { helpStore, showHelp } from "@/state/helpStore";
 import { useStore } from "@/state/useStore";
 import { helpNameOf } from "@/ui/help/helpNames";
@@ -32,12 +34,14 @@ export interface HelpButtonProps {
   /** Where this `?` goes. */
   readonly link: HelpLink;
   /**
-   * `standard` for a form, `inline` for a panel's chrome.
+   * `standard` for a form, `inline` for a panel's chrome, `greyCircle` for a panel's title bar:
+   * the mark dark on a solid grey circle, a step darker than one over text.
    *
    * @upstream Packages/HelpUI/Sources/HelpUI/HelpButton.swift#HelpButton.standard
    * @upstream Packages/HelpUI/Sources/HelpUI/HelpButton.swift#HelpButton.inline
+   * @upstream Packages/HelpUI/Sources/HelpUI/HelpButton.swift#HelpButton.greyCircle
    */
-  readonly shape?: "standard" | "inline";
+  readonly shape?: "standard" | "inline" | "greyCircle";
   /** A label of the caller's own, where the page's title is not what to say. */
   readonly label?: string;
   /**
@@ -64,6 +68,9 @@ export interface HelpButtonProps {
  */
 export function HelpButton({ link, shape = "standard", label, onOpen }: HelpButtonProps) {
   const { book } = useStore(helpStore);
+  // A page this edition does not read is known without the book: the contents
+  // say so (`HELP_TOPIC_EDITIONS`).
+  if (link.kind === "topic" && !helpTopicInEdition(link.id, appEdition())) return null;
   if (book !== undefined) {
     const exists =
       link.kind === "topic"
@@ -89,7 +96,7 @@ export function HelpButton({ link, shape = "standard", label, onOpen }: HelpButt
       aria-label={says}
     >
       <svg viewBox="0 0 16 16" aria-hidden="true">
-        <circle cx="8" cy="8" r="6.2" />
+        <circle cx="8" cy="8" r={shape === "greyCircle" ? 7.5 : 6.2} />
         <path d="M6.1 6.1a1.9 1.9 0 1 1 2.5 1.8c-.5.2-.8.6-.8 1.1v.4" />
         <circle cx="7.8" cy="11.6" r="0.75" />
       </svg>

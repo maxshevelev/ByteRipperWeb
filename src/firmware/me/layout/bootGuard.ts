@@ -142,13 +142,32 @@ interface RecordLayout {
   readonly maskOffset: number;
   readonly maskWithoutACM: number;
   readonly maskWithACM: number;
+  /**
+   * The bits beside the mask that hold another setting, `FdvEnabled` (Flash Descriptor
+   * Verification): 0 unset, 0xC no, 0xF yes. They say nothing about the profile or the layout.
+   */
+  readonly descriptorVerification: number;
   readonly sourceOffset: number;
   readonly flagOffsets: readonly number[];
 }
 
 /**
- * CSME 12 and 14: mask 0xCC/0xFF at +0x34, the record's source at +0x48, the flags byte
- * at +0x4C, +0xE8 and +0x178.
+ * CSME 12: as 14 below, with `FdvEnabled` in the bits above the mask.
+ *
+ * @upstream Packages/MEFirmware/Sources/MEFirmware/Layout/BootGuard.swift#BootGuardReader.cannonLakeRecordLayout
+ */
+const CANNON_LAKE_RECORD_LAYOUT: RecordLayout = {
+  maskOffset: 0x34,
+  maskWithoutACM: 0xcc,
+  maskWithACM: 0xff,
+  descriptorVerification: 0xf00,
+  sourceOffset: 0x48,
+  flagOffsets: [0x4c, 0xe8, 0x178],
+};
+
+/**
+ * CSME 14: mask 0xCC/0xFF at +0x34 with zeroes above it, the record's source at +0x48, the
+ * flags byte at +0x4C, +0xE8 and +0x178.
  *
  * @upstream Packages/MEFirmware/Sources/MEFirmware/Layout/BootGuard.swift#BootGuardReader.earlierRecordLayout
  */
@@ -156,20 +175,22 @@ const EARLIER_RECORD_LAYOUT: RecordLayout = {
   maskOffset: 0x34,
   maskWithoutACM: 0xcc,
   maskWithACM: 0xff,
+  descriptorVerification: 0,
   sourceOffset: 0x48,
   flagOffsets: [0x4c, 0xe8, 0x178],
 };
 
 /**
- * CSME 13: the same facts 0x18 further in — the mask at +0x40, the record's source at
- * +0x60, and the flags byte at +0x64, +0x150 and +0x22C.
+ * CSME 13: the same facts 0x18 further in — the mask at +0x40, with `FdvEnabled`
+ * above it, the record's source at +0x60, and the flags byte at +0x64, +0x150 and +0x22C.
  *
  * @upstream Packages/MEFirmware/Sources/MEFirmware/Layout/BootGuard.swift#BootGuardReader.iceLakeRecordLayout
  */
 const ICE_LAKE_RECORD_LAYOUT: RecordLayout = {
   maskOffset: 0x40,
-  maskWithoutACM: 0xc0cc,
-  maskWithACM: 0xc0ff,
+  maskWithoutACM: 0xcc,
+  maskWithACM: 0xff,
+  descriptorVerification: 0xf000,
   sourceOffset: 0x60,
   flagOffsets: [0x64, 0x150, 0x22c],
 };
@@ -188,7 +209,12 @@ export function bootGuardProfileInRecordUEPArea(
   uep: Uint8Array,
   major: number
 ): BootGuardProfile | undefined {
-  const layout = major === 13 ? ICE_LAKE_RECORD_LAYOUT : EARLIER_RECORD_LAYOUT;
+  const layout =
+    major === 12
+      ? CANNON_LAKE_RECORD_LAYOUT
+      : major === 13
+        ? ICE_LAKE_RECORD_LAYOUT
+        : EARLIER_RECORD_LAYOUT;
   const container = uepContainerOffset(uep);
   if (container === undefined) return undefined;
   const word = (offset: number): number | undefined => {
@@ -199,7 +225,9 @@ export function bootGuardProfileInRecordUEPArea(
       (uep[start + 3] ?? 0) * 0x100_0000
     );
   };
-  const mask = word(layout.maskOffset);
+  const policy = word(layout.maskOffset);
+  if (policy === undefined) return undefined;
+  const mask = (policy & ~layout.descriptorVerification) >>> 0;
   if (mask !== layout.maskWithoutACM && mask !== layout.maskWithACM) return undefined;
   const source = word(layout.sourceOffset);
   if (source === undefined || source === 0 || source === 0xffff_ffff) return undefined;

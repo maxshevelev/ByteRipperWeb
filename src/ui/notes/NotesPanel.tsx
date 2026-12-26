@@ -10,6 +10,7 @@ import {
 import { createPortal } from "react-dom";
 import {
   type AgentAnnotation,
+  AnnotationCode,
   annotationFileName,
   annotationPath,
   annotationTitles,
@@ -768,6 +769,7 @@ function NoteCard({
   const shown = annotation.decoded?.range ?? annotation.range;
   const address = shown === undefined ? undefined : hexExtent(shown[0], shown[1]);
   const path = annotationPath(annotation.file);
+  const code = annotation.code;
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: the list holds the keys
     <article
@@ -827,7 +829,28 @@ function NoteCard({
         <span className="note-card-dot">{isOpen ? "●" : "○"}</span>{" "}
         {annotationFileName(annotation.file)}
       </p>
-      {annotation.site !== undefined || address !== undefined ? (
+      {code !== undefined ? (
+        // A place in code is told as code: the Code badge with its icon, then the module, the
+        // function and the instruction — a link that opens the code panel there, as a
+        // double-click on the card does. The node the module is in matters less than the code.
+        <p className="note-card-place">
+          <PartBadge text={L("Code")} symbolName="ellipsis.curlybraces" />
+          <button
+            type="button"
+            className="note-card-link"
+            title={[L("Open the code here"), annotation.site?.label]
+              .filter((one) => one !== undefined)
+              .join("\n")}
+            onClick={(event) => {
+              if (selectsOnly(event)) return;
+              event.stopPropagation();
+              onShow();
+            }}
+          >
+            {AnnotationCode.label(code)}
+          </button>
+        </p>
+      ) : annotation.site !== undefined || address !== undefined ? (
         <p className="note-card-place">
           {(annotation.decoded?.codecs ?? []).map((codec, index) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: the codecs' order is the chain's

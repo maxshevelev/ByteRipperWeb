@@ -128,6 +128,7 @@
 "Already a favourite, as “%1$@”." = "Bereits als Favorit vorhanden, unter „%1$@“.";
 "Also the shortcut of %1$@. Only %2$@ responds to it." = "Auch %1$@ zugewiesen. Nur %2$@ reagiert darauf.";
 "Analyzing the ME firmware…" = "ME-Firmware wird analysiert…";
+"Append" = "Anhängen";
 "Apple ROM information" = "Apple-ROM-Informationen";
 "Append at End" = "Am Ende anhängen";
 "Append File…" = "Datei anhängen…";
@@ -525,6 +526,7 @@
 "Drop files here" = "Dateien hierher ziehen";
 "Duplicate" = "Duplizieren";
 "Duplicate Here" = "Hier duplizieren";
+"Duplicated %1$@ as %2$@. Size: %3$@." = "%1$@ als %2$@ dupliziert. Größe: %3$@.";
 "Edit" = "Bearbeiten";
 "Edit Bookmark…" = "Lesezeichen bearbeiten…";
 "menu|Edit" = "Bearbeiten";
@@ -677,6 +679,8 @@
 "It writes at 0x%1$@ inside a %2$@: the hash the firmware checks it against no longer matches." = "Geändert sind Bytes bei 0x%1$@ im Bereich „%2$@“: Der Hash, mit dem die Firmware ihn prüft, stimmt nicht mehr.";
 "Its bytes there are no longer the ones this part was opened from. Updating overwrites those changes with this part's bytes." = "Die Bytes dort sind nicht mehr die, aus denen dieses Fragment geöffnet wurde. Das Aktualisieren überschreibt jene Änderungen mit den Bytes dieses Fragments.";
 "JEDEC ID" = "JEDEC ID";
+"Join with unsaved changes?" = "Mit ungesicherten Änderungen zusammenfügen?";
+"Join “%1$@” to itself?" = "„%1$@“ mit sich selbst zusammenfügen?";
 "Keep" = "Behalten";
 "Keep All Mine" = "Alle lokalen behalten";
 "Keep All Theirs" = "Alle aus der Bibliothek behalten";
@@ -740,6 +744,7 @@
 "Close “%1$@”" = "„%1$@“ schließen";
 "Open in New Tab" = "In neuem Tab öffnen";
 "Your own shortcuts, based on %1$@. A shortcut you changed is shown in bold." = "Benutzerdefinierte Kurzbefehle auf Grundlage von „%1$@“. Geänderte Kurzbefehle erscheinen fett.";
+"“%1$@” is %2$@ bytes. A tool can be handed at most %3$@ bytes." = "„%1$@“ ist %2$@ Bytes groß. Einem Werkzeug lassen sich höchstens %3$@ Bytes übergeben.";
 "“%1$@” is already open" = "„%1$@“ ist bereits geöffnet";
 "A file is open in one place at a time, so it cannot be opened here as well. Show it where it is, or move that pane into this window." = "Eine Datei kann nur an einer Stelle geöffnet sein und lässt sich daher hier nicht zusätzlich öffnen. Zeigen Sie sie dort, wo sie geöffnet ist, oder verschieben Sie jenen Bereich in dieses Fenster.";
 "Show in Its Window" = "In ihrem Fenster zeigen";
@@ -983,6 +988,7 @@
 "Text Decoding" = "Textdecodierung";
 "That entry is no longer in the table." = "Dieser Eintrag steht nicht mehr in der Tabelle.";
 "That file does not start with an Intel microcode header." = "Diese Datei beginnt nicht mit einem Intel-Microcode-Kopf.";
+"That file is too large" = "Diese Datei ist zu groß";
 "That microcode's checksum does not add up — its dwords should sum to zero." = "Die Prüfsumme dieses Microcodes geht nicht auf — die Summe seiner Dwords sollte null sein.";
 "That page has not been written yet." = "Diese Seite ist noch nicht geschrieben.";
 "That pattern cannot be read as %1$@." = "Dieses Muster lässt sich nicht als %1$@ lesen.";
@@ -1023,6 +1029,14 @@
 "The Top Swap backup at %1$@ has no FIT where its pointer leads" = "Die Top-Swap-Sicherung bei %1$@ hat dort, wohin ihr Zeiger führt, keine FIT";
 "The Top Swap backup at %1$@ holds the same FIT, but other bytes of the block differ, so microcode changes are refused until the copies agree" = "Die Top-Swap-Sicherung bei %1$@ enthält dieselbe FIT, aber andere Bytes des Blocks weichen ab; Microcode-Änderungen werden daher abgelehnt, bis die Kopien übereinstimmen";
 "The Top Swap backup at 0x%1$@ got the same change." = "Die Top-Swap-Sicherung bei 0x%1$@ hat dieselbe Änderung erhalten.";
+"Added %1$@ at %2$@." = "%1$@ bei %2$@ hinzugefügt.";
+"Replaced %1$@ — revision %2$@ — at %3$@." = "%1$@ — Revision %2$@ — bei %3$@ ersetzt.";
+"Replaced %1$@ — revision %2$@ — at %3$@, and 1 microcode behind it moved to suit the new size." = "%1$@ — Revision %2$@ — bei %3$@ ersetzt, und 1 Microcode dahinter ist der neuen Größe wegen gerückt.";
+"Replaced %1$@ — revision %2$@ — at %3$@, and %4$@ microcodes behind it moved to suit the new size." = "%1$@ — Revision %2$@ — bei %3$@ ersetzt, und %4$@ Microcodes dahinter sind der neuen Größe wegen gerückt.";
+"Entry %1$@ and its component are gone" = "Eintrag %1$@ und seine Komponente sind fort";
+"1 microcode moved up and the rows now point there" = "1 Microcode ist nach vorn gerückt, und die Zeilen zeigen nun dorthin";
+"%1$@ microcodes moved up and the rows now point there" = "%1$@ Microcodes sind nach vorn gerückt, und die Zeilen zeigen nun dorthin";
+"0x%1$@ bytes erased at the end of the run" = "0x%1$@ Bytes am Ende der Folge gelöscht";
 "The Top Swap backup's FIT at %1$@ is not the same as this one" = "Die FIT der Top-Swap-Sicherung bei %1$@ ist nicht dieselbe wie diese";
 "The words change at once — there is no relaunch, because reloading the page would ask you to open every dump again. The help is translated with the rest, and a page that has not been translated yet is shown in English rather than left blank." = "Die Wörter wechseln sofort — es gibt keinen Neustart, denn ein Neuladen der Seite würde jeden Dump erneut abfragen. Die Hilfe wird mitübersetzt; eine noch nicht übersetzte Seite erscheint auf Englisch statt leer.";
 "Their version" = "Fassung aus der Bibliothek";
@@ -1033,6 +1047,7 @@
 "There is nothing to open here." = "Hier gibt es nichts zu öffnen.";
 "These files will be replaced:" = "Diese Dateien werden ersetzt:";
 "This cannot be put back" = "Das lässt sich nicht zurückschreiben";
+"This doubles the content: the same bytes twice, one copy after the other." = "Das verdoppelt den Inhalt: dieselben Bytes zweimal, eine Kopie nach der anderen.";
 "This dump has a segment that came from %1$@, and writing there would replace the file that segment is measured against. Choose another folder." = "Dieser Dump hat ein Segment aus %1$@, und ein Schreiben dorthin würde die Datei ersetzen, gegen die dieses Segment gemessen wird. Wählen Sie einen anderen Ordner.";
 "This dump has a segment that came from %1$@, and writing there would replace the file that segment is measured against. Choose another name." = "Dieser Dump hat ein Segment aus %1$@, und ein Schreiben dorthin würde die Datei ersetzen, gegen die dieses Segment gemessen wird. Wählen Sie einen anderen Namen.";
 "This dump has segments that came from %1$@, and writing there would replace the files those segments are measured against. Choose another folder." = "Dieser Dump hat Segmente aus %1$@, und ein Schreiben dorthin würde die Dateien ersetzen, gegen die diese Segmente gemessen werden. Wählen Sie einen anderen Ordner.";
@@ -1098,6 +1113,7 @@
 "“%1$@” cannot be written in %2$@." = "„%1$@“ lässt sich in %2$@ nicht schreiben.";
 "“%1$@” changed" = "„%1$@“ hat sich geändert";
 "“%1$@” has changed in %2$@" = "„%1$@“ hat sich in %2$@ geändert";
+"“%1$@” has unsaved changes. They will be included in the joined image; the file on disk keeps its saved bytes." = "„%1$@“ hat ungesicherte Änderungen. Sie werden in das zusammengefügte Image übernommen; die Datei auf dem Volume behält ihre gesicherten Bytes.";
 "“%1$@” is a segment's source" = "„%1$@“ ist die Quelle eines Segments";
 "“%1$@” is no longer open, so there is nothing to put “%2$@” back into." = "„%1$@“ ist nicht mehr geöffnet, es gibt also nichts, wohin „%2$@“ zurückkönnte.";
 "“%1$@” is not hex — use pairs like DE AD BE EF." = "„%1$@“ ist kein Hex — verwenden Sie Paare wie DE AD BE EF.";
@@ -1366,6 +1382,17 @@
 "Title" = "Titel";
 "Tool Panels" = "Werkzeugbereiche";
 "Description" = "Beschreibung";
+"agent of %1$@" = "Agent von %1$@";
+"token %1$@" = "Token %1$@";
+"the server" = "Server";
+"Inserted %1$@ before %2$@. Total: %3$@." = "%1$@ vor %2$@ eingefügt. Gesamt: %3$@.";
+"Appended %1$@ after %2$@. Total: %3$@." = "%1$@ nach %2$@ angehängt. Gesamt: %3$@.";
+"File is empty" = "Die Datei ist leer";
+"Pane is empty" = "Bereich ist leer";
+"“%1$@” has no bytes to join." = "„%1$@“ hat keine Bytes zum Zusammenfügen.";
+"Offset beyond end of file" = "Offset hinter dem Dateiende";
+"Offset %1$@ is beyond the end of %2$@, whose size is %3$@. Moved to the end." = "Offset %1$@ liegt hinter dem Ende von %2$@; die Größe beträgt %3$@. Ans Ende bewegt.";
+"Offset %1$@ is beyond the end of the file(s), whose size is %2$@. Moved to the end." = "Offset %1$@ liegt hinter dem Ende der Datei(en), deren Größe %2$@ beträgt. Ans Ende bewegt.";
 
 /* Wörter, die die macOS-Ausgabe nicht hat, weil sie die Sache nicht hat: Sichern
    gegenüber Laden, die Weigerungen des Browsers, das Fragment-Dock, der
@@ -1454,7 +1481,6 @@
 "This browser and the imported file hold the same patterns and say different things about them. Choose which to keep." = "Dieser Browser und die importierte Datei enthalten dieselben Muster und sagen Verschiedenes über sie. Wählen Sie, was bleiben soll.";
 "This browser and the shared library were both changed before either saw the other. Choose which to keep." = "Dieser Browser und die gemeinsame Bibliothek wurden unabhängig voneinander geändert. Wählen Sie, was bleiben soll.";
 "Type something to look for." = "Geben Sie ein, wonach gesucht werden soll.";
-"%1$@ Nothing was joined." = "%1$@ Es wurde nichts zusammengefügt.";
 "Building the overview" = "Übersicht wird aufgebaut";
 "Commands" = "Befehle";
 "Continue" = "Fortfahren";
@@ -1477,7 +1503,6 @@
 "Name bookmark" = "Lesezeichen benennen";
 "Name for %1$@" = "Name für %1$@";
 "No bookmarks yet. Ctrl+D marks the row your caret is on, so you can come back to it." = "Noch keine Lesezeichen. Strg+D setzt eines auf der Zeile, auf der die Einfügemarke steht, damit Sie dorthin zurückkehren können.";
-"Nothing was joined." = "Es wurde nichts zusammengefügt.";
 "One cell per byte, around where the panes are" = "Eine Zelle je Byte, rund um die Stelle, an der die Bereiche stehen";
 "Repeated across %1$@ bytes." = "Wiederholt über %1$@ Bytes.";
 "Repeated across 1 byte." = "Wiederholt über 1 Byte.";
@@ -1508,7 +1533,6 @@
 "The selection is too large to put on the clipboard: at most 256 MB is copied at once." = "Die Auswahl ist für die Zwischenablage zu groß: Es werden höchstens 256 MB auf einmal kopiert.";
 "This browser would not let the page write to the clipboard." = "Dieser Browser hat der Seite das Schreiben in die Zwischenablage nicht erlaubt.";
 "This file could not be opened." = "Diese Datei ließ sich nicht öffnen.";
-"This file ends at 0x%1$@." = "Diese Datei endet bei 0x%1$@.";
 "This file is small enough that the overview would magnify it rather than compress it." = "Diese Datei ist so klein, dass die Übersicht sie vergrößern statt verkleinern würde.";
 "Those segments could not be written." = "Diese Segmente ließen sich nicht schreiben.";
 "Unmodified file" = "Unveränderte Datei";
@@ -1527,12 +1551,6 @@
 "That image has not been read yet." = "Dieses Image wurde noch nicht gelesen.";
 "That pane has no file open." = "In diesem Bereich ist keine Datei geöffnet.";
 "The comparison could not be updated." = "Der Vergleich ließ sich nicht aktualisieren.";
-"The microcode at %1$@ was replaced, and %2$@ behind it moved up to suit." = "Der Microcode bei %1$@ wurde ersetzt, und %2$@ dahinter sind entsprechend gerückt.";
-"The microcode at %1$@ was replaced." = "Der Microcode bei %1$@ wurde ersetzt.";
-"The microcode is out of the table, and %1$@ behind it moved up to suit." = "Der Microcode ist aus der Tabelle entfernt, und %1$@ dahinter sind entsprechend aufgerückt.";
-"The microcode is out of the table." = "Der Microcode ist aus der Tabelle entfernt.";
-"The microcode went in at %1$@, and %2$@ behind it moved up to suit." = "Der Microcode steht jetzt bei %1$@, und %2$@ dahinter sind entsprechend gerückt.";
-"The microcode went in at %1$@." = "Der Microcode steht jetzt bei %1$@.";
 "The part could not be read" = "Der Teil ließ sich nicht lesen";
 "The server answered %1$@." = "Der Server antwortete %1$@.";
 "This browser cannot make a copy: it has no private storage to put one in." = "Dieser Browser kann keine Kopie anlegen: er hat keinen privaten Speicher, in den sie käme.";
@@ -1741,8 +1759,12 @@
 "Each open document keeps an undo history of its own. The bytes of its changes are kept in a temporary file, not in memory, before and after alike: overwriting 1 GB keeps 2 GB. Past either limit the oldest changes can no longer be undone. A lower limit takes effect at the next change; a single change larger than the limit is still kept, so it can be undone." = "Jedes geöffnete Dokument führt einen eigenen Widerrufsverlauf. Die Bytes seiner Änderungen, der vorherige wie der neue Inhalt, werden in einer temporären Datei aufbewahrt, nicht im Arbeitsspeicher: Das Überschreiben von 1 GB belegt 2 GB. Jenseits einer der beiden Grenzen lassen sich die ältesten Änderungen nicht mehr widerrufen. Eine niedrigere Grenze gilt ab der nächsten Änderung; eine einzelne Änderung, die größer ist als die Grenze, bleibt dennoch erhalten und kann widerrufen werden.";
 
 /* Restoring a workspace: the check of the files kept changes are laid over */
-"Checking “%1$@”" = "„%1$@“ wird geprüft";
-"Reading the changes kept for “%1$@”" = "Die für „%1$@“ aufbewahrten Änderungen werden gelesen";
+"Opening the files" = "Dateien öffnen";
+"Reading back the unsaved changes" = "Ungesicherte Änderungen einlesen";
+"Opening the parts, the panels and the code" = "Teile, Bereiche und Code öffnen";
+"Arranging the windows" = "Fenster anordnen";
+"Opening the project “%1$@”" = "Projekt „%1$@“ wird geöffnet";
+"Restoring the workspace" = "Arbeitsbereich wird wiederhergestellt";
 "Their changes came back, but not the steps to undo them: the kept history no longer led back:" = "Die Änderungen wurden wiederhergestellt, nicht aber die Schritte, sie zu widerrufen: Der aufbewahrte Verlauf führte nicht mehr zurück:";
 "Their kept changes could not be read. Files were opened as they are on disk and parts as their file holds them; documents with no file were not opened:" = "Die aufbewahrten Änderungen ließen sich nicht lesen. Dateien wurden so geöffnet, wie sie auf dem Datenträger liegen, und Teile so, wie ihre Datei sie enthält; Dokumente ohne Datei wurden nicht geöffnet:";
 
@@ -1800,7 +1822,7 @@
 "Reading the configuration…" = "Konfiguration wird gelesen…";
 "The settings appear when the analysis finishes." = "Die Einstellungen erscheinen, sobald die Analyse abgeschlossen ist.";
 "No configuration read" = "Keine Konfiguration gelesen";
-"The settings are read on CSME 11 to 18, from the configuration files the image carries." = "Die Einstellungen werden für CSME 11 bis 18 aus den Konfigurationsdateien des Abbilds gelesen.";
+"The settings are read on CSME 11 to 16 and 18, from the configuration files the image carries." = "Die Einstellungen werden für CSME 11 bis 16 und 18 aus den Konfigurationsdateien des Images gelesen.";
 "Setting help" = "Hilfe zur Einstellung";
 "Show what Flash Image Tool says about this setting" = "Zeigt die Beschreibung dieser Einstellung aus Flash Image Tool";
 
@@ -1984,7 +2006,10 @@
 
 /* Anonymous usage statistics: Settings ▸ General (Design/ANALYTICS.md upstream), copied word for word from upstream. */
 "Send anonymous usage statistics" = "Anonyme Nutzungsstatistik senden";
-"Which commands and tools are used, the approximate size of opened files, the country, and crash reports. File names, contents, addresses and anything typed are never sent." = "Welche Befehle und Werkzeuge verwendet werden, die ungefähre Größe geöffneter Dateien, das Land und Absturzberichte. Dateinamen, Inhalte, Adressen und Eingaben werden nie gesendet.";
+"Which commands and tools are used, the approximate size of opened files, the location by network address, and crash reports. File names, contents, addresses in files and anything typed are never sent." = "Welche Befehle und Werkzeuge verwendet werden, die ungefähre Größe geöffneter Dateien, der Standort nach Netzwerkadresse und Absturzberichte. Dateinamen, Inhalte, Adressen in Dateien und Eingaben werden nie gesendet.";
+"What did not open stays in the saved workspace, and the next launch tries again." = "Was sich nicht öffnen ließ, bleibt im gespeicherten Arbeitsbereich, und beim nächsten Start wird es erneut versucht.";
+"The workspace as it was saved before this launch is copied to:" = "Der Arbeitsbereich, wie er vor diesem Start gespeichert war, ist kopiert nach:";
+"Forget What Did Not Open" = "Nicht Geöffnetes vergessen";
 
 /* The (i) on an EC image's row of the UEFI tree (UEFIECFacts), copied word for word from upstream. */
 "EC image facts" = "Angaben zum EC-Image";
@@ -2036,3 +2061,608 @@
 "OEM string" = "OEM-Zeichenkette";
 "Download for Windows and macOS" = "Für Windows und macOS herunterladen";
 "Open the ByteRipper website, where the downloads are" = "Die Website von ByteRipper mit den Downloads öffnen";
+
+/* The code-analysis client's connection to a server (CodeAnalysisLocation), copied word for word from upstream, except "this PC" for upstream's "this Mac": the shell runs on Windows and Linux too (the owner's decision, 2026-12-18). The words for the analysis store on this machine name the copy of a server's, read without a token. */
+"Enter the server's token." = "Geben Sie das Token des Servers ein.";
+"The server's heartbeat has stopped." = "Das Signal des Servers ist ausgeblieben.";
+"This PC has no network connection." = "Dieser PC hat keine Netzwerkverbindung.";
+"The server's address is not of the form http://host:port." = "Die Adresse des Servers hat nicht die Form http://host:port.";
+"The server does not accept the token." = "Der Server nimmt das Token nicht an.";
+"The token lacks the %1$@ right." = "Dem Token fehlt das Recht %1$@.";
+"The token lacks the rights %1$@." = "Dem Token fehlen die Rechte %1$@.";
+"The server does not answer: %1$@" = "Der Server antwortet nicht: %1$@";
+"The server is not an analysis server of this version." = "Der Server ist kein Analyseserver dieser Version.";
+"The server does not hold the code of revision r%1$@." = "Der Server enthält den Code der Revision r%1$@ nicht.";
+"The server refused the code of revision r%1$@: %2$@" = "Der Server hat den Code der Revision r%1$@ verweigert: %2$@";
+"The code of revision r%1$@ on the server is damaged." = "Der Code der Revision r%1$@ auf dem Server ist beschädigt.";
+"The server does not hold the code of this analysis." = "Der Server enthält den Code dieser Analyse nicht.";
+"The server refused the code of this analysis: %1$@" = "Der Server hat den Code dieser Analyse verweigert: %1$@";
+"The code of this analysis on the server is damaged." = "Der Code dieser Analyse auf dem Server ist beschädigt.";
+"The analysis store on this PC does not hold the code of revision r%1$@." = "Der Analysespeicher auf diesem PC enthält den Code der Revision r%1$@ nicht.";
+"The code of revision r%1$@ in the analysis store on this PC is damaged." = "Der Code der Revision r%1$@ im Analysespeicher auf diesem PC ist beschädigt.";
+"The analysis store on this PC does not hold the code of this analysis." = "Der Analysespeicher auf diesem PC enthält den Code dieser Analyse nicht.";
+"The code of this analysis in the analysis store on this PC is damaged." = "Der Code dieser Analyse im Analysespeicher auf diesem PC ist beschädigt.";
+
+/* The code-analysis client's own words (web-only): the mirror on the disk failed, its details going to the program's log, never to a page; a refusal of the store's; the token the system cannot encrypt, or the disk would not keep or remove, or a request cannot carry; a server that redirects to another origin; a read refused while no analyses have been copied yet. */
+"The copy of the analyses on this PC could not be read or written." = "Die Kopie der Analysen auf diesem PC konnte nicht gelesen oder geschrieben werden.";
+"The analyses could not be copied: %1$@" = "Die Analysen konnten nicht kopiert werden: %1$@";
+"The system offers no encryption to keep the token with." = "Das System bietet keine Verschlüsselung, mit der das Token gespeichert werden kann.";
+"No analyses have been copied to this PC yet." = "Auf diesen PC wurden noch keine Analysen kopiert.";
+"The token could not be removed from this PC." = "Das Token konnte nicht von diesem PC entfernt werden.";
+"The token could not be kept on this PC." = "Das Token konnte auf diesem PC nicht gespeichert werden.";
+"The token holds characters a request cannot carry." = "Das Token enthält Zeichen, die sich in einer Anfrage nicht übertragen lassen.";
+"The analysis server redirects this call to another address: if that address is your server's, enter it in Settings ▸ Code Analysis." = "Der Analyseserver leitet diese Anfrage an eine andere Adresse um: Wenn es die Adresse Ihres Servers ist, geben Sie sie unter „Einstellungen ▸ Codeanalyse“ ein.";
+"The analysis server redirects this call to another address: if that address is your server's, enter it in Settings ▸ Code Analysis. It points to %1$@." = "Der Analyseserver leitet diese Anfrage an eine andere Adresse um: Wenn es die Adresse Ihres Servers ist, geben Sie sie unter „Einstellungen ▸ Codeanalyse“ ein. Zieladresse: %1$@.";
+
+/* Settings ▸ Code Analysis and the analysis server's cloud in the toolbar (CodeAnalysisSettings, CodeServerIndicator), copied word for word from upstream, except "PC" for upstream's "Mac" (the owner's decision, 2026-12-18). The caption under its heading is left out; the switches of its Display group and the review agents' block are in blocks of their own below. */
+"Code Analysis" = "Codeanalyse";
+"Server:" = "Server:";
+"Token:" = "Token:";
+"Connect" = "Verbinden";
+"The analysis server's address, as http://host:port" = "Die Adresse des Analyseservers in der Form http://host:port";
+"Kept on this PC" = "Auf diesem PC gespeichert";
+"Analysis server" = "Analyseserver";
+"The token made for this PC in the server's console" = "Das Token, das in der Konsole des Servers für diesen PC erstellt wurde";
+"Remove Token…" = "Token entfernen …";
+"Delete the token from this PC and disconnect from the server" = "Das Token von diesem PC löschen und die Verbindung zum Server trennen";
+"Read the analyses from this server" = "Die Analysen von diesem Server lesen";
+"No token: only the analyses copied to this PC are shown." = "Kein Token: Gezeigt werden nur die auf diesen PC kopierten Analysen.";
+"Remove the token from this PC?" = "Token von diesem PC entfernen?";
+"ByteRipper disconnects from the server and shows only the analyses copied to this PC. To connect again, a token has to be entered." = "ByteRipper trennt die Verbindung zum Server und zeigt nur die auf diesen PC kopierten Analysen. Für eine neue Verbindung muss ein Token eingegeben werden.";
+"Remove Token" = "Token entfernen";
+"Connecting to the analysis server…" = "Verbindung mit dem Analyseserver …";
+"Connected. Analyses are read from the server and follow it." = "Verbunden. Die Analysen werden vom Server gelesen und folgen ihm.";
+"%1$@ What this PC has read is shown." = "%1$@ Gezeigt wird, was dieser PC bereits gelesen hat.";
+"The server cannot be reached; what this PC has read is shown. %1$@" = "Der Server ist nicht erreichbar; gezeigt wird, was dieser PC bereits gelesen hat. %1$@";
+"This analysis server sends no heartbeat, so a lost connection shows late: %1$@" = "Dieser Analyseserver sendet kein Signal, daher wird ein Verbindungsverlust erst verspätet erkannt: %1$@";
+"The analysis server's heartbeat is late: %1$@" = "Das Signal des Analyseservers verspätet sich: %1$@";
+"The analysis server is available: %1$@" = "Der Analyseserver ist erreichbar: %1$@";
+"The analysis server is not available. %1$@" = "Der Analyseserver ist nicht erreichbar. %1$@";
+
+/* The analysis server's cloud in the toolbar, the web's own words (web-only): its tooltips without the server's address, for the moment the state is known before the settings: upstream's words without their last clause. */
+"This analysis server sends no heartbeat, so a lost connection shows late." = "Dieser Analyseserver sendet kein Signal, daher wird ein Verbindungsverlust erst verspätet erkannt.";
+"The analysis server's heartbeat is late." = "Das Signal des Analyseservers verspätet sich.";
+"The analysis server is available." = "Der Analyseserver ist erreichbar.";
+
+/* The UEFI tree's code badge, its origin word and a module's summary, and the Display group's readiness switch in Settings ▸ Code Analysis (ToolRowMarks, ToolPanelOriginBadge, ToolPanelModuleSummaryPopover, CodeAnalysisSettings), copied word for word from upstream. */
+"Ghidra's analysis only: the module is not reviewed" = "Nur die Analyse von Ghidra: Das Modul ist nicht durchgesehen";
+"The review is not finished" = "Die Analyse ist nicht abgeschlossen";
+"Every function reviewed and the module described" = "Alle Funktionen analysiert, das Modul beschrieben";
+"EDK2: the code matches EDK2" = "EDK2: Der Code stimmt mit EDK2 überein";
+"EDK2 with changes: an EDK2 module changed by the firmware vendor" = "EDK2 mit Änderungen: ein EDK2-Modul, vom Firmware-Hersteller geändert";
+"EDK2 with changes: an EDK2 module changed by %1$@" = "EDK2 mit Änderungen: ein EDK2-Modul, von %1$@ geändert";
+"AMD: AGESA code" = "AMD: AGESA-Code";
+"Intel: FSP or reference code" = "Intel: FSP- oder Referenzcode";
+"The firmware vendor's own code" = "Eigener Code des Firmware-Herstellers";
+"%1$@: the firmware vendor's own code" = "%1$@: eigener Code des Firmware-Herstellers";
+"Origin unknown" = "Herkunft unbekannt";
+"Established: compared with the source, or named in the module's own bytes" = "Festgestellt: mit dem Quellcode verglichen oder in den eigenen Bytes des Moduls genannt";
+"Inferred: concluded from strings, interfaces or linked libraries" = "Erschlossen: aus Zeichenketten, Schnittstellen oder eingebundenen Bibliotheken gefolgert";
+"Module summary" = "Kurzbeschreibung des Moduls";
+"Shows the module's summary from its description" = "Zeigt die Kurzbeschreibung des Moduls aus seiner Beschreibung";
+"Reading the module's description" = "Die Beschreibung des Moduls wird gelesen";
+"The module's description has no summary." = "Die Beschreibung des Moduls enthält keine Kurzbeschreibung.";
+"Show how far a module's review has got" = "Analysestand der Module anzeigen";
+"In the UEFI tree, a circle after an analysed module: empty, half filled or filled as its review progresses" = "Im UEFI-Baum ein Kreis hinter einem analysierten Modul: leer, halb oder ganz gefüllt, je nach Stand der Analyse";
+"Display" = "Anzeige";
+
+/* Open with Code and the Code panel (G139), upstream's words. */
+"A code analysis is a snapshot; edit the dump and analyze the module again." = "Eine Codeanalyse ist eine Momentaufnahme; ändern Sie den Dump und analysieren Sie das Modul erneut.";
+"A code analysis is stored for this module: an empty circle is Ghidra's analysis alone, half filled a review in progress, filled a full review with a description. Open with Code opens it" = "Für dieses Modul ist eine Codeanalyse gespeichert: Ein leerer Kreis steht für die automatische Analyse von Ghidra allein, ein halb gefüllter für eine unvollständige Analyse, ein gefüllter für eine vollständige Analyse mit Modulbeschreibung. „Mit Code öffnen“ öffnet sie.";
+"Code" = "Code";
+"Code analysis stored. Open with Code opens it" = "Codeanalyse gespeichert. „Mit Code öffnen“ öffnet sie.";
+"Code analysis stored: Ghidra's analysis only, not reviewed. Open with Code opens it" = "Codeanalyse gespeichert: nur die automatische Analyse von Ghidra, die Funktionen sind nicht analysiert. „Mit Code öffnen“ öffnet sie.";
+"Code analysis stored: every function reviewed and the module described. Open with Code opens it" = "Codeanalyse gespeichert: Alle Funktionen sind analysiert, das Modul ist beschrieben. „Mit Code öffnen“ öffnet sie.";
+"Code analysis stored: the review is not finished. Open with Code opens it" = "Codeanalyse gespeichert: Die Analyse ist nicht abgeschlossen. „Mit Code öffnen“ öffnet sie.";
+"Loading the module's code" = "Der Code des Moduls wird geladen";
+"Open with Code" = "Mit Code öffnen";
+"Opened without their code panel. It stays saved, and the next launch tries again:" = "Ohne Code-Bereich geöffnet. Er bleibt gespeichert, beim nächsten Start wird es erneut versucht:";
+"Opens the module's bytes and its code" = "Öffnet die Bytes des Moduls und seinen Code";
+"The saved description of the analysis could not be read." = "Die gespeicherte Beschreibung der Analyse konnte nicht gelesen werden.";
+"The analysis could not be read: %1$@" = "Die Analyse konnte nicht gelesen werden: %1$@";
+"The code analysis could not be read." = "Die Codeanalyse konnte nicht gelesen werden.";
+"The code panel is not available." = "Die Codeansicht ist nicht verfügbar.";
+"The module changed after this analysis." = "Das Modul hat sich nach dieser Analyse geändert.";
+"There is no code analysis to open here." = "Hier gibt es keine Codeanalyse zum Öffnen.";
+"This module has a stored code analysis, its review not finished; Open with Code on its image opens it" = "Die Analyse dieses Moduls ist nicht abgeschlossen; „Mit Code öffnen“ auf seinem Image öffnet sie.";
+"This module has a stored code analysis, not reviewed; Open with Code on its image opens it" = "Für dieses Modul ist eine automatische Analyse von Ghidra gespeichert, noch nicht analysiert; „Mit Code öffnen“ auf seinem Image öffnet sie.";
+"This module's code analysis is fully reviewed; Open with Code on its image opens it" = "Dieses Modul ist vollständig analysiert; „Mit Code öffnen“ auf seinem Image öffnet sie.";
+"This panel reads the module's stored code analysis. Its bytes are a read-only snapshot." = "Diese Palette zeigt die gespeicherte Codeanalyse des Moduls. Ihre Bytes sind eine schreibgeschützte Momentaufnahme.";
+
+/* The Code panel's pane: the Functions list, the code and the dump's bar (CodePaneView, M14 stage 7d, G140), copied word for word from upstream. */
+"AMD AGESA" = "AMD AGESA";
+"By address" = "Nach Adresse";
+"By group" = "Nach Gruppen";
+"Call tree" = "Aufrufbaum";
+"Compiler runtime" = "Laufzeitbibliothek des Compilers";
+"Constants" = "Konstanten";
+"Decompiler only" = "Nur Dekompiler";
+"EDK2" = "EDK2";
+"AMD" = "AMD";
+"Intel" = "Intel";
+"ITE" = "ITE";
+"RT" = "RT";
+"LIB" = "LIB";
+"Fully reviewed" = "Vollständig analysiert";
+"Gather the module's code into the groups the review made" = "Den Code des Moduls in den Gruppen der Analyse zusammenfassen";
+"Hide calls" = "Aufrufe einklappen";
+"Hide functions" = "Funktionen einklappen";
+"Hide hex dump" = "Hex-Dump ausblenden";
+"Hide items" = "Einträge ausblenden";
+"ITE EC library" = "ITE-Bibliothek für EC";
+"Intel FSP/RC" = "Intel FSP/RC";
+"Kind not recorded" = "Kategorie nicht erfasst";
+"List the functions in the order they lie in the module" = "Die Funktionen in der Reihenfolge auflisten, in der sie im Modul liegen";
+"No body" = "Ohne Rumpf";
+"No decompiled C for this function." = "Für diese Funktion gibt es keinen dekompilierten C-Text.";
+"Partly reviewed" = "Teilweise analysiert";
+"Peripherals" = "Peripherie";
+"Reading the function…" = "Funktion wird gelesen…";
+"Recursive call: this function is already on the way here" = "Rekursiver Aufruf: Diese Funktion liegt bereits auf dem Weg hierher";
+"Review level not recorded" = "Analysestand nicht erfasst";
+"Show calls" = "Aufrufe ausklappen";
+"Show every way down to the selected function and what it calls. Press again for the open way alone" = "Alle Wege zur gewählten Funktion und ihre Aufrufe anzeigen. Erneutes Drücken zeigt nur den geöffneten Weg";
+"Show functions" = "Funktionen ausklappen";
+"Show hex dump" = "Hex-Dump einblenden";
+"Show items" = "Einträge einblenden";
+"Show the way down to the open function alone and what it calls. Press again for every way" = "Nur den Weg zur geöffneten Funktion und ihre Aufrufe anzeigen. Erneutes Drücken zeigt alle Wege";
+"Stubs" = "Stubs";
+"The analysis holds no functions." = "Die Analyse enthält keine Funktionen.";
+"The code of this function has not been read, and the analysis store cannot give it now." = "Der Code dieser Funktion wurde noch nicht gelesen, und der Analysespeicher kann ihn derzeit nicht liefern.";
+"Too many ways lead here: the list stops at this point" = "Zu viele Wege: Die Liste endet an dieser Stelle";
+"Types" = "Typen";
+"Variables" = "Variablen";
+"What no group of the review holds." = "Alles, was zu keiner Gruppe der Analyse gehört.";
+
+/* The Code panel's pane, the web's own words (web-only): the names a screen reader gives the Functions list and the listing, which upstream's tables take from AppKit. */
+"Functions" = "Funktionen";
+"Instructions" = "Befehle";
+
+/* A highlighted name's occurrences in the Code panel (CodePaneView+Names, M14 stage 8a, G141), copied word for word from upstream; the pane writes this platform's shortcut in place of the chord. */
+"Previous Use" = "Vorherige Stelle";
+"Next Use" = "Nächste Stelle";
+"Go to the previous use of the highlighted name (⇧⌘G)" = "Zur vorherigen Stelle des hervorgehobenen Namens (⇧⌘G)";
+"Go to the next use of the highlighted name (⌘G)" = "Zur nächsten Stelle des hervorgehobenen Namens (⌘G)";
+
+/* The Code panel's context menus (CodePaneView+Menu, M14 stage 8b, G141), copied word for word from upstream. */
+"Show Only This Path" = "Nur diesen Weg anzeigen";
+"Show All Paths" = "Alle Wege anzeigen";
+"Jump to Definition" = "Gehe zu Definition";
+"Show in Dump" = "Im Dump zeigen";
+
+/* The Find bar over the Code panel's code (SurfaceFindController, PatternQueryControls, M14 stage 8c, G141), copied word for word from upstream. */
+"Whole Word" = "Ganzes Wort";
+"Whole Word — a match is a whole name, not part of a longer one" = "Ganzes Wort — als Treffer gilt nur ein vollständiger Name, nicht der Teil eines längeren";
+"Whole Word — off, a match may be part of a longer name" = "Ganzes Wort — aus, ein Treffer kann Teil eines längeren Namens sein";
+"whole word" = "ganzes Wort";
+
+/* What a name in the code stands for and what a called function is (CodeExplanationPopover, CodeFunctionPopover, M14 stage 8d, G141), copied word for word from upstream. */
+"The review has not explained this name yet." = "Die Analyse hat diesen Namen noch nicht erklärt.";
+"Removed blocks" = "Entfernte Blöcke";
+"Unreachable blocks" = "Unerreichbare Blöcke";
+"Ghidra's decompiler found that, with the values it knows, no path runs these blocks, and left them out of the C. Their instructions are still in the listing. A block that depends on what the hardware answers, such as a check Ghidra's model cannot fail, may still run on the board." = "Der Decompiler von Ghidra hat festgestellt, dass bei den ihm bekannten Werten kein Pfad diese Blöcke ausführt, und hat sie aus dem C weggelassen. Ihre Befehle stehen weiterhin im Listing. Ein Block, der von der Antwort der Hardware abhängt – etwa eine Prüfung, die im Modell von Ghidra nicht fehlschlagen kann –, kann auf der Platine dennoch ausgeführt werden.";
+"%1$@ blocks removed from the C" = "Aus dem C entfernte Blöcke: %1$@";
+"%1$@ at address %2$@" = "%1$@ an Adresse %2$@";
+"In the image: %1$@" = "Im Image: %1$@";
+"%1$@ · %2$@ bytes" = "%1$@ · %2$@ Bytes";
+"at +0x%1$@ in %2$@" = "bei +0x%1$@ in %2$@";
+"Copy of register %1$@ at %2$@" = "Kopie des Registers %1$@ an Adresse %2$@";
+"Register %1$@ at %2$@" = "Register %1$@ an Adresse %2$@";
+"Bit %1$@, 1 bit" = "Bit %1$@, 1 Bit";
+"Bits %1$@–%2$@, %3$@ bits" = "Bits %1$@–%2$@, %3$@ Bits";
+"Writes %1$@" = "Schreibt %1$@";
+"Compares with %1$@" = "Vergleicht mit %1$@";
+"The review has not described this function yet." = "Die Analyse hat diese Funktion noch nicht beschrieben.";
+"Go to Function" = "Zur Funktion";
+
+/* The navigator's switch and its Strings, POST and Status lists (CodePaneView+Lists, CodePaneView+Dump, M14 stage 8e1, G141), copied word for word from upstream. */
+"Strings" = "Zeichenketten";
+"POST" = "POST";
+"Status" = "Status";
+"Function" = "Funktion";
+"Through" = "Über";
+"Call address" = "Aufrufadresse";
+"Sent at %1$@" = "Gesendet bei %1$@";
+"Through %1$@" = "Über %1$@";
+"%1$@-byte write to port %2$@" = "Schreibzugriff mit %1$@ Byte auf Port %2$@";
+"The port comes from a caller this module does not show: a service other modules call." = "Den Port bestimmt ein Aufrufer, der nicht in diesem Modul liegt: ein Dienst, den andere Module aufrufen.";
+"The port is worked out at run time." = "Der Port wird zur Laufzeit ermittelt.";
+"The value comes from a caller this module does not show." = "Den Wert bestimmt ein Aufrufer, der nicht in diesem Modul liegt.";
+"The value is worked out at run time: from a table, a loop or a read." = "Der Wert wird zur Laufzeit ermittelt: aus einer Tabelle, in einer Schleife oder aus einem Lesezugriff.";
+"Port unknown" = "Port unbekannt";
+"Value unknown" = "Wert unbekannt";
+"Nothing matches the search." = "Die Suche hat nichts gefunden.";
+"No ReportStatusCode calls found. The analysis looks for them in 32-bit PEI modules, which call it through the PEI services table." = "Keine Aufrufe von ReportStatusCode gefunden. Die Analyse sucht sie nur in 32-Bit-PEI-Modulen: Dort wird ReportStatusCode über die Tabelle der PEI-Dienste aufgerufen.";
+"The analysis found none in this module." = "Die Analyse hat in diesem Modul keinen Eintrag gefunden.";
+
+/* The navigator's Interfaces tab and the module's dependency expression (CodeInterfacesOutline, CodeInterfacesPanel, M14 stage 8e2, G141), copied word for word from upstream. */
+"%1$@ interfaces" = "%1$@ Interfaces";
+"1 interface" = "1 Interface";
+"All of" = "Alle von";
+"At:" = "Stelle:";
+"Callback:" = "Rückruf:";
+"Declared in:" = "Deklariert in:";
+"Dependency expression" = "Abhängigkeitsausdruck";
+"FALSE: the module is never started" = "FALSE: Das Modul wird nie gestartet";
+"Installs" = "Installiert";
+"Installs:" = "Installiert:";
+"Interfaces" = "Interfaces";
+"Interfaces: what the module installs, looks up and is notified of" = "Interfaces: was das Modul installiert, sucht und erwartet";
+"Locates" = "Sucht";
+"Locates:" = "Sucht:";
+"Named by a module review" = "Name aus der Analyse eines Moduls";
+"Not recorded yet" = "Noch nicht erfasst";
+"Notified of" = "Benachrichtigt über";
+"Notified of:" = "Benachrichtigung:";
+"One of" = "Eines von";
+"Protocol" = "Protokoll";
+"TRUE: the module waits for nothing" = "TRUE: Das Modul wartet auf nichts";
+"The expression in the file cannot be read." = "Der Ausdruck in der Datei kann nicht gelesen werden.";
+"The module uses no PPI or protocol" = "Das Modul verwendet weder PPIs noch Protokolle";
+"The module's code does not use it: only the dispatcher checks it." = "Der Code des Moduls verwendet es nicht; nur der Dispatcher prüft es.";
+"The review has not recorded them all yet" = "Die Analyse hat noch nicht alle Listen erfasst";
+"The review has not recorded whether the module's code uses it." = "Die Analyse hat noch nicht erfasst, ob der Code des Moduls es verwendet.";
+"When:" = "Wann:";
+"always" = "immer";
+"handed over" = "an den Kern übergeben";
+"optional" = "optional";
+"reinstalls" = "installiert neu";
+"required" = "erforderlich";
+
+/* The Code panel's code index, the module's other code and the dump bar's work line (CodePaneView+Index, CodePaneView+Nodes, M14 stage 8e3a, G141), copied word for word from upstream. */
+"Loading index…" = "Index wird geladen…";
+"Reading all functions…" = "Alle Funktionen werden gelesen…";
+"No code index: the analysis server is older than this app." = "Kein Code-Index: Der Analyseserver ist älter als diese App.";
+"No code index: the analysis server and this app are of different versions. Update the older of the two." = "Kein Code-Index: Analyseserver und App haben unterschiedliche Versionen. Aktualisieren Sie die ältere der beiden.";
+"The code index could not be read: %1$@" = "Der Code-Index konnte nicht gelesen werden: %1$@";
+"Other variables" = "Weitere Variablen";
+
+/* The Code panel's Search tab: the search of every function (CodeSearchPanel, CodeSearchResult, CodePaneView+SearchTab, M14 stage 8e3b, G141), copied word for word from upstream. */
+"%1$@ results in %2$@ functions" = "Treffer: %1$@, Funktionen: %2$@";
+"%1$@ results in %2$@ functions and the description" = "Treffer: %1$@, Funktionen: %2$@, dazu in der Beschreibung";
+"%1$@ results in 1 function" = "Treffer: %1$@, Funktionen: 1";
+"%1$@ results in 1 function and the description" = "Treffer: %1$@, Funktionen: 1, dazu in der Beschreibung";
+"%1$@ results in the description" = "Treffer in der Beschreibung: %1$@";
+"1 result in 1 function" = "Treffer: 1, Funktionen: 1";
+"1 result in the description" = "Treffer in der Beschreibung: 1";
+"Find in All Functions" = "In allen Funktionen suchen";
+"In Code" = "Im Code";
+"In Comments" = "In Kommentaren";
+"No results" = "Keine Ergebnisse";
+"Tick where to search" = "Ankreuzen, wo gesucht werden soll";
+"The first %1$@ results in 1 function — refine the pattern" = "Nicht alle Treffer angezeigt: %1$@, Funktionen: 1. Präzisieren Sie das Muster.";
+"The first %1$@ results in %2$@ functions — refine the pattern" = "Nicht alle Treffer angezeigt: %1$@, Funktionen: %2$@. Präzisieren Sie das Muster.";
+"Search the C of functions, types, tables and variables, outside its comments" = "Im C-Code der Funktionen, Typen, Tabellen und Variablen außerhalb der Kommentare suchen";
+"Search the comments in the C of functions, types, tables and variables" = "In den Kommentaren des C-Codes der Funktionen, Typen, Tabellen und Variablen suchen";
+
+/* Show Usages in the Code panel's Search tab (CodePaneView+Usages, CodeSearchPanel, the popovers, M14 stage 8e3c, G141), copied word for word from upstream. */
+"Show Usages" = "Verwendungen anzeigen";
+"Usages:" = "Verwendungen:";
+"Back to Search" = "Zurück zur Suche";
+"Stops showing usages and gives the text search back" = "Beendet die Anzeige der Verwendungen und stellt die Textsuche wieder her";
+"Lists where this is defined, read, written or used, in the Search tab" = "Listet im Tab „Suche“ auf, wo dies definiert, gelesen, geschrieben oder verwendet wird";
+"Defined" = "Definiert";
+"Called by" = "Aufgerufen von";
+"Written by" = "Geschrieben von";
+"Read by" = "Gelesen von";
+"Referenced by" = "Referenziert von";
+"Used by" = "Verwendet von";
+"No usages" = "Keine Verwendungen";
+"1 usage" = "1 Verwendung";
+"%1$@ usages" = "%1$@ Verwendungen";
+
+/* Jump to Definition from the code index (CodeExplanationPopover, M14 stage 8e3d, G141), copied word for word from upstream. */
+"Opens the place where this is defined" = "Öffnet die Stelle, an der dies definiert ist";
+
+/* Record sections of the Code panel (CodeRecordSectionView, CodeRecordSection, M14 stage 8f1, G141), copied word for word from upstream. */
+"ACPI EC" = "ACPI-EC";
+"Access" = "Zugriff";
+"Accessed by" = "Zugriff durch";
+"Active level" = "Aktiver Pegel";
+"Bus address" = "Busadresse";
+"Callers" = "Aufrufer";
+"Channel" = "Kanal";
+"Complete." = "Vollständig.";
+"Confidence" = "Sicherheit";
+"Copy Row as TSV" = "Zeile als TSV kopieren";
+"Data in" = "Daten vom Host";
+"Data out" = "Daten zum Host";
+"Device" = "Gerät";
+"Direction" = "Richtung";
+"EC RAM" = "EC-RAM";
+"Effect" = "Wirkung";
+"Enabled" = "Aktiviert";
+"Established" = "Belegt";
+"Filter the record's rows" = "Die Zeilen des Eintrags filtern";
+"Flash data area" = "Flash-Datenbereich";
+"Flash data areas" = "Flash-Datenbereiche";
+"GPIO" = "GPIO";
+"Handler" = "Handler";
+"Host" = "Host";
+"Host commands" = "Host-Befehle";
+"IRQ" = "IRQ";
+"In the image" = "Im Image";
+"Indicators" = "Anzeigen";
+"Inference" = "Erschlossen";
+"Inference: %1$@" = "Erschlossen: %1$@";
+"Initial state" = "Anfangszustand";
+"Input" = "Eingang";
+"Interrupts" = "Interrupts";
+"Label" = "Kurzname";
+"Legacy 8042 port" = "Herkömmlicher 8042-Port";
+"Mode" = "Modus";
+"None: %1$@" = "Keine: %1$@";
+"Not answered yet." = "Noch nicht bearbeitet.";
+"Not checked:" = "Nicht geprüft:";
+"Not enabled" = "Nicht aktiviert";
+"OEM channel" = "OEM-Kanal";
+"PEC" = "PEC";
+"Partial:" = "Unvollständig:";
+"Pin %1$@ is inferred, not shown on the board's schematic." = "Pin %1$@ ist abgeleitet, im Schaltplan der Platine nicht eingezeichnet.";
+"Ports" = "Ports";
+"Ports 0x60 (data) and 0x64 (command): the PC's legacy 8042 interface. In the EC the 8042-compatible block (KBC) takes them. It carries the standard 8042 commands (settings byte, self-test, mouse port, the host reset line) and many of the manufacturer's commands; on a given board little of it may be about a keyboard." = "Ports 0x60 (Daten) und 0x64 (Befehl): die herkömmliche 8042-Schnittstelle des PC. Im EC nimmt der 8042-kompatible Block (KBC) sie an. Über sie laufen die Standardbefehle des 8042 (Einstellungsbyte, Selbsttest, Mausport, die Reset-Leitung des Hosts) und viele Befehle des Herstellers; auf einer bestimmten Platine betrifft davon unter Umständen nur wenig die Tastatur.";
+"Ports 0x62 (data) and 0x66 (command): the standard ACPI embedded controller interface — EC RAM read and write (0x80/0x81), query 0x84 and the SCI. In the EC the first PMC channel (PMC1) takes them." = "Ports 0x62 (Daten) und 0x66 (Befehl): die standardisierte Schnittstelle des ACPI-Embedded-Controllers – EC-RAM lesen und schreiben (0x80/0x81), Query 0x84 und der SCI. Im EC nimmt der erste PMC-Kanal (PMC1) sie an.";
+"Ports 0x68 (data) and 0x6C (command): the second PMC channel (PMC2), usually the manufacturer's (OEM) commands — modes, flash mode, service functions." = "Ports 0x68 (Daten) und 0x6C (Befehl): der zweite PMC-Kanal (PMC2), meist herstellereigene (OEM-)Befehle – Betriebsarten, Flash-Modus, Servicefunktionen.";
+"Power" = "Stromversorgung";
+"Purpose" = "Zweck";
+"RAM" = "RAM";
+"Raises" = "Löst aus";
+"Readers" = "Leser";
+"Review continues." = "Analyse läuft.";
+"SMBus" = "SMBus";
+"SMBus and I2C" = "SMBus und I2C";
+"Select a row to see its details." = "Wählen Sie eine Zeile, um ihre Details zu sehen.";
+"Source known from" = "Quelle belegt durch";
+"Subcommand" = "Unterbefehl";
+"Task slot" = "Task-Slot";
+"The review has recorded none yet. They appear here when the review is published." = "Die Analyse enthält noch keine solchen Einträge. Sie erscheinen hier, sobald die Analyse veröffentlicht ist.";
+"USB" = "USB";
+"Used by host commands" = "Verwendet von Host-Befehlen";
+"Values" = "Werte";
+"What the record's rows cover and what the review has not checked" = "Was die Zeilen des Eintrags umfassen und was die Analyse noch nicht geprüft hat";
+"What these ports are" = "Wozu diese Ports dienen";
+"Width" = "Breite";
+"Writer" = "Schreibt";
+"Writers" = "Schreiber";
+"flash" = "Flash";
+
+/* The explanation's link to a GPIO pin's row (CodeExplanationPopover, M14 stage 8f2, G141), copied word for word from upstream. */
+"Pin %1$@ in GPIO" = "Pin %1$@ in GPIO";
+
+/* A chip read's values in the Code panel's Data tab (CodeRecordSectionView, M14 stage 8f3, G141), copied word for word from upstream. */
+"In this dump" = "In diesem Dump";
+"What it means" = "Was es bedeutet";
+
+/* The module description in the Code panel (CodeDescriptionView, the book, In Description, M14 stage 8g1, G141), copied word for word from upstream. */
+"Close the description" = "Beschreibung schließen";
+"In Description" = "In der Beschreibung";
+"No description of this module yet. A review writes one — what the module is for, how it works and how it is built — and it appears here when the review is published." = "Für dieses Modul gibt es noch keine Beschreibung. Sie entsteht bei der Analyse – wozu das Modul dient, wie es arbeitet und wie es aufgebaut ist – und erscheint hier, sobald die Analyse veröffentlicht ist.";
+"Search the module description" = "In der Modulbeschreibung suchen";
+"Sections of the description" = "Abschnitte der Beschreibung";
+"Show or hide the module's description" = "Beschreibung des Moduls ein- oder ausblenden";
+
+/* The library in the Code panel: Shared Libraries, a library by its vendor or board, a registry function's hover (CodeReaderState, CodePaneView, M14 stage 8g2, G141), copied word for word from upstream. */
+"A variant: assert codes %1$@" = "Eine Variante: Assert-Codes %1$@";
+"Board %1$@" = "Platine %1$@";
+"Shared Libraries" = "Gemeinsame Bibliotheken";
+"Shared library function. Stored in the library registry, entry version %1$@" = "Gemeinsame Bibliotheksfunktion. Im Bibliotheksregister gespeichert, Eintragsversion %1$@";
+
+/* The comparison with a revision in the Code panel: the dump bar's picker, the diff and its messages (CodePaneView, CodeDiffView, M14 stage 8h2, G141), copied word for word from upstream. */
+"Compare the code with a revision" = "Den Code mit einer Revision vergleichen";
+"Compare with a revision" = "Vergleich mit einer Revision";
+"No comparison" = "Kein Vergleich";
+"No decompiled C for this function in either revision." = "In keiner der beiden Revisionen hat die Funktion dekompilierten C.";
+"No earlier revision of this reading is open to compare with." = "Die vorige Revision dieser Analyse ist nicht geöffnet — nichts zum Vergleichen.";
+"Reading revision r%1$@…" = "Revision r%1$@ wird gelesen…";
+"Reading the module's revisions…" = "Revisionen des Moduls werden gelesen…";
+"Reset" = "Zurücksetzen";
+"This revision" = "Diese Revision";
+"This revision (r%1$@)" = "Diese Revision (r%1$@)";
+
+/* The New marks in the Code panel: the badges, the plate over the code, Clear New marks and the Settings switch (CodePaneView, NewMarkChanges, CodeNewMarkBanner, CodeAnalysisSettings, M14 stage 8h3, G141), copied word for word from upstream. */
+"New" = "Neu";
+"description|New" = "Neu";
+"New against %1$@" = "Neu gegenüber %1$@";
+"New against the revision before" = "Neu gegenüber der vorigen Revision";
+"The code reads the same in both revisions, so the comparison has nothing to show." = "Der Code liest sich in beiden Revisionen gleich — der Vergleich hat nichts zu zeigen.";
+"The function is not in %1$@: this revision added it." = "Die Funktion fehlt in %1$@: diese Revision hat sie hinzugefügt.";
+"The entry is not in %1$@: this revision added it." = "Der Eintrag fehlt in %1$@: Diese Revision hat ihn hinzugefügt.";
+"The entry is not in the revision before: this revision added it." = "Der Eintrag fehlt in der vorherigen Revision: Diese Revision hat ihn hinzugefügt.";
+"Its C reads otherwise than in %1$@. A comparison is drawn for functions only." = "Sein C weicht von %1$@ ab. Ein Vergleich wird nur für Funktionen dargestellt.";
+"Its C reads otherwise than in the revision before. A comparison is drawn for functions only." = "Sein C weicht von der vorherigen Revision ab. Ein Vergleich wird nur für Funktionen dargestellt.";
+"New entry against %1$@" = "Neuer Eintrag gegenüber %1$@";
+"New entry against the revision before" = "Neuer Eintrag gegenüber der vorigen Revision";
+"Clear New marks" = "Markierungen „Neu“ entfernen";
+"Take the New mark off every function: what they changed counts as read" = "Die Markierung „Neu“ von allen Funktionen entfernen: ihre Änderungen gelten als gelesen";
+"Mark what a new revision changed as New" = "Änderungen einer neuen Revision als „Neu“ kennzeichnen";
+"The Code panel marks the functions and descriptions a newer revision changed until they are opened" = "Der Code-Bereich kennzeichnet Funktionen und Beschreibungen, die eine neuere Revision geändert hat, bis sie geöffnet werden";
+"Neither revision has decompiled code for this function." = "Keine der beiden Revisionen hat dekompilierten Code für diese Funktion.";
+"Signature, which the C does not show: %1$@ → %2$@" = "Signatur, die im C nicht zu sehen ist: %1$@ → %2$@";
+"Linked to the library registry entry %1$@ (%2$@)." = "Mit dem Eintrag %1$@ (%2$@) des Bibliotheksregisters verknüpft.";
+"No longer linked to the library registry entry %1$@ (%2$@)." = "Nicht mehr mit dem Eintrag %1$@ (%2$@) des Bibliotheksregisters verknüpft.";
+"Linked to another library registry entry, %1$@: %2$@ → %3$@." = "Mit einem anderen Eintrag des Bibliotheksregisters verknüpft, %1$@: %2$@ → %3$@.";
+"Linked to another version of the registry entry %1$@ (%2$@): %3$@ → %4$@." = "Mit einer anderen Version des Registereintrags %1$@ (%2$@) verknüpft: %3$@ → %4$@.";
+"Parameter storage is now set by hand, not by the calling convention." = "Die Ablage der Parameter ist jetzt von Hand festgelegt, nicht durch die Aufrufkonvention.";
+"Parameter storage follows the calling convention again." = "Die Ablage der Parameter folgt wieder der Aufrufkonvention.";
+"Source of the name: %1$@ → %2$@" = "Herkunft des Namens: %1$@ → %2$@";
+"Reason for the name: %1$@" = "Begründung des Namens: %1$@";
+"The reason for the name was removed." = "Die Begründung des Namens wurde entfernt.";
+"Reason for the signature: %1$@" = "Begründung der Signatur: %1$@";
+"The reason for the signature was removed." = "Die Begründung der Signatur wurde entfernt.";
+"Review: %1$@ → %2$@" = "Analyse: %1$@ → %2$@";
+"Step comments added (end-of-line or post): the C does not print them." = "Kommentare zu Schritten hinzugefügt (am Zeilenende oder nach dem Befehl): das C gibt sie nicht aus.";
+"Step comments removed (end-of-line or post): the C does not print them." = "Kommentare zu Schritten entfernt (am Zeilenende oder nach dem Befehl): das C gibt sie nicht aus.";
+"A plate comment was added that the C does not print." = "Ein Kommentar zur Funktion wurde hinzugefügt, den das C nicht ausgibt.";
+"A plate comment was removed that the C did not print." = "Ein Kommentar zur Funktion wurde entfernt, den das C nicht ausgab.";
+"Constant name %1$@ added where the C does not print it." = "Konstantenname %1$@ hinzugefügt, wo das C ihn nicht ausgibt.";
+"Constant name %1$@ removed where the C did not print it." = "Konstantenname %1$@ entfernt, wo das C ihn nicht ausgab.";
+"Constant %1$@: its description changed." = "Konstante %1$@: ihre Beschreibung hat sich geändert.";
+"Global %1$@: type %2$@ → %3$@" = "Globale Variable %1$@: Typ %2$@ → %3$@";
+"The listing changed at %1$@ instructions; the C reads the same." = "Im Listing haben sich Befehle geändert: %1$@; das C ist gleich geblieben.";
+"Type %1$@: its definition changed." = "Typ %1$@: seine Definition hat sich geändert.";
+"placeholder" = "Platzhalter";
+"analysis" = "automatische Analyse";
+"the image's symbols" = "Symbole des Images";
+"the review" = "Analyse";
+"fully reviewed" = "vollständig analysiert";
+"partly reviewed" = "teilweise analysiert";
+"decompiler only" = "nur Dekompiler";
+"library function" = "Bibliotheksfunktion";
+"no body" = "ohne Rumpf";
+"stub" = "Stub";
+"review level not recorded" = "Analysestand nicht erfasst";
+
+/* M14 8i (G141): the code's fonts and line spacing in Settings ▸ View (desktop shell). */
+"Dump Row Height:" = "Zeilenhöhe des Dumps:";
+"Code Line Spacing:" = "Zeilenabstand des Codes:";
+"The font and its size are the dump's and the code panel's. A smaller Dump Row Height packs more rows of the dump onto the screen; Code Line Spacing sets how far apart the lines of the C and the ASM listing are, and Comment Font is the type of the C's comments, its size counted from the code's. Theme applies to the whole app." = "Schrift und Schriftgröße gelten für den Dump und den Code-Bereich. Eine kleinere Zeilenhöhe des Dumps bringt mehr Zeilen des Dumps auf den Bildschirm; der Zeilenabstand des Codes bestimmt, wie weit die Zeilen des C und des ASM-Listings auseinanderliegen, und die Kommentarschrift ist die Schrift der Kommentare im C, deren Größe von der des Codes aus gezählt wird. Das Erscheinungsbild gilt für die ganze App.";
+"Comment Font:" = "Kommentarschrift:";
+"same size as the code" = "wie der Code";
+"%1$@ pt from the code" = "%1$@ pt gegenüber dem Code";
+
+/* M14 8j1 (G141): the review's mark before the function's name in the header, a revision downloaded in the dump bar; copied word for word from upstream. */
+"Downloading revision r%1$@…" = "Revision r%1$@ wird vom Server geladen…";
+"library function: %1$@" = "Bibliotheksfunktion: %1$@";
+"stub, unused" = "Stub, nicht verwendet";
+"the name is a placeholder" = "der Name ist ein Platzhalter";
+"missing plate comment" = "kein Kommentar zur Funktion";
+"missing step comments" = "keine Kommentare zu den Schritten";
+"unnamed parameters" = "unbenannte Parameter";
+"unnamed locals" = "unbenannte lokale Variablen";
+"did not decompile" = "wurde nicht dekompiliert";
+"Review: %1$@" = "Analyse: %1$@";
+"Review: %1$@ — %2$@" = "Analyse: %1$@ — %2$@";
+"library type" = "Bibliothekstyp";
+"library type: %1$@" = "Bibliothekstyp: %1$@";
+"fields without a name or a comment" = "Felder ohne Namen und Kommentar";
+"members without a comment" = "Elemente ohne Kommentar";
+"the type is undefined" = "der Typ ist nicht festgelegt";
+"unnamed registers" = "Register ohne Namen";
+"a register's bits are not all named" = "nicht alle Bits eines Registers sind benannt";
+"A shared type: its library is not named yet" = "Gemeinsamer Typ: Seine Bibliothek ist noch nicht benannt";
+"It is the library's %1$@: retype what uses it" = "Entspricht dem Bibliothekstyp %1$@: Alle Verwendungen auf %1$@ umstellen";
+"Variables in no group." = "Variablen, die zu keiner Gruppe gehören.";
+
+/* M14 8k2 (G141): the review's group before the function's name over the code; copied word for word from upstream. */
+"The review has not described this group." = "Die Analyse beschreibt diese Gruppe nicht.";
+
+/* M14 8k3 (G141): the UEFI tree's run-time data decoded through a review (UEFIECRuntimeDetail); copied word for word from upstream. */
+"The module's published review is not available: the values are not decoded." = "Keine veröffentlichte Analyse des Moduls: Die Werte sind nicht entschlüsselt.";
+"The module's review lists no flash data areas." = "Die Analyse des Moduls führt keine Flash-Datenbereiche auf.";
+"not in the review" = "nicht in der Analyse";
+"The value %1$@ is not a member of %2$@ in the review." = "Der Wert %1$@ ist in der Analyse kein Element von %2$@.";
+"unknown" = "unbekannt";
+"The area lies past the end of the read." = "Der Bereich liegt hinter dem Ende der Auslesung.";
+"The review defines no type %1$@." = "Die Analyse definiert keinen Typ %1$@.";
+"Every byte is erased (FF)." = "Alle Bytes sind gelöscht (FF).";
+"What the review says" = "Angaben der Analyse";
+"The review does not say what this field holds." = "Die Analyse gibt nicht an, was dieses Feld enthält.";
+"Writes" = "Schreibt";
+"Reads" = "Liest";
+
+/* M14 9a (G142): an annotation on code — its card, its place opened in the Code panel (desktop shell); copied word for word from upstream. */
+"Open the code here" = "Den Code an dieser Stelle öffnen";
+"Opening the code…" = "Code wird geöffnet…";
+"The note was made on other bytes of this module." = "Die Anmerkung wurde zu anderen Bytes dieses Moduls angelegt.";
+
+/* M14 9b (G142): the code pane's Add Annotation… (desktop shell); copied from upstream, its Annotations window the panel here as in the dump's form. */
+"The annotation is shown beside the code and listed in the Annotations panel. A double-click on it opens the code here." = "Die Anmerkung erscheint neben dem Code und im Bereich „Anmerkungen“. Ein Doppelklick darauf öffnet den Code an dieser Stelle.";
+"The module of this code was not found in the dump it was opened over." = "Das Modul dieses Codes wurde in dem Dump, über dem der Bereich geöffnet ist, nicht gefunden.";
+
+/* M14 10l (G143): the review agents' block in Settings ▸ Code Analysis (CodeAnalysisSettings, desktop shell); copied word for word from upstream. */
+"Review agents" = "Agenten für die Durchsicht";
+"2. In the session, type the command of the review, then say which module to review:" = "2. In der Sitzung den Befehl für die Durchsicht eingeben, danach das Modul nennen:";
+"Show or hide how to start the review agents" = "Anzeigen oder ausblenden, wie die Agenten für die Durchsicht gestartet werden";
+"The session gives each module to an agent of its own and checks the result." = "Die Sitzung übergibt jedes Modul einem eigenen Agenten und prüft das Ergebnis.";
+
+/* M14 10l (G143), the web's own words (web-only): upstream's first step, "in a terminal" for its "in Terminal", the shell running on Windows and Linux too. */
+"1. Start Claude Code in a terminal:" = "1. Claude Code in einem Terminal starten:";
+
+/* M14 11a (G145): the Analysis Server tab (AnalysisServerViewController, desktop shell); copied word for word from upstream. */
+"Analysis Server" = "Analyseserver";
+"Catalogue" = "Katalog";
+"Opens Settings ▸ Code Analysis, where the server and its token are set" = "Öffnet Einstellungen ▸ Codeanalyse, wo der Server und sein Token eingerichtet werden";
+"Set an analysis server in Settings ▸ Code Analysis to see its catalogue." = "Richten Sie unter Einstellungen ▸ Codeanalyse einen Analyseserver ein, um seinen Katalog zu sehen.";
+"Reading the catalogue…" = "Katalog wird gelesen…";
+"The analysis server keeps a newer catalogue than this version of ByteRipper reads. Update ByteRipper to see it." = "Der Analyseserver führt seinen Katalog in einer neueren Version, die diese Version von ByteRipper nicht lesen kann. Aktualisieren Sie ByteRipper, um ihn zu sehen.";
+"The analysis server keeps an older catalogue than this version of ByteRipper reads. Update the server to see it." = "Der Analyseserver führt seinen Katalog in einer älteren Version, die diese Version von ByteRipper nicht lesen kann. Aktualisieren Sie den Server, um ihn zu sehen.";
+"This analysis server keeps no catalogue: it is older than this version of ByteRipper. Update the server to see it." = "Dieser Analyseserver führt keinen Katalog: Er ist älter als diese Version von ByteRipper. Aktualisieren Sie den Server, um ihn zu sehen.";
+"This firmware is no longer in the catalogue." = "Dieses Firmware-Image ist nicht mehr im Katalog.";
+"The catalogue could not be read: %1$@" = "Der Katalog konnte nicht gelesen werden: %1$@";
+"Reading the modules…" = "Module werden gelesen…";
+"EC %1$@" = "EC %1$@";
+"BIOS dump" = "BIOS-Dump";
+"EC dump" = "EC-Dump";
+"Not identified" = "Nicht erkannt";
+"Modules: %1$@ fully reviewed, %2$@ partly reviewed, %3$@ with Ghidra's analysis only" = "Module: %1$@ vollständig analysiert, %2$@ teilweise analysiert, %3$@ nur mit der Analyse von Ghidra";
+"Chip: %1$@" = "Chip: %1$@";
+"Published modules not yet tied to a board" = "Veröffentlichte Module, die noch keiner Platine zugeordnet sind";
+
+/* M14 11a (G145), the web's own words (web-only): upstream's sentence, "this PC" for its "this Mac". */
+"No analysis server is set: the analyses are kept on this PC." = "Kein Analyseserver eingerichtet: Die Analysen liegen auf diesem PC.";
+
+/* M14 11c (G145): the card of the Analysis Server tab (CatalogNodeCard, desktop shell); copied word for word from upstream. */
+"Devices" = "Geräte";
+"Not known" = "Nicht bekannt";
+"EC firmware" = "EC-Firmware";
+"UEFI firmware" = "UEFI-Firmware";
+"EC chip" = "EC-Chip";
+"Published modules the catalogue does not yet tie to a board. The analysis server's administrator ties a module to its board on the console's Catalogue page." = "Veröffentlichte Module, die der Katalog noch keiner Platine zuordnet. Der Administrator des Analyseservers ordnet ein Modul auf der Seite Catalogue der Konsole seiner Platine zu.";
+"Review" = "Analysestand";
+"EC image" = "EC-Image";
+"UEFI module" = "UEFI-Modul";
+"Listed under" = "Geführt unter";
+"No board yet" = "Noch keiner Platine zugeordnet";
+"and %1$@ more" = "und %1$@ weitere";
+"%1$@ fully reviewed" = "%1$@ vollständig analysiert";
+"%1$@ partly reviewed" = "%1$@ teilweise analysiert";
+"%1$@ with Ghidra's analysis only" = "%1$@ nur mit der Analyse von Ghidra";
+"Opens the module's code, read from the analysis server" = "Öffnet den Code des Moduls vom Analyseserver";
+"The store holds no analysis of this module." = "Der Speicher enthält keine Analyse dieses Moduls.";
+"The analysis server keeps no bytes of this module. Open it from a dump that holds it." = "Der Analyseserver hat keine Bytes dieses Moduls. Öffnen Sie es aus einem Dump, der es enthält.";
+"Read-Only" = "Schreibgeschützt";
+"The module's code could not be opened" = "Der Code des Moduls konnte nicht geöffnet werden";
+"The module's code could not be read: %1$@" = "Der Code des Moduls konnte nicht gelesen werden: %1$@";
+"Choose a board, a firmware or a module to see what it is. Double-click a module to open its code." = "Wählen Sie eine Platine, ein Firmware-Image oder ein Modul aus, um zu sehen, was es ist. Ein Doppelklick auf ein Modul öffnet seinen Code.";
+
+/* M14 11f (G145): what is refused of a document open read-only; copied word for word from upstream. */
+"This file is open read-only." = "Diese Datei ist schreibgeschützt geöffnet.";
+"“%1$@” is open read-only, so nothing can be written into it." = "„%1$@“ ist schreibgeschützt geöffnet; es lässt sich nichts hineinschreiben.";
+"“%1$@” is read-only" = "„%1$@“ ist schreibgeschützt";
+"Its bytes cannot be changed, so “%1$@” cannot be put back into it." = "Seine Bytes lassen sich nicht ändern, deshalb kann „%1$@“ nicht zurückgeschrieben werden.";
+
+/* G147, the web's own words (web-only): Save as Project with a tab not reopened yet. */
+"The unsaved content of “%2$@” is missing. It belongs to the tab not yet reopened: %1$@." = "Der ungesicherte Inhalt von „%2$@“ fehlt. Er gehört zu dem Tab, der noch nicht wieder geöffnet ist: %1$@.";
+
+/* The ME Analyzer's Clear ME (U17); copied word for word from upstream. */
+"Clear ME" = "Clear ME";
+"Clear the ME region?" = "ME-Region bereinigen?";
+"Return the ME region to its factory state" = "ME-Region in den Werkszustand zurücksetzen";
+"Working out the changes…" = "Änderungen werden ermittelt…";
+"Read the ME region" = "ME-Region lesen";
+"Load the EFS layout table" = "EFS-Belegungstabelle laden";
+"Check the firmware version and the file system" = "Firmware-Version und Dateisystem prüfen";
+"Erase the board's data outside the file system" = "Daten der Platine außerhalb des Dateisystems löschen";
+"Rebuild the MFS volume" = "MFS-Volume neu aufbauen";
+"Rebuild the EFS volume" = "EFS-Volume neu aufbauen";
+"Compare with the original" = "Mit dem Original vergleichen";
+"Areas that change: %1$@." = "Geänderte Bereiche: %1$@.";
+"The firmware and the OEM settings are kept." = "Firmware und OEM-Einstellungen bleiben erhalten.";
+"The first boot closes End of Manufacturing. This cannot be undone." = "Der erste Start schließt End of Manufacturing. Das lässt sich nicht rückgängig machen.";
+"The first boot may close End of Manufacturing. This cannot be undone." = "Der erste Start schließt möglicherweise End of Manufacturing. Das lässt sich nicht rückgängig machen.";
+"The fTPM keys are lost: BitLocker will ask for its recovery key." = "Die fTPM-Schlüssel gehen verloren: BitLocker fragt nach dem Wiederherstellungsschlüssel.";
+"CSME %1$@: not compared with a factory image." = "CSME %1$@: nicht mit einem Werksimage verglichen.";
+"ME Region Cleaned" = "ME-Region bereinigt";
+"The ME region was not changed" = "Die ME-Region wurde nicht geändert";
+"The file was changed in the meantime. Try again." = "Die Datei wurde inzwischen geändert. Versuchen Sie es erneut.";
+"No readable MFS file system was found in the ME region." = "In der ME-Region wurde kein lesbares MFS-Dateisystem gefunden.";
+"Cleaning is not supported for this firmware (version %1$@). It is available for CSME 11 to 16, 18 and 19." = "Das Bereinigen dieser Firmware (Version %1$@) wird nicht unterstützt. Es ist für CSME 11 bis 16, 18 und 19 verfügbar.";
+"The version of the ME firmware could not be read." = "Die Version der ME-Firmware ließ sich nicht lesen.";
+"The region is already clean: it holds no data of a board." = "Die Region ist bereits sauber: Sie enthält keine Daten einer Platine.";
+"The MFS file system is damaged: the configuration files cannot be read whole. Use a clean ME region of the same version." = "Das MFS-Dateisystem ist beschädigt: Die Konfigurationsdateien sind nicht vollständig lesbar. Verwenden Sie eine saubere ME-Region derselben Version.";
+"The OEM settings (file 7, fitc.cfg) are no longer in the file system. Cleaning would lose them. Use a clean ME region of the same version and Flash Image Tool." = "Die OEM-Einstellungen (Datei 7, fitc.cfg) sind im Dateisystem nicht mehr vorhanden und gingen beim Bereinigen verloren. Verwenden Sie eine saubere ME-Region derselben Version und Flash Image Tool.";
+"File 6 (intel.cfg) belongs to another version of the firmware, as it does after an ME update. Use a clean ME region of the same version and Flash Image Tool." = "Datei 6 (intel.cfg) gehört zu einer anderen Firmware-Version, wie es nach einem ME-Update vorkommt. Verwenden Sie eine saubere ME-Region derselben Version und Flash Image Tool.";
+"The layout of the EFS volume is not known. The table is downloaded: check the internet connection and try again." = "Die Anordnung der Dateien im EFS-Volume ist nicht bekannt. Die Tabelle wird aus dem Internet geladen: Prüfen Sie die Verbindung und versuchen Sie es erneut.";
+"The EFS volume is damaged. Use a clean ME region of the same version." = "Das EFS-Volume ist beschädigt. Verwenden Sie eine saubere ME-Region derselben Version.";
+"This variant of CSME %1$@ is laid out differently from those the cleaning is known for." = "Diese Variante von CSME %1$@ ist anders aufgebaut als die, für die das Bereinigen geprüft ist.";
+"Could not read the file: %1$@" = "Die Datei ließ sich nicht lesen: %1$@";

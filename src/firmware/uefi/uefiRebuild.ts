@@ -1,6 +1,6 @@
 import { bareHexNumber } from "@/core/hexText/hexText";
 import { L, LocalizedText } from "@/core/localization/localization";
-import { friendlySize } from "@/core/text/byteSize";
+import { fileByteCountText } from "@/core/text/fileByteCount";
 import { sourceOver } from "@/firmware/byteSource";
 import { compressLike } from "@/firmware/compression/firmwareCompression";
 import type { LzmaEffort } from "@/firmware/compression/lzmaEncoder";
@@ -1430,7 +1430,7 @@ class Context {
     const share = (Reporter.checking - Reporter.reading) / Math.max(this.compressions, 1);
     const low = Reporter.reading + share * this.compressed;
     this.compressed += 1;
-    const size = friendlySize(buffer.length);
+    const size = fileByteCountText(buffer.length);
     this.report.phase(
       this.effort === "maximum"
         ? LocalizedText.of(

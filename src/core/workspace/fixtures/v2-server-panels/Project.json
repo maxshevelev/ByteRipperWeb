@@ -1,0 +1,29 @@
+{
+  "version": 2,
+  "windows": [
+    {
+      "own": "analysisServer",
+      "frame": { "x": 10, "y": 20, "width": 1200, "height": 800 },
+      "window": 0,
+      "selected": true,
+      "codePanels": [
+        {
+          "module": "abababababababababababababababababababababababababababababababab",
+          "code": {
+            "manifest": "{}",
+            "place": { "function": "0x1F2C0", "instruction": "0x1F2C8" },
+            "showsC": true
+          },
+          "bookmarks": [{ "row": 256, "name": "entry" }],
+          "isRaised": false
+        },
+        {
+          "module": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+          "code": { "manifest": "{}", "showsC": false },
+          "bookmarks": [],
+          "isRaised": true
+        }
+      ]
+    }
+  ]
+}

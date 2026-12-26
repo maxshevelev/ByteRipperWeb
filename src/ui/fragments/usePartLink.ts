@@ -1,9 +1,18 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { PartBadge } from "@/core/parts/partCodec";
+import { codeBadge, showsCode } from "@/state/codeScreen";
 import type { OriginState } from "@/state/documentOrigin";
+import { partChangesStore } from "@/state/partChanges";
 import { updateInParentItem } from "@/state/partUpdate";
 import { useSettledEdits } from "@/state/useSettledEdits";
-import { type PaneId, type PartId, paneState } from "@/state/workspaceStore";
+import { useStore, useStoreSelector } from "@/state/useStore";
+import {
+  type PaneId,
+  type PartId,
+  paneIn,
+  paneState,
+  workspaceStore,
+} from "@/state/workspaceStore";
 
 /**
  * What a part's header says about where it came from, and what Update in
@@ -17,7 +26,7 @@ import { type PaneId, type PartId, paneState } from "@/state/workspaceStore";
  *
  * @upstream ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.updateLink
  * @upstream ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.observeParent
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.validateUpdateInParent
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.validateUpdateInParent
  */
 export interface PartLink {
   /** The file the part was taken out of — what the header's link is named after. */
@@ -46,6 +55,8 @@ export function usePartLink(pane: PaneId): PartLink | undefined {
   const version = useSettledEdits();
   const [link, setLink] = useState<PartLink | undefined>(undefined);
   const origin = paneState(pane)?.origin;
+  // A code screen wears the panel's badge rather than its codec's.
+  const isCode = useStoreSelector(workspaceStore, (state) => showsCode(paneIn(state, pane)?.code));
   // A parent in another window changes no pane here: its own news is what asks again.
   const [parentTick, setParentTick] = useState(0);
   useEffect(() => origin?.onParentChanged(() => setParentTick((tick) => tick + 1)), [origin]);
@@ -69,52 +80,28 @@ export function usePartLink(pane: PaneId): PartLink | undefined {
         explanation: origin.explanationFor(state),
         state,
         update,
-        badge: origin.codec.badge,
-        transforms: origin.codec.transform !== undefined,
+        // @upstream ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.updateCodecBadge
+        badge: isCode ? codeBadge() : origin.codec.badge,
+        transforms: !isCode && origin.codec.transform !== undefined,
       });
     })();
     return () => {
       cancelled = true;
     };
-  }, [origin, pane, version, parentTick]);
+  }, [origin, pane, version, parentTick, isCode]);
 
   return link;
 }
 
 /**
- * The parts holding bytes their parent has not got back — the dot on a pill.
+ * The parts holding bytes their parent has not got back — the dot on a pill —
+ * as the window keeps them known (`partChangesStore`).
  *
- * A part with no link falls back to its own unsaved work, which is upstream's
- * own fallback and the only honest answer for a document nothing is waiting
- * for.
- *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.fragmentHasSomethingToLose
+ * @upstream ByteRipperApp/Fragments/FragmentPanels+Closing.swift#FragmentPanels.hasSomethingToLose
  */
 export function usePartsWithChanges(parts: readonly PartId[]): ReadonlySet<PartId> {
-  const version = useSettledEdits();
-  const [held, setHeld] = useState<ReadonlySet<PartId>>(new Set());
+  const { held } = useStore(partChangesStore);
   const key = parts.join(",");
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the tick and the list are the inputs
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      const found = new Set<PartId>();
-      for (const pane of parts) {
-        const slot = paneState(pane);
-        if (slot === undefined) continue;
-        const changed =
-          slot.origin === undefined
-            ? slot.document.isDirty
-            : await slot.origin.hasChanges(slot.document);
-        if (changed) found.add(pane);
-      }
-      if (!cancelled) setHeld(found);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [key, version]);
-
-  return held;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the list is read by its key
+  return useMemo(() => new Set(parts.filter((part) => held.has(part))), [held, key]);
 }

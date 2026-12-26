@@ -3,6 +3,7 @@ import type { RunnerCall, Runner as ServiceRunner } from "@/core/agent/agentHost
 import { AgentCancelled, AgentToolError, CancelSource } from "@/core/agent/agentTool";
 import type { Json } from "@/core/agent/json";
 import { type AgentServiceBridge, agentBridge } from "@/platform/desktop/agentBridge";
+import { tabHoldsFiles } from "@/platform/desktop/desktopWindows";
 import { fileIdentityOf } from "@/state/agent/agentAnnotationStore";
 import {
   type AgentPlace,
@@ -12,6 +13,8 @@ import {
 } from "@/state/agent/agentDesk";
 import { decodes } from "@/state/agent/agentNodeLinks";
 import { agentService } from "@/state/agent/agentService";
+import { withSitesNamed } from "@/state/agent/annotationSites";
+import { ghidraNodeImageHere, INTERNAL_CALLS } from "@/state/agent/ghidraNodeImageHere";
 import { readyFirmware } from "@/state/firmwareReady";
 import { askUefiAgent } from "@/state/firmwareStore";
 import { workspaceStore } from "@/state/workspaceStore";
@@ -80,28 +83,80 @@ function open(receive: (message: Message) => void): boolean {
 const running = new Map<number, CancelSource>();
 let focusedAt = 0;
 let lastRunner = "";
+/** How many of this window's restores are running (`restoringHere`). */
+let restores = 0;
+
+/**
+ * This window's restore of its workspace, from its start: until it settles, the service holds a
+ * call that may be about what it brings back (`Runner.restoring`), as upstream serves no call
+ * while its launch restores. One waiting for the person — a file to be allowed — has settled.
+ *
+ * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.restoreWorkspace
+ * @upstream-differs the restore and the endpoint run apart, where upstream's launch restores in
+ *   the one turn of its main thread the endpoint's calls wait behind
+ */
+export function restoringHere(done: Promise<void>): void {
+  restores += 1;
+  // Said at once by a window that has said itself already.
+  if (lastRunner !== "") sendRunner(false);
+  void done
+    .catch(() => undefined)
+    .then(() => {
+      restores -= 1;
+      if (lastRunner !== "") sendRunner(false);
+    });
+}
+
+/**
+ * Whether the reader can be in this window: a dump's window always; the Analysis Server's tab,
+ * whose panels lie over the catalogue, only while one of them is up.
+ *
+ * @upstream ByteRipperApp/Agent/AgentDesk.swift#AgentDesk.focused
+ */
+export function holdsReader(): boolean {
+  return tabHoldsFiles() || agentService.desk.focused() !== undefined;
+}
 
 function sendRunner(always: boolean): void {
   const places = agentService.desk.places();
   const runner: Runner = {
     ids: places.map((place) => place.id),
     focusedAt,
+    holdsReader: holdsReader(),
+    ...(restores > 0 ? { restoring: true } : {}),
     documents: places.map(describe),
   };
   const text = JSON.stringify(runner);
   if (!always && text === lastRunner) return;
   lastRunner = text;
   post({ type: "runner", from: me, runner });
-  // The service hears which documents are here and when the window was in front: what it sends a
-  // call here by.
-  agentBridge()?.service?.runner({ ids: runner.ids, focusedAt });
+  // The service hears which documents are here, when the window was in front, and whether the
+  // reader can be in it: what it sends a call here by.
+  agentBridge()?.service?.runner({
+    ids: runner.ids,
+    focusedAt,
+    holdsReader: runner.holdsReader,
+    ...(restores > 0 ? { restoring: true } : {}),
+  });
 }
 
 /** A call the service sent this window, run against its documents, and answered. */
-async function runCall(service: AgentServiceBridge, message: RunnerCall): Promise<void> {
+export async function runCall(service: AgentServiceBridge, message: RunnerCall): Promise<void> {
   const source = new CancelSource();
   running.set(message.id, source);
   try {
+    // A part of a tool the service runs itself: answered here, outside the catalogue, and only
+    // when the service asks for it as one.
+    if (message.internal === true) {
+      if (!INTERNAL_CALLS.has(message.tool)) throw new Error(`Unknown call: ${message.tool}`);
+      const value = await ghidraNodeImageHere(
+        agentService.desk,
+        new AgentArguments(message.values, message.answerBound),
+        source.signal
+      );
+      service.answer(message.id, { kind: "internal", value });
+      return;
+    }
     const answer = await agentService.runHere(message.tool, {
       tool: message.tool,
       arguments: new AgentArguments(message.values, message.answerBound),
@@ -242,12 +297,30 @@ function describe(place: AgentPlace): ElsewhereDocument {
   };
 }
 
-/** The windows of the workspace, this one among them, the one in front first. */
-function tabs(): string[] {
-  return [[me, focusedAt] as const, ...[...others].map(([id, one]) => [id, one.focusedAt] as const)]
+/**
+ * The windows of the workspace that hold a document on screen, this one (`own`) among them, the
+ * one in front first: the tabs a document's `tab` counts, as upstream counts only the tabs with a
+ * document. This one is asked only for a document of its own on screen, and is always among them.
+ *
+ * @upstream ByteRipperApp/Agent/AgentDesk.swift#AgentDesk.labelled
+ */
+export function windowTabs(
+  own: { readonly id: string; readonly focusedAt: number },
+  others: Iterable<readonly [string, Runner]>
+): string[] {
+  const onScreen = (one: Runner) =>
+    (one.documents ?? []).some((document) => document.slot !== "background");
+  return [
+    [own.id, own.focusedAt] as const,
+    ...[...others]
+      .filter(([, one]) => onScreen(one))
+      .map(([id, one]) => [id, one.focusedAt] as const),
+  ]
     .sort(([, one], [, other]) => other - one)
     .map(([id]) => id);
 }
+
+const tabs = (): string[] => windowTabs({ id: me, focusedAt }, others);
 
 /**
  * The other windows, as this window's desk asks them (D7d).
@@ -288,10 +361,25 @@ const otherWindows: OtherWindows = {
 
 /** A question of one of this window's trees, from another window: answered from its worker. */
 async function answerAsk(message: Extract<Message, { type: "ask" }>): Promise<void> {
-  const reply = (answer: Json, error: string | undefined) =>
-    post({ type: "asked", id: message.id, answer, error });
+  const { answer, error } = await answeredAsk(message, agentService.desk.places());
+  post({ type: "asked", id: message.id, answer, error });
+}
+
+/**
+ * What this window answers another's question `message` of the tree of one of `places`: the
+ * worker's answer, the sites an annotation's question finds named where the tree is, or the
+ * reason it could not.
+ */
+export async function answeredAsk(
+  message: {
+    readonly document: string;
+    readonly query: AgentUefiRequest["query"];
+    readonly values: { readonly [key: string]: Json };
+  },
+  places: readonly AgentPlace[]
+): Promise<{ readonly answer: Json; readonly error: string | undefined }> {
   try {
-    const place = agentService.desk.places().find((one) => one.id === message.document);
+    const place = places.find((one) => one.id === message.document);
     if (place === undefined) throw new AgentToolError(noSuchDocument(message.document));
     const pane = place.onScreenOrBackground();
     await readyFirmware(pane);
@@ -301,8 +389,15 @@ async function answerAsk(message: Extract<Message, { type: "ask" }>): Promise<vo
       answerBound: 1 << 20,
       contentVersion: place.document.contentGeneration,
     });
-    reply((response.answer ?? null) as Json, response.error);
+    const answer = (response.answer ?? null) as Json;
+    return {
+      answer:
+        message.query === "uefi_annotation" && response.error === undefined
+          ? await withSitesNamed(pane, message.values, answer)
+          : answer,
+      error: response.error,
+    };
   } catch (error) {
-    reply(null, error instanceof Error ? error.message : String(error));
+    return { answer: null, error: error instanceof Error ? error.message : String(error) };
   }
 }

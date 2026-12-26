@@ -1,4 +1,5 @@
-import type { Workspace } from "@/core/workspace/workspace";
+import type { RestoreStanding } from "@/core/workspace/restoreProgress";
+import type { CatalogPanelState, Workspace } from "@/core/workspace/workspace";
 import type { ProjectBridge } from "@/platform/files/projectFolder";
 
 /**
@@ -22,6 +23,11 @@ export interface WindowLaunch {
   /** The workspaces the app still holds, handed to one window: what any other record was is gone. */
   readonly keep?: readonly string[] | undefined;
   /**
+   * When the launch began, beside `keep`: a record written since — by a tab of this launch — is
+   * not one the launch can have left out, and stays.
+   */
+  readonly keptBefore?: number | undefined;
+  /**
    * What the window was opened to take up from the one it was torn off from (D5): a pane, or the
    * files dropped on its New Window strip (`paneTransfer.ts`, `Handover`).
    */
@@ -39,21 +45,29 @@ export interface WindowLaunch {
 /**
  * The app's own windows in the desktop shell (`Design/DESKTOP_WINDOWS.md`, D7): the help book, the
  * annotations, the agent's log and Intel CPUID Lookup, one of each, which a browser holds as
- * panels of the dock.
+ * panels of the dock, and the analysis server's catalogue, which a browser has none of.
  *
  * @upstream ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController
  * @upstream ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController
  * @upstream ByteRipperApp/CPUIDLookup/CPUIDLookupWindowController.swift#CPUIDLookupWindowController
+ * @upstream ByteRipperApp/AnalysisServer/AnalysisServerWindowController.swift#AnalysisServerWindowController
  * @upstream-differs the kinds as data; upstream has a controller class per window
  */
-export type OwnWindowKind = "help" | "notes" | "agent" | "cpuid";
+export type OwnWindowKind = "help" | "notes" | "agent" | "cpuid" | "analysisServer";
 
 /** What the shell's preload script exposes for the app's own windows. */
 export interface DesktopOwnWindowsBridge {
   open(kind: OwnWindowKind, message?: unknown): void;
   onShow(callback: (message: unknown) => void): () => void;
-  /** Tells the shell what this tab of the app shows, which the workspace keeps. */
-  setState?(state: { readonly cards: readonly string[] }): void;
+  /**
+   * Tells the shell what this tab of the app shows, which the workspace keeps: the Annotations'
+   * cards selected, or the Analysis Server's Code panels. Settles once the shell has it.
+   */
+  setState?(
+    state:
+      | { readonly cards: readonly string[] }
+      | { readonly codePanels: readonly CatalogPanelState[] }
+  ): Promise<void>;
   /** Closes this page's window, as its title bar's close does. */
   close(): void;
 }
@@ -78,6 +92,14 @@ export function ownWindowKind(): OwnWindowKind | undefined {
   return windowLaunch()?.own;
 }
 
+/**
+ * Whether this page's tab holds files of its own: every tab with a dock but the Analysis Server's,
+ * whose panels lie over the catalogue. What is asked there about its files is answered "none".
+ *
+ * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.filePanes
+ */
+export const tabHoldsFiles = (): boolean => ownWindowKind() !== "analysisServer";
+
 /** A project as the shell names it: its folder's path, and its name. */
 export interface ShellProject {
   readonly path: string;
@@ -94,6 +116,13 @@ export interface ProjectRefusal {
    */
   readonly error?: "unreadable" | "unwritable" | "newer" | "tooOld" | undefined;
   readonly name?: string | undefined;
+  /**
+   * What a tab waiting for its click could not be saved without: the tab's files, as it names
+   * them, and the document whose kept content is gone (G147).
+   *
+   * @web-only upstream's restore never waits for a click
+   */
+  readonly lacks?: { readonly tab: readonly string[]; readonly file: string } | undefined;
 }
 
 /**
@@ -109,6 +138,10 @@ export interface DesktopProjectBridge extends ProjectBridge {
   close(): Promise<void>;
   recent(): Promise<readonly ShellProject[]>;
   clearRecent(): Promise<void>;
+  /** The project the app has open now, or nothing: what a tab of the app's own is told by. */
+  current?(): Promise<ShellProject | null>;
+  /** Hears that the project open, or the list of recent ones, is another now. */
+  onChanged?(callback: () => void): () => void;
 }
 
 let installedProject: { readonly bridge: DesktopProjectBridge | undefined } | undefined;
@@ -154,7 +187,71 @@ export function takeDropFocus(): void {
 /** What the shell's preload script exposes for this. */
 export interface DesktopWorkspaceBridge {
   launch(): WindowLaunch | null;
-  hold(id: string, restores: boolean): void;
+  /**
+   * Says which workspace the window is, whether it records it, and with `leftOut` that it holds
+   * nothing to be written down.
+   */
+  hold(id: string, restores: boolean, leftOut?: boolean): void;
+  /**
+   * Copies the window's workspace, as it was saved, into the `Before restore` folder beside the
+   * structure before the restore reads it — unless the copy there is of a launch whose restore did
+   * not open everything. Answers where this window's copy is, when there is one. Missing from a
+   * shell built before it.
+   *
+   * @upstream Packages/Workspace/Sources/Workspace/WorkspaceFolder.swift#WorkspaceFolder.copyBeforeRestore
+   * @upstream Packages/Workspace/Sources/Workspace/WorkspaceFolder.swift#WorkspaceFolder.copyBeforeRestoreURL
+   */
+  copyBeforeRestore?(id: string, workspace: unknown): Promise<string | undefined>;
+  /**
+   * Says how the window's restore went: the copy of a launch that did not open everything is kept
+   * until one does. Missing from a shell built before it.
+   *
+   * @upstream Packages/Workspace/Sources/Workspace/WorkspaceFolder.swift#WorkspaceFolder.noteRestore
+   */
+  noteRestore?(id: string, openedEverything: boolean): void;
+  /**
+   * Says whether the window carries what its restore could not open: a tab that does is not
+   * forgotten when it closes, but kept with nothing open and opened again at the next launch.
+   * Missing from a shell built before it.
+   *
+   * @upstream ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.carry
+   */
+  carries?(id: string, carrying: boolean): void;
+  /**
+   * Says whether the window's record is still being restored — a restore running, or waiting for
+   * the person's click (`waiting`): closed then, the tab is kept with its record whole, and the next
+   * launch restores it. Save as Project waits for a restore running, not for a click. The shell
+   * takes a tab made for a record as restoring until this says otherwise. Missing from a shell
+   * built before it.
+   *
+   * @web-only a tab closed in the middle of its own restore; upstream's restore is the app's, done
+   *   before any window can close
+   */
+  restoring?(id: string, on: boolean, waiting: boolean): void;
+  /**
+   * How the window's restore stands, for the one window the shell shows over the app while a
+   * restore runs: told as it goes, from its first step to its end. Missing from a shell built
+   * before it.
+   *
+   * @upstream ByteRipperApp/Workspace/WorkspaceRestorer.swift#WorkspaceRestorer.progress
+   * @upstream-differs every tab's page tells its own, and the shell takes them together
+   */
+  restoreProgress?(id: string, standing: RestoreStanding): void;
+  /**
+   * Once the window over the app is down — at once when there is none — so that the warning about
+   * what did not open comes after it. Missing from a shell built before it.
+   *
+   * @upstream ByteRipperApp/Workspace/RestoreProgress.swift#RestoreProgressWindow.close
+   */
+  restoreShown?(): Promise<void>;
+  /**
+   * Opens a tab of its own, behind the others, for workspace `id`, which carries what a restore
+   * had no free slot for — seeded with `workspace` in a project. Whether one was made. Missing
+   * from a shell built before it.
+   *
+   * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.rebuild
+   */
+  openCarried?(id: string, workspace?: Workspace): Promise<boolean>;
 }
 
 let installed: { readonly bridge: DesktopWorkspaceBridge | undefined } | undefined;

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { L } from "@/core/localization/localization";
 import { agentAnnotationStore } from "@/state/agent/agentAnnotationStore";
 import { agentService } from "@/state/agent/agentService";
+import { codeBadge, showsCode } from "@/state/codeScreen";
 import { rememberCpuidQuery } from "@/state/cpuidLookupStore";
 import { closeHelp } from "@/state/helpStore";
 import { beginPartDrag } from "@/state/paneDragStore";
@@ -55,11 +56,11 @@ import { documentGlyphElement } from "@/ui/pane/DocumentIcon";
  * same wiring it gives its own panes — the two context menus, the search
  * results, the reveal, the saves — because that wiring is the shell's to give
  * and a panel that assembled its own would be a second, quieter pane
- * (`wireFragmentPaneView`). What is here is what the panel *is*: which part is
+ * (`FragmentPanels.wirePaneView`). What is here is what the panel *is*: which part is
  * up, and the pills of the ones that are not.
  *
  * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.wireFragmentPaneView
+ * @upstream ByteRipperApp/Fragments/FragmentPanels+Wiring.swift#FragmentPanels.wirePaneView
  */
 // help: shell.fragments
 export function FragmentPanels({
@@ -121,13 +122,18 @@ export function FragmentPanels({
   // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.refreshDock
   // @upstream-differs the dock's row comes and goes at once, so a change asked for without animation already has none; upstream grows and shrinks it unless told not to
   const items: DockItem[] = state.dock.panels.map((id) => {
+    // A Code panel's pill wears the panel's badge, its glyph and all, in place of the codec's.
+    // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.refreshDock
+    const panel = showsCode(state.parts[partPane(id)]?.code) ? codeBadge() : undefined;
     const transform =
       id === state.helpPanel ||
       id === state.agentPanel ||
       id === state.notesPanel ||
       id === state.cpuidLookupPanel
         ? undefined
-        : partTransform(state, partPane(id));
+        : panel !== undefined
+          ? { text: panel.text, explanation: panel.explanation }
+          : partTransform(state, partPane(id));
     return {
       id,
       title:
@@ -165,6 +171,8 @@ export function FragmentPanels({
         unreturned.has(partPane(id)),
       transform: transform?.text,
       transformExplanation: transform?.explanation,
+      transformSymbol: panel?.symbolName,
+      transformIsTransform: panel === undefined,
     };
   });
   if (items.length === 0) return null;

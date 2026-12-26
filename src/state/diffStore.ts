@@ -242,7 +242,7 @@ async function scanOnThisThread(id: JobId, gap: number): Promise<void> {
  * silent. Silence is the one answer this cannot give: the counts a reader is
  * waiting for are never coming, and nothing on screen would say so. So it goes
  * to the window's alert, which is where upstream's errors with an answer of
- * their own go (`presentError`).
+ * their own go (`AppAlert.error`).
  *
  * A *cancelled* scan is not this: the (×) is the user's own word, and upstream
  * leaves that path without a sound.

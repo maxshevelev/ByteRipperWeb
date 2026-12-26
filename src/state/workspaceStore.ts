@@ -24,6 +24,7 @@ import { OpfsScratchStore } from "@/platform/files/opfsScratchStore";
 import type { DocumentSource } from "@/platform/sessions/documentSource";
 import { operate } from "@/platform/sessions/sessionOperations";
 import type { WordSize } from "@/render/hexGrid/hexLayout";
+import type { PanelCode } from "@/state/codeScreen";
 import type { DocumentOrigin } from "@/state/documentOrigin";
 import { noteDocumentChanged } from "@/state/editStore";
 import { rememberOpenedFile, rememberSavedFile } from "@/state/fileReopen";
@@ -77,6 +78,7 @@ import {
 } from "@/state/settingsStore";
 import { createStore } from "@/state/store";
 import { groupActs } from "@/state/undoRouter";
+import { clearCodeRange, swapCodeZones } from "@/state/zoneStore";
 
 /**
  * The workspace: one per browser tab (D11), so this is a module-level store and
@@ -132,6 +134,15 @@ export interface PaneState {
    * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.isUntitled
    */
   readonly untitled: boolean;
+  /**
+   * An image a join made, not yet saved: no file on disk holds it, as `untitled` says of a new
+   * file. Kept apart from `untitled` because the pane keeps the file it was opened from, which an
+   * undo of the join gives back; a save takes it off, an undo back to the file too, and a redo
+   * puts it on again.
+   *
+   * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.isUntitled
+   */
+  readonly joined?: true | undefined;
   /** True when this file can be written back to itself (D7). */
   readonly writable: boolean;
   /**
@@ -141,6 +152,39 @@ export interface PaneState {
    * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.origin
    */
   readonly origin?: DocumentOrigin | undefined;
+  /**
+   * The code screen the pane is — a Code panel, or one let go on a slot — or the record of one it
+   * came back with and could not show. Nothing for an ordinary pane. A pane that takes another
+   * document is a new pane state, and loses it with the document it was about.
+   *
+   * @upstream ByteRipperApp/Fragments/PanelContent.swift#PanelContent
+   * @upstream ByteRipperApp/Fragments/PanelContent.swift#PanelContent.pane
+   * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.panelBadge
+   * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.Entry.screen
+   * @upstream-differs the screen lives with the pane, where upstream's panel holds it beside its
+   * pane (`FragmentPanels.Entry.screen`) and a tab in `codeScreen`; the badge is worked out from it
+   * where it is drawn
+   */
+  readonly code?: PanelCode | undefined;
+  /**
+   * The document was opened read-only: the pane says so, whatever is typed over its bytes, and a
+   * tool, an agent or another pane writes nothing into it. Saved somewhere, it no longer is.
+   *
+   * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneStatus.isReadOnly
+   * @upstream Packages/ByteRipperCore/Sources/ByteRipperCore/BinaryDocument.swift#BinaryDocument.readOnly
+   * @upstream-differs the pane's, where upstream's document says it: only a module of the analysis
+   *   server's catalogue is opened read-only here
+   */
+  readonly readOnly?: true | undefined;
+  /**
+   * A module opened from the analysis server's catalogue, with no dump behind it, or a copy of
+   * one. A panel's marks are then its own; a tab that holds nothing else is not kept for the
+   * session (`isCatalogueCode`).
+   *
+   * @upstream ByteRipperApp/Fragments/PanelContent.swift#PanelContent.fromCatalogue
+   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.catalogueDocument
+   */
+  readonly fromCatalogue?: true | undefined;
 }
 
 /**
@@ -207,10 +251,8 @@ function attachDocument(document: SessionView, pane: PaneId) {
   document.onContentChanged((change) => editingHooks.onContentChange?.(pane, change.spans));
   document.onTransactionCommitted(noteDocumentChanged);
   document.onTransactionCommitted(() => {
-    // A new step is a new future: an undone join can no longer be redone. Only
-    // a slot can have been joined — a part is opened over a file, never out of
-    // two.
-    if (isSlot(pane)) undoneJoins[pane].length = 0;
+    // A new step is a new future: an undone join can no longer be redone.
+    undoneJoins.delete(pane);
   });
   return { document, typing };
 }
@@ -355,6 +397,7 @@ export interface WorkspaceState {
   /**
    * Something the user needs told, standing until they have read it.
    *
+   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.lastAlert
    * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.lastAlertTitle
    */
   readonly alert: Alert | undefined;
@@ -369,7 +412,7 @@ export interface WorkspaceState {
  * pair in one alert and the web keeps the pair, rather than folding one into the
  * other: the title is what a person reads first and needs fewest words in.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.presentAlert
+ * @upstream ByteRipperApp/Window/SurfaceHost+Alerts.swift#SurfaceHost.presentAlert
  */
 export interface Alert {
   readonly title: string;
@@ -389,11 +432,23 @@ export interface Alert {
    * button that offers it beside Cancel, and the answer the asker waits for — `true` for the
    * button, `false` for Cancel, Escape or anything else that dismisses the alert.
    *
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.presentRefusal
+   * @upstream ByteRipperApp/Window/SurfaceHost+UpdateInParent.swift#SurfaceHost.presentRefusal
    * @upstream-differs the answer comes back to the asker as a promise, where upstream's alert
    * calls a retry closure
    */
-  readonly choice?: { readonly button: string; readonly answer: (go: boolean) => void } | undefined;
+  readonly choice?:
+    | {
+        readonly button: string;
+        readonly answer: (go: boolean) => void;
+        /**
+         * The word on the button that dismisses the alert, when it is not Cancel: an alert that
+         * reports what happened and offers one thing more says OK.
+         *
+         * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.reportRestoreIssues
+         */
+        readonly dismiss?: string | undefined;
+      }
+    | undefined;
 }
 
 /**
@@ -502,6 +557,21 @@ export const paneState = (pane: PaneId): PaneState | undefined =>
   paneIn(workspaceStore.getSnapshot(), pane);
 
 /**
+ * Makes `pane` the code screen `code` is, or an ordinary pane again with nothing.
+ *
+ * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.reopenAsCode
+ * @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.installCodeScreen
+ */
+export function setPaneCode(pane: PaneId, code: PanelCode | undefined): void {
+  workspaceStore.update((state) => {
+    const held = paneIn(state, pane);
+    if (held === undefined) return state;
+    const { code: _was, ...rest } = held;
+    return withPane(state, pane, code === undefined ? rest : { ...rest, code });
+  });
+}
+
+/**
  * Gives `pane` a way home: a part's bytes put back into a pane of the workspace at restore, linked
  * to where they came from.
  */
@@ -526,6 +596,21 @@ export function paneShowing(document: SessionView | SessionId): PaneId | undefin
     if (shows(part)) return id;
   }
   return undefined;
+}
+
+/**
+ * Whether this tab still shows the module of the analysis server's catalogue it was opened on, and
+ * nothing else: the workspace does not keep it, as it does not keep the Analysis Server's tab. A
+ * file opened into the tab since is kept.
+ *
+ * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.isCatalogueCode
+ */
+export function isCatalogueCode(state: WorkspaceState): boolean {
+  return (
+    state.panes.a?.fromCatalogue === true &&
+    state.panes.b === undefined &&
+    Object.keys(state.parts).length === 0
+  );
 }
 
 /**
@@ -637,6 +722,17 @@ export function slotForNewFile(): SlotId {
 }
 
 /**
+ * A pane whose code screen ends — another document in it, or the pane closed — takes the screen's
+ * zone off the dump: the bytes it marked are no longer the code on screen.
+ *
+ * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.apply
+ * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.close
+ */
+function endCodeScreen(pane: PaneId): void {
+  if (paneState(pane)?.code !== undefined) clearCodeRange(pane);
+}
+
+/**
  * Puts a file in a slot.
  *
  * The chunk cache is created here and belongs to this file alone: a cache is
@@ -659,6 +755,7 @@ export function openInPane(pane: SlotId, file: OpenedFile): void {
       { kind: "file", source: file.source, scratch: true },
       pane
     );
+    endCodeScreen(pane);
     // Where the reader is, in offsets. Loading another dump into a pane is
     // usually a way of looking at the same offsets in a different file, so the
     // caret comes over, clamped to what the new file has — and the viewport is
@@ -708,6 +805,7 @@ export function openInPane(pane: SlotId, file: OpenedFile): void {
  * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.close
  */
 export function closePane(pane: SlotId): void {
+  endCodeScreen(pane);
   forgetJoins(pane);
   clearSources(pane);
   workspaceStore.update((state) => ({
@@ -735,6 +833,8 @@ export function swapPanes(): void {
     // The files change sides, so the sizes they were given change with them.
     splitFraction: 1 - state.splitFraction,
   }));
+  // A code screen's zone is its file's, and changes sides with it.
+  swapCodeZones();
 }
 
 /**
@@ -845,7 +945,7 @@ function adoptSettings(stored: WorkspaceSettings): void {
  * Shows a modal alert: a title, a message and one button that dismisses it.
  *
  * Upstream spells this as three methods, and the web keeps one because the
- * difference between them is a difference the web does not have: `presentError`
+ * difference between them is a difference the web does not have: `AppAlert.error`
  * and `presentFileError` take an `NSError` (here an error is thrown and caught,
  * and its message arrives as the message), and `presentFileError`'s own upgrade
  * of a sandbox denial to "Access denied — choose the file again to grant
@@ -856,9 +956,9 @@ function adoptSettings(stored: WorkspaceSettings): void {
  * the next thing that happens does not erase it: a successful open does not
  * clear a failure the user has not read yet.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.presentAlert
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.presentError
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.presentFileError
+ * @upstream ByteRipperApp/Window/SurfaceHost+Alerts.swift#SurfaceHost.presentAlert
+ * @upstream ByteRipperApp/Window/AppAlert.swift#AppAlert.error
+ * @upstream ByteRipperApp/Window/SurfaceHost+Alerts.swift#SurfaceHost.presentFileError
  * @upstream-differs one entry point for upstream's three, and no `isSandboxAccessDenied` upgrade
  */
 export function reportAlert(title: string, message: string, outcome?: AlertOutcome): void {
@@ -866,7 +966,7 @@ export function reportAlert(title: string, message: string, outcome?: AlertOutco
 }
 
 /**
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.presentModal
+ * @upstream ByteRipperApp/Window/AppModal.swift#AppModal.present
  * @upstream-differs the button's own answer to a one-button alert, rather than a
  * modal response a caller reads
  */
@@ -880,9 +980,14 @@ export function dismissAlert(): void {
  * A caution with the choice to go on past it: Cancel, and `button`, which does the risky thing and
  * is therefore not the default. Answers whether `button` was chosen.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.presentRefusal
+ * @upstream ByteRipperApp/Window/SurfaceHost+UpdateInParent.swift#SurfaceHost.presentRefusal
  */
-export function askAlertChoice(title: string, message: string, button: string): Promise<boolean> {
+export function askAlertChoice(
+  title: string,
+  message: string,
+  button: string,
+  dismiss?: string
+): Promise<boolean> {
   return new Promise<boolean>((resolve) => {
     workspaceStore.update((state) => ({
       ...state,
@@ -892,6 +997,7 @@ export function askAlertChoice(title: string, message: string, button: string): 
         outcome: "problem",
         choice: {
           button,
+          ...(dismiss === undefined ? {} : { dismiss }),
           // Cancel goes through `dismissAlert`, which takes the alert down itself.
           answer: (go) => {
             if (go) workspaceStore.update((now) => ({ ...now, alert: undefined }));
@@ -944,7 +1050,7 @@ export function renamePane(pane: PaneId, raw: string): boolean {
  * or a zone's and never a file's — `Intel ME v11.8.50` is not a file with the
  * extension `50` — so it always gets one.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.saveAsName
+ * @upstream ByteRipperApp/Window/SurfaceHost+Saving.swift#SurfaceHost.saveAsName
  * @upstream-differs offered to whichever route the browser saves by — the
  * picker, or the download a browser without one falls back to
  */
@@ -1020,6 +1126,10 @@ export async function savePane(pane: PaneId, as = false): Promise<SaveOutcome> {
       saved: savedStorageFor(outcome.file),
       untitled: false,
       writable: outcome.file.handle !== undefined,
+      // Its bytes have a file of their own to go to.
+      readOnly: undefined,
+      // An image a join made is a file on disk now.
+      joined: undefined,
     })
   );
 
@@ -1057,6 +1167,8 @@ export async function duplicatePane(from: SlotId): Promise<void> {
   // Never-saved content with nothing behind it to undo to — the state a join
   // leaves upstream, and what makes a close warn.
   await document.clearKeepingDirty();
+  // A code screen the copy goes over ends with it.
+  endCodeScreen(into);
 
   workspaceStore.update((state) => ({
     ...state,
@@ -1115,6 +1227,7 @@ export function copyName(name: string): string {
  */
 export function openEmptyInPane(pane: SlotId, name = "Untitled.bin"): void {
   const { document, typing } = makeDocument({ kind: "empty" }, pane);
+  endCodeScreen(pane);
   workspaceStore.update((state) => ({
     ...state,
     panes: {
@@ -1150,9 +1263,12 @@ export async function openKeptUntitledInPane(
   pane: SlotId,
   bytes: Blob,
   name: string,
-  dirty: boolean
+  dirty: boolean,
+  fromCatalogue?: true,
+  readOnly?: true
 ): Promise<void> {
   const { document, typing } = makeDocument({ kind: "file", source: bytes, scratch: false }, pane);
+  endCodeScreen(pane);
   // Work nobody saved, with no history to undo it by: what a join leaves a document in.
   if (dirty) await document.clearKeepingDirty();
   workspaceStore.update((state) => ({
@@ -1167,6 +1283,9 @@ export async function openKeptUntitledInPane(
         saved: undefined,
         untitled: true,
         writable: false,
+        ...(fromCatalogue === true ? { fromCatalogue } : {}),
+        // @upstream ByteRipperApp/Workspace/MainViewController+Workspace.swift#MainViewController.openWorkspaceDocument
+        ...(readOnly === true ? { readOnly } : {}),
       },
     },
   }));
@@ -1190,13 +1309,18 @@ export function adoptSessionInPane(
     readonly name: string;
     readonly file: OpenedFile;
     readonly untitled: boolean;
+    /** An image a join made, not saved since: it goes on being one. */
+    readonly joined?: true | undefined;
     readonly writable: boolean;
+    readonly readOnly?: true | undefined;
+    readonly fromCatalogue?: true | undefined;
     readonly saved: boolean;
     /** The way home of a part that becomes this pane: it goes on leading there. */
     readonly origin?: DocumentOrigin | undefined;
   }
 ): void {
   const { typing } = attachDocument(document, pane);
+  endCodeScreen(pane);
   workspaceStore.update((state) => ({
     ...state,
     panes: {
@@ -1208,7 +1332,10 @@ export function adoptSessionInPane(
         typing,
         saved: record.saved ? savedStorageFor(record.file) : undefined,
         untitled: record.untitled,
+        ...(record.joined === true ? { joined: true as const } : {}),
         writable: record.writable,
+        ...(record.readOnly === true ? { readOnly: true as const } : {}),
+        ...(record.fromCatalogue === true ? { fromCatalogue: true as const } : {}),
         ...(record.origin === undefined ? {} : { origin: record.origin }),
       },
     },
@@ -1256,13 +1383,20 @@ export async function exportKeptEdits(pane: SlotId): Promise<OverlayEdits | unde
  * file happens here — no placement rule, no join, no active-pane change, and
  * the workspace's own panes stay exactly where they are behind it.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.openFragment
+ * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.openFragment
  * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.open
  * @upstream ByteRipperApp/Documents/DocumentOrigin.swift#DocumentOrigin.original
  * @upstream-differs a part's document is built over a Blob of the bytes it opened with, so those bytes are its own saved storage and the link keeps no second copy of them
  */
-export function openPart(bytes: Uint8Array, name: string, origin?: DocumentOrigin): PartId {
-  const opened = openPanel(workspaceStore.getSnapshot().dock);
+export function openPart(
+  bytes: Uint8Array,
+  name: string,
+  origin?: DocumentOrigin,
+  fromCatalogue = false,
+  raising = true,
+  readOnly = false
+): PartId {
+  const opened = openPanel(workspaceStore.getSnapshot().dock, raising);
   const pane = partPane(opened.id);
   // The bytes become a Blob and the part reads them back out of it, exactly as
   // an opened file does. Two reasons, and both are about what else asks for a
@@ -1298,6 +1432,10 @@ export function openPart(bytes: Uint8Array, name: string, origin?: DocumentOrigi
         untitled: true,
         writable: false,
         origin,
+        ...(fromCatalogue ? { readOnly: true as const, fromCatalogue: true as const } : {}),
+        // Bytes nobody is to change, brought back so by a restore.
+        // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.open
+        ...(readOnly ? { readOnly: true as const } : {}),
       },
     },
     dock: opened.dock,
@@ -1501,7 +1639,7 @@ export function syncNotesPanel(hasAnnotations: boolean): void {
  * Raises the Annotations panel, when there is one — or, in the desktop shell, opens the
  * Annotations window (`Design/DESKTOP_WINDOWS.md`, D7c).
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.showNotesWindow
+ * @upstream ByteRipperApp/Window/SurfaceHost.swift#SurfaceHost.showNotesWindow
  */
 export function openNotesPanel(): void {
   const own = desktopOwnWindows();
@@ -1572,6 +1710,8 @@ export function foldParts(): void {
  * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.close
  */
 export function closePart(pane: PartId): void {
+  endCodeScreen(pane);
+  forgetJoins(pane);
   clearSources(pane);
   // The marks stay: they were never the part's. A panel reads the workspace's
   // list at the part's offsets (§20.7), so closing the panel closes a window
@@ -1660,7 +1800,9 @@ function emptyFile(name: string): OpenedFile {
  * @upstream-differs a predicate over the pane's state, the pane being a record here rather than an object
  */
 export function canRevertToOriginal(pane: PaneState): boolean {
-  return pane.untitled && pane.origin !== undefined;
+  // A part saved to a file is untitled again once a join is made into it, as upstream's join
+  // leaves every document it detaches.
+  return (pane.untitled || pane.joined === true) && pane.origin !== undefined;
 }
 
 /**
@@ -1670,25 +1812,27 @@ export function canRevertToOriginal(pane: PaneState): boolean {
  * The file is re-read rather than the overlay merely reset: it may have changed
  * since it was opened, and "revert to saved" means the bytes that are saved.
  *
- * Upstream needs two of these, because its two bases are different things: a
- * file it reopens by URL, and `DocumentOrigin.original`, a copy of the bytes
- * the tab opened with that the link carries for exactly this. Here they are one
- * — `openPart` builds the part's document over a Blob of those bytes, and that
- * Blob is the pane's file — so the file this re-reads *is* the original, and
- * the part simply takes the branch every handle-less document takes. What the
- * link holds is left alone either way: the bytes are still the part's, so the
- * part is still linked (upstream says the same in `revertToOriginal`).
+ * Two bases, as upstream's two reverts have: the file, re-read, and for a part the link's
+ * `original`, the bytes it was taken out with — not the part's file, which a join replaces with a
+ * snapshot of the image it made. What the link holds is left alone either way: the bytes are still
+ * the part's, so the part is still linked (upstream says the same in `revertToOriginal`).
  *
  * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.revert
  * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.revertToOriginal
- * @upstream-differs one revert for both, a part's file being the bytes it opened with
+ * @upstream-differs one function for both, choosing the base by the pane
  */
 export async function revertPane(pane: PaneId): Promise<void> {
   const slot = paneState(pane);
   if (slot === undefined) return;
+  // A part goes back to the bytes it was taken out with, which its link keeps whatever was made
+  // of its file since — a join puts a snapshot of the image there. Anything else that no file on
+  // disk holds has nothing to go back to.
+  // @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.validateRevert
+  const original = canRevertToOriginal(slot) ? slot.origin?.original : undefined;
+  if (original === undefined && (slot.untitled || slot.joined === true)) return;
 
   const handle = slot.file.handle;
-  const source = handle === undefined ? slot.file.source : await handle.getFile();
+  const source = original ?? (handle === undefined ? slot.file.source : await handle.getFile());
   const caret = slot.document.selection.start;
   await operate(slot.document, "revert", { source });
   // A reload is not a navigation: the reader asked for the bytes back, not to be
@@ -1702,11 +1846,16 @@ export async function revertPane(pane: PaneId): Promise<void> {
     if (current === undefined) return state;
     return withPane(state, pane, {
       ...current,
+      // The base every worker reads is the bytes reverted to again, not a join's snapshot.
+      ...(original === undefined
+        ? {}
+        : { file: { ...current.file, size: original.size, source: original } }),
       saved: new FileBackedStorage(source, new ChunkCache()),
+      joined: undefined,
     });
   });
   // Reverting throws the edits away, and the cuts travelled with them.
-  if (isSlot(pane)) forgetJoins(pane);
+  forgetJoins(pane);
   resetSegments(pane, slot.document.size);
   clearSources(pane);
   noteDocumentChanged();
@@ -1730,13 +1879,39 @@ interface JoinMark {
   readonly file: OpenedFile;
   readonly saved: ByteStorage | undefined;
   readonly writable: boolean;
+  /** Whether what the pane held was already an image a join made, unsaved: an undo puts it back. */
+  readonly wasJoined: true | undefined;
+  /** Whether the pane was read-only: the joined image is not, and an undo puts it back. */
+  readonly readOnly: true | undefined;
   /** What the join made of the pane, so a redo can detach it again. */
   readonly joined: { readonly name: string; readonly file: OpenedFile };
 }
 
-const joinMarks: Record<SlotId, JoinMark[]> = { a: [], b: [] };
+const joinMarks = new Map<PaneId, JoinMark[]>();
 /** Joins undone and not yet redone, newest last. */
-const undoneJoins: Record<SlotId, JoinMark[]> = { a: [], b: [] };
+const undoneJoins = new Map<PaneId, JoinMark[]>();
+
+/**
+ * Whether no file on disk holds `pane`'s document: an untitled one, a part, or an image a join
+ * made of a file and not saved since — what upstream's join leaves untitled. Here a join detaches
+ * the pane without calling it untitled, so its own mark says it (`PaneState.joined`).
+ *
+ * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.isUntitled
+ */
+export function isDetached(pane: PaneId): boolean {
+  const slot = paneState(pane);
+  return slot?.untitled === true || slot?.joined === true;
+}
+
+/** `pane`'s list in `marks`, made on first use: a part can be joined into as a slot can. */
+function marksIn(marks: Map<PaneId, JoinMark[]>, pane: PaneId): JoinMark[] {
+  let list = marks.get(pane);
+  if (list === undefined) {
+    list = [];
+    marks.set(pane, list);
+  }
+  return list;
+}
 
 /**
  * `bios.bin` becomes `bios-2.bin`, stepping over the names already on screen.
@@ -1760,7 +1935,7 @@ export function joinedName(name: string, taken: readonly string[]): string {
 }
 
 export interface JoinRequest {
-  readonly pane: SlotId;
+  readonly pane: PaneId;
   readonly source: ByteStorage;
   /** What the joined bytes came from, for the piece that holds them. */
   readonly sourceName: string;
@@ -1796,7 +1971,7 @@ export function joinIntoPane(request: JoinRequest): Promise<void> {
 /** @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.join */
 async function performJoin(request: JoinRequest): Promise<void> {
   const { pane, source, sourceName, position } = request;
-  const slot = workspaceStore.getSnapshot().panes[pane];
+  const slot = paneState(pane);
   if (slot === undefined) return;
 
   const sizeBefore = slot.document.size;
@@ -1806,6 +1981,8 @@ async function performJoin(request: JoinRequest): Promise<void> {
     file: slot.file,
     saved: slot.saved,
     writable: slot.writable,
+    wasJoined: slot.joined,
+    readOnly: slot.readOnly,
   };
 
   // The join is about to take the document's file away from it (§22.2), so
@@ -1827,32 +2004,47 @@ async function performJoin(request: JoinRequest): Promise<void> {
   // a join it is not what the pane holds any more. A snapshot of the joined
   // content replaces it; the old one is kept in the mark, so undoing the join
   // puts the original file back rather than re-snapshotting a shrunken copy.
-  const name = joinedName(
-    before.name,
-    PANE_IDS.map((id) => workspaceStore.getSnapshot().panes[id]?.name ?? "")
-  );
+  // A pane that had already detached — an untitled one, a part, an image a join made — keeps the
+  // name it is wearing.
+  // @upstream ByteRipperApp/Window/SurfaceHost+Joining.swift#SurfaceHost.join
+  const name = isDetached(pane)
+    ? before.name
+    : joinedName(
+        before.name,
+        PANE_IDS.map((id) => workspaceStore.getSnapshot().panes[id]?.name ?? "")
+      );
   const file = await snapshotOf(slot, name);
 
   workspaceStore.update((state) => {
-    const current = state.panes[pane];
+    const current = paneIn(state, pane);
     if (current === undefined) return state;
-    return {
-      ...state,
-      panes: {
-        ...state.panes,
-        // Never on disk, so nothing in it is an unsaved *edit*: the whole image
-        // is unsaved, and the readout says so.
-        [pane]: { ...current, name, file, saved: undefined, writable: false },
-      },
-      activePane: pane,
-    };
+    // Never on disk, so nothing in it is an unsaved *edit*: the whole image
+    // is unsaved, and the readout says so.
+    const joined = withPane(state, pane, {
+      ...current,
+      name,
+      file,
+      saved: undefined,
+      writable: false,
+      // A never-saved document of its own, which may be changed.
+      // @upstream Packages/ByteRipperCore/Sources/ByteRipperCore/BinaryDocument.swift#BinaryDocument.detachIdentityOnly
+      readOnly: undefined,
+      joined: true,
+    });
+    // The pane that took the join becomes the active one: the seam has sent the eyes there, and
+    // the keys go with them. A panel's is not one of the tab's two: the tab's active pane stays.
+    // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.activate
+    return isSlot(pane) ? { ...joined, activePane: pane } : joined;
   });
-  if (serial !== undefined) joinMarks[pane].push({ ...before, serial, joined: { name, file } });
+  if (serial !== undefined) {
+    marksIn(joinMarks, pane).push({ ...before, serial, joined: { name, file } });
+  }
 
   // One edit, not one per chunk: everything downstream cares only about which
   // offsets stopped meaning what they meant.
   const anchor = position === "start" ? 0 : sizeBefore;
-  editingHooks.onEdit?.(pane, { kind: "insert", at: anchor, length: sourceSize });
+  // The comparison's, as every edit's is: a part has nothing beside it to differ from.
+  if (isSlot(pane)) editingHooks.onEdit?.(pane, { kind: "insert", at: anchor, length: sourceSize });
   seamCut({ pane, position, sizeBefore, sourceSize, sourceName, joinedSource });
   noteDocumentChanged();
 }
@@ -1873,7 +2065,7 @@ async function snapshotOf(slot: PaneState, name: string): Promise<OpenedFile> {
  * and the joined bytes take the source's.
  */
 function seamCut(options: {
-  pane: SlotId;
+  pane: PaneId;
   position: JoinPosition;
   sizeBefore: number;
   sourceSize: number;
@@ -1921,24 +2113,35 @@ function seamCut(options: {
  * history the join is applied, and when it is not the document is back to what
  * the file holds — so the name, the file and the saved copy come back with it.
  */
-export function syncJoinAttachment(pane: SlotId): void {
-  const slot = workspaceStore.getSnapshot().panes[pane];
+export function syncJoinAttachment(pane: PaneId): void {
+  const slot = paneState(pane);
   if (slot === undefined) return;
   const history = slot.document;
   // A join whose step the history's bounds dropped can no longer be undone, so nothing is left
   // to re-attach: with nothing to undo, the history stands on the newest dropped step.
   // @upstream Packages/ByteRipperCore/Sources/ByteRipperCore/BinaryDocument.swift#BinaryDocument.dropMarksOfDroppedSteps
-  const marks = joinMarks[pane];
+  const marks = marksIn(joinMarks, pane);
   marks.splice(0, marks.length, ...marks.filter((mark) => mark.serial > history.baseSerial));
-  const undone = undoneJoins[pane];
+  const undone = marksIn(undoneJoins, pane);
   const applied = history.lastCommittedSerial ?? history.baseSerial;
 
-  let attachment: Pick<PaneState, "name" | "file" | "saved" | "writable"> | undefined;
+  let attachment:
+    | Pick<PaneState, "name" | "file" | "saved" | "writable" | "readOnly" | "joined">
+    | undefined;
   // Undone: the join's step has left the history, so the file comes back.
   for (let mark = marks.at(-1); mark !== undefined && applied < mark.serial; mark = marks.at(-1)) {
     marks.pop();
     undone.push(mark);
-    attachment = { name: mark.name, file: mark.file, saved: mark.saved, writable: mark.writable };
+    attachment = {
+      name: mark.name,
+      file: mark.file,
+      saved: mark.saved,
+      writable: mark.writable,
+      // What the pane was before the join: its file, or an image an earlier join made and no
+      // save has made a file since.
+      joined: mark.wasJoined,
+      readOnly: mark.readOnly,
+    };
   }
   // Redone: the step is back, and the pane is the joined image again.
   for (
@@ -1953,15 +2156,17 @@ export function syncJoinAttachment(pane: SlotId): void {
       file: mark.joined.file,
       saved: undefined,
       writable: false,
+      readOnly: undefined,
+      joined: true,
     };
   }
   if (attachment === undefined) return;
 
   const next = attachment;
   workspaceStore.update((state) => {
-    const current = state.panes[pane];
+    const current = paneIn(state, pane);
     if (current === undefined) return state;
-    return { ...state, panes: { ...state.panes, [pane]: { ...current, ...next } } };
+    return withPane(state, pane, { ...current, ...next });
   });
   noteDocumentChanged();
 }
@@ -1976,11 +2181,11 @@ export function keptJoinsOf(pane: PaneId): {
   readonly undo: readonly KeptJoin[];
   readonly redo: readonly KeptJoin[];
 } {
-  if (!isSlot(pane)) return { undo: [], redo: [] };
   const kept = (mark: JoinMark): KeptJoin => ({
     serial: mark.serial,
     name: mark.name,
     readOnly: !mark.writable,
+    wasJoined: mark.wasJoined === true,
     file: {
       name: mark.file.name,
       size: mark.file.size,
@@ -1988,7 +2193,10 @@ export function keptJoinsOf(pane: PaneId): {
       ...(mark.file.path === undefined ? {} : { path: mark.file.path }),
     },
   });
-  return { undo: joinMarks[pane].map(kept), redo: undoneJoins[pane].map(kept) };
+  return {
+    undo: (joinMarks.get(pane) ?? []).map(kept),
+    redo: (undoneJoins.get(pane) ?? []).map(kept),
+  };
 }
 
 /**
@@ -2005,19 +2213,47 @@ export function restoreJoinMarks(
   joins: readonly { readonly kept: KeptJoin; readonly file: OpenedFile }[],
   undone: readonly { readonly kept: KeptJoin; readonly file: OpenedFile }[]
 ): void {
-  if (!isSlot(pane)) return;
-  const slot = workspaceStore.getSnapshot().panes[pane];
+  const slot = paneState(pane);
   if (slot === undefined) return;
-  const mark = ({ kept, file }: { kept: KeptJoin; file: OpenedFile }): JoinMark => ({
+  // A record written before `wasJoined` was: a join after another one that is kept with it was
+  // made on the image the earlier one left. The undone are kept newest-undone first in the list's
+  // end, so what lies before one of them is the applied joins and the undone after it.
+  const mark = (
+    { kept, file }: { kept: KeptJoin; file: OpenedFile },
+    earlier: boolean
+  ): JoinMark => ({
     serial: kept.serial,
     name: kept.name,
     file,
     saved: new FileBackedStorage(file.source, new ChunkCache()),
     writable: !kept.readOnly,
+    wasJoined: (kept.wasJoined ?? earlier) ? true : undefined,
+    readOnly: undefined,
     joined: { name: slot.name, file: slot.file },
   });
-  joinMarks[pane] = joins.map(mark);
-  undoneJoins[pane] = undone.map(mark);
+  joinMarks.set(
+    pane,
+    joins.map((one, index) => mark(one, index > 0))
+  );
+  undoneJoins.set(
+    pane,
+    undone.map((one, index) => mark(one, joins.length > 0 || index < undone.length - 1))
+  );
+}
+
+/**
+ * The pane a restore opened holds an image a join made, never saved: detached, as the join left
+ * it — no saved copy and nothing to write back to — whether or not the files the joins came from
+ * were found again.
+ *
+ * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.isUntitled
+ */
+export function restoreJoined(pane: PaneId): void {
+  workspaceStore.update((state) => {
+    const current = paneIn(state, pane);
+    if (current === undefined) return state;
+    return withPane(state, pane, { ...current, saved: undefined, writable: false, joined: true });
+  });
 }
 
 /**
@@ -2035,7 +2271,7 @@ export async function keptContentLaid(pane: PaneId): Promise<void> {
 }
 
 /** A pane's content was replaced: nothing it was joined from is reachable now. */
-function forgetJoins(pane: SlotId): void {
-  joinMarks[pane].length = 0;
-  undoneJoins[pane].length = 0;
+function forgetJoins(pane: PaneId): void {
+  joinMarks.delete(pane);
+  undoneJoins.delete(pane);
 }

@@ -1,10 +1,17 @@
 import {
+  HELP_CONTENTS,
+  type HelpContentsShape,
+  helpTopicInEdition,
+} from "@/core/help/helpContents";
+import {
   type HelpLink,
   type HelpTermId,
   type HelpTopicId,
+  TOPIC,
   termLink,
   topicLink,
 } from "@/core/help/helpIds";
+import type { HelpEdition } from "@/core/help/helpMarkup";
 
 /**
  * A help page's own address in the page's URL: `#help/opening-files` for a
@@ -39,4 +46,23 @@ export function helpLinkOfHash(hash: string): HelpLink | undefined {
     return termLink(parts[2] as HelpTermId);
   }
   return undefined;
+}
+
+/**
+ * Where an address leads in `edition`: the page it names, or the overview when
+ * the page is one this edition does not read — an address copied in the desktop
+ * shell's book and opened in a browser lands at the start of the book rather
+ * than on a page that is not there.
+ *
+ * @web-only upstream has neither addresses nor editions
+ */
+export function helpAddressDestination(
+  link: HelpLink,
+  edition: HelpEdition,
+  contents: HelpContentsShape = HELP_CONTENTS
+): HelpLink {
+  if (link.kind === "topic" && !helpTopicInEdition(link.id, edition, contents)) {
+    return topicLink(TOPIC.overview);
+  }
+  return link;
 }

@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AgentToolError } from "@/core/agent/agentTool";
 import { analytics } from "@/core/analytics/analytics";
+import { CodeAddress } from "@/core/codeAnalysis/codeArtifact";
+import type { CodeLocation } from "@/core/codeAnalysis/codeLocation";
+import { AnalysisManifest, type ModuleOrigin } from "@/core/codeAnalysis/models";
+import { ModuleSummary } from "@/core/codeAnalysis/moduleSummary";
 import { TOPIC } from "@/core/help/helpIds";
 import { currentLanguage, L, LocalizedText, localized } from "@/core/localization/localization";
 import { CopyPartCodec, ReadOnlyPartCodec } from "@/core/parts/partCodec";
@@ -8,8 +12,6 @@ import { ecFirmwareOf } from "@/firmware/ecImage/ecFirmware";
 import { LenovoDMIBlockCodec } from "@/firmware/lenovoDmi/lenovoDmiValue";
 import { LENVBlock } from "@/firmware/lenovoDmi/lenvBlock";
 import { unpackedOverrides } from "@/firmware/uefi/appleOverrides";
-import type { BIOSGuardUpdate } from "@/firmware/uefi/biosGuardUpdate";
-import { guidFromText } from "@/firmware/uefi/efiGuid";
 import { IMAGE_LAYOUT } from "@/firmware/uefi/rootLayout";
 import type { TopSwapCopy } from "@/firmware/uefi/topSwap";
 import { writePlainText } from "@/platform/clipboard/richClipboard";
@@ -29,8 +31,10 @@ import {
   firmwareStore,
   fixFirmwareChecksum,
   pathKey,
+  reachCodeSources,
   reachFirmwarePaths,
   readSpaceBytes,
+  scanFirmwareCode,
   verifyFirmwareChecksums,
 } from "@/state/firmwareStore";
 import { cancelGuidCatalogue, catalogueStore, loadGuidCatalogue } from "@/state/guidCatalogue";
@@ -38,7 +42,6 @@ import { useLargeDetailOf, useLargeDetailReturningTo } from "@/state/largeDetail
 import { showItemWishes, takeOpensTopLevelRows, takeShowItemAt } from "@/state/opensTopLevelRows";
 import type { ToolSessionState } from "@/state/parkedToolState";
 import { setDumpActions } from "@/state/toolDumpActions";
-import { applyTransaction } from "@/state/toolEdits";
 import { registerUefiPanelLink } from "@/state/uefiPanelLinks";
 import { UEFIPartCodec } from "@/state/uefiPartCodec";
 import {
@@ -50,14 +53,15 @@ import { useStore } from "@/state/useStore";
 import { isSlot, paneState } from "@/state/workspaceStore";
 import { clearZones, publishZones } from "@/state/zoneStore";
 import { useAgentSession } from "@/tools/agentSession";
+import { useCodeAnalyses } from "@/tools/codeAnalysisSource";
+import { useShowsCodeReadiness } from "@/tools/codeReadinessDisplay";
 import { meaPartOpen } from "@/tools/meaParts";
 import { type MEANode, meaNodeAt, meaZones } from "@/tools/meaTree";
-import { pickToolFile } from "@/tools/pickToolFile";
-import { EMPTY_DETAIL } from "@/tools/toolDetail";
+import { EMPTY_DETAIL, type NodeDetail } from "@/tools/toolDetail";
 import type { ToolContext, ToolModule } from "@/tools/toolModule";
 import { takeKeyboard, useToolNavigation } from "@/tools/toolNavigation";
 import { useParkedToolState } from "@/tools/toolParkedState";
-import type { ToolRowMarks } from "@/tools/toolRowMarks";
+import { type CodeReadiness, codeReadinessOf, type ToolRowMarks } from "@/tools/toolRowMarks";
 import { useZoneSelection } from "@/tools/toolZoneSelection";
 import {
   type UefiAgentSession,
@@ -82,7 +86,24 @@ import { UefiContentResults } from "@/tools/uefi/UefiContentResults";
 import { ECImageInfoMark, UefiECImagePopover } from "@/tools/uefi/UefiECImagePopover";
 import { UefiSearchBar } from "@/tools/uefi/UefiSearchBar";
 import { UefiUpdateDialog } from "@/tools/uefi/UefiUpdateDialog";
+import { isECImageNode } from "@/tools/uefi/uefiCodeCandidates";
+import {
+  codeOpeningCodec,
+  failureText,
+  prepareCodeOpening,
+  summaryCode,
+  type UEFICodeOpening,
+  UEFICodeOpeningError,
+} from "@/tools/uefi/uefiCodeOpening";
+import { UEFICodeScan } from "@/tools/uefi/uefiCodeScan";
 import { type UEFIECFact, uefiECFacts } from "@/tools/uefi/uefiECFacts";
+import {
+  decodeECRuntime,
+  type ECRuntimeState,
+  ecRuntimePlace,
+  isUEFICodeTarget,
+  withECRuntimeReview,
+} from "@/tools/uefi/uefiECRuntimeDetail";
 import { uefiHelpTerm } from "@/tools/uefi/uefiHelpTerms";
 import { withCatalogueName } from "@/tools/uefi/uefiNodeDetail";
 import {
@@ -97,6 +118,8 @@ import {
   nodeOpen,
   nodeOpenTitle,
   nodeSaveTitle,
+  offersBodyOpen,
+  openChoice,
   partName,
   saveName,
   uefiZones,
@@ -113,20 +136,19 @@ import {
   dmiStoreTitle,
   isEmptyPadding,
   listed,
-  nodeName,
   present,
   summary,
   wireLength,
 } from "@/tools/uefi/uefiTreeDisplay";
-import { UEFI_TREE_MARKS, uefiTreeMarks } from "@/tools/uefi/uefiTreeMarks";
+import { moduleFileMarks, uefiLegendMarks, uefiTreeMarks } from "@/tools/uefi/uefiTreeMarks";
 import { countsAsNewSearch, type UEFITreeQuery } from "@/tools/uefi/uefiTreeSearch";
 import {
   compareFile,
-  type UEFIUpdateComparison,
   problemMessage as updateProblemMessage,
-  updateTransaction,
   updateZones,
 } from "@/tools/uefi/uefiUpdateComparison";
+import { type ComparedUpdate, readForUpdate, writeUpdate } from "@/tools/uefi/uefiUpdateWriting";
+import { topSwapCopyOf, wireNodeName } from "@/tools/uefi/uefiWireName";
 import { fileRangeOfPath, useContentSearch } from "@/tools/uefi/useContentSearch";
 import { useTreeSearch } from "@/tools/uefi/useTreeSearch";
 import { ConfirmDialog } from "@/ui/dialogs/ConfirmDialog";
@@ -144,9 +166,16 @@ import {
 } from "@/ui/toolPanel/columnWidths";
 import { DisclosureChevron } from "@/ui/toolPanel/DisclosureChevron";
 import { detailSplitProps, useFocusLeavesFold } from "@/ui/toolPanel/detailFold";
-import { RowMarksIcons, rowMarkTitle, rowPaintAttrs } from "@/ui/toolPanel/RowMarks";
+import { RowCodeBadge, RowMarksIcons, rowMarkTitle, rowPaintAttrs } from "@/ui/toolPanel/RowMarks";
 import { useRoomBeforeOpening } from "@/ui/toolPanel/roomBeforeOpening";
+import { ToolBadge } from "@/ui/toolPanel/ToolBadge";
 import { forgetTableFolds, ToolDetail, toggleLargeDetailByUser } from "@/ui/toolPanel/ToolDetail";
+import {
+  type ModuleSummaryCode,
+  ModuleSummaryInfoMark,
+  ToolPanelModuleSummaryPopover,
+} from "@/ui/toolPanel/ToolPanelModuleSummary";
+import { ToolPanelOriginBadge } from "@/ui/toolPanel/ToolPanelOriginBadge";
 import { ToolRowMarksLegend, useShowsMarkings } from "@/ui/toolPanel/ToolRowMarksLegend";
 import { exitingExtent, ROW_KEY_ATTRIBUTE, useTreeMotion } from "@/ui/toolPanel/treeMotion";
 import type { WireContentMatch, WireNode } from "@/workers/protocol";
@@ -195,8 +224,8 @@ export interface Row {
   readonly key: string;
 }
 
-const ROW_HEIGHT = 22;
-const HEADER_HEIGHT = 22;
+const ROW_HEIGHT = 21;
+const HEADER_HEIGHT = 21;
 /** Rows kept above and below the viewport, so a flick never shows a gap. */
 const OVERSCAN = 8;
 const INDENT = 16;
@@ -310,6 +339,44 @@ export function standingRowKey(roots: readonly WireNode[], key: string): string 
 }
 
 const pathOf = (key: string): number[] => (key.length === 0 ? [] : key.split(".").map(Number));
+
+/** No run-time data part decoded through a review yet. */
+const NO_RUNTIME_STATES: ReadonlyMap<string, ECRuntimeState> = new Map();
+
+/**
+ * `detail` with the review's part of the run-time data, for `node` — the run-time data part of an
+ * EC chip read or one of its areas — as `states` has decoded it so far. Every other node's, and
+ * one read where the app reads no analyses (`node` undefined), is as it was.
+ *
+ * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.show
+ */
+function withECRuntimeOf(
+  detail: NodeDetail,
+  node: WireNode | undefined,
+  states: ReadonlyMap<string, ECRuntimeState>
+): NodeDetail {
+  const place = node === undefined ? undefined : ecRuntimePlace(node);
+  if (place === undefined) return detail;
+  const tables = withECRuntimeReview(
+    detail.tables,
+    place,
+    states.get(pathKey(place.part)),
+    currentLanguage()
+  );
+  return tables === detail.tables ? detail : { ...detail, tables };
+}
+
+/** The node of the tree at `key`, where the tree has read that far. */
+function findNode(roots: readonly WireNode[], key: string): WireNode | undefined {
+  let nodes = roots;
+  let found: WireNode | undefined;
+  for (const index of pathOf(key)) {
+    found = nodes[index];
+    if (found === undefined) return undefined;
+    nodes = found.children;
+  }
+  return found;
+}
 
 /**
  * What a parked session hands back: the node the user was looking at, and the
@@ -603,6 +670,135 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
     if (status === "ready" && roots !== undefined) verifyFirmwareChecksums(context.pane);
   }, [status, roots, context.pane]);
 
+  // The stored code analyses, where the app reads any — the desktop shell's client; in a browser
+  // none, and nothing below is asked. Whether the readiness circle is drawn is read as each row
+  // is; following it here draws the rows again when it moves.
+  const codeAnalyses = useCodeAnalyses();
+  const showsCodeReadiness = useShowsCodeReadiness();
+  const codeIndex = codeAnalyses.index;
+
+  // The branches the analyses name for this file, opened for every tree — a file opened, an edit
+  // that read the image again — and every index: a module inside a compressed volume is not in the
+  // tree until its containers are read, and the badge does not wait for the reader to open them.
+  // The hash still decides whether an analysis applies.
+  // @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.refreshCodeAnalysis
+  useEffect(() => {
+    if (!codeAnalyses.available || status !== "ready" || roots === undefined) return;
+    if (codeIndex.isEmpty) return;
+    const document = paneState(context.pane)?.file.name;
+    reachCodeSources(context.pane, UEFICodeScan.sourceNodeIDs(codeIndex, document));
+  }, [codeAnalyses.available, codeIndex, status, roots, context.pane]);
+
+  // Every branch that appears, every edit and every change to the analyses: the candidates not
+  // yet examined are hashed, in the worker, against the modules the index holds.
+  // @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.treeChanged
+  // @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.refreshCodeAnalysis
+  useEffect(() => {
+    if (!codeAnalyses.available || status !== "ready" || roots === undefined) return;
+    // Once each, in one order, so the same modules are named the same way however they are
+    // listed: another order would start the scan over for nothing.
+    const modules = new Map<string, number>();
+    for (const manifest of codeIndex.manifests) {
+      modules.set(manifest.module.sha256.hex, manifest.module.size);
+    }
+    scanFirmwareCode(
+      context.pane,
+      [...modules].sort(([left], [right]) => (left < right ? -1 : 1))
+    );
+  }, [codeAnalyses.available, codeIndex, status, roots, context.pane]);
+
+  /**
+   * What the tree shows of the analysed images: each one's review, origin and description, by
+   * the image's id text, and for every module file what it wears (`moduleFileMarks`).
+   *
+   * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.codeReadiness
+   * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.codeOrigins
+   * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.codeDescribed
+   */
+  const codeModules = state?.codeModules;
+  const codeView = useMemo(() => {
+    const manifests = new Map<string, AnalysisManifest>();
+    const readiness = new Map<string, CodeReadiness>();
+    const origins = new Map<string, ModuleOrigin>();
+    const described = new Set<string>();
+    if (codeAnalyses.available && codeModules !== undefined) {
+      for (const [node, digest] of codeModules) {
+        const manifest = codeIndex.newest(digest);
+        if (manifest === undefined) continue;
+        manifests.set(node, manifest);
+        readiness.set(node, codeReadinessOf(AnalysisManifest.reviewProgress(manifest)));
+        if (manifest.reading?.origin !== undefined) origins.set(node, manifest.reading.origin);
+        if (manifest.reading?.description !== undefined) described.add(node);
+      }
+    }
+    return {
+      manifests,
+      readiness,
+      files: moduleFileMarks(readiness, origins, described, roots ?? []),
+    };
+  }, [codeAnalyses.available, codeModules, codeIndex, roots]);
+
+  /**
+   * The run-time data parts decoded so far through their image's review, by the part's id text.
+   * Dropped with the tree, when the store changes and when the scan has found the analyses again:
+   * a review read before the scan found it, or an older one, is read again.
+   *
+   * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.ecRuntimeStates
+   * @upstream-differs nothing is read where the app reads no analyses — a browser — so the tables
+   * there are the built-in parser's alone, with no word of a review the edition cannot have
+   */
+  const ecRuntimeEpoch = useMemo(() => ({ codeView }), [codeView]);
+  const [ecRuntimeStates, setECRuntimeStates] = useState<{
+    readonly epoch: object;
+    readonly states: ReadonlyMap<string, ECRuntimeState>;
+  }>(() => ({ epoch: ecRuntimeEpoch, states: new Map() }));
+  const ecRuntimeShown =
+    ecRuntimeStates.epoch === ecRuntimeEpoch ? ecRuntimeStates.states : NO_RUNTIME_STATES;
+  const ecRuntimeDecoding = useRef<{ epoch: object; parts: Set<string> }>({
+    epoch: ecRuntimeEpoch,
+    parts: new Set(),
+  });
+
+  // The run-time data part, or an area of it, in focus: the review of the image it is part of is
+  // read, the run-time data decoded with it, and the node shown again — once per part.
+  // @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.decodeECRuntime
+  // @upstream-differs the chip read's bytes come from the worker, and the review over the tools'
+  // seam
+  useEffect(() => {
+    if (!codeAnalyses.available || roots === undefined || selected === undefined) return;
+    const node = findNode(roots, selected);
+    const place = node === undefined ? undefined : ecRuntimePlace(node);
+    if (place === undefined) return;
+    const partKey = pathKey(place.part);
+    if (ecRuntimeShown.has(partKey)) return;
+    const decoding = ecRuntimeDecoding.current;
+    if (decoding.epoch !== ecRuntimeEpoch) {
+      decoding.epoch = ecRuntimeEpoch;
+      decoding.parts = new Set();
+    }
+    if (decoding.parts.has(partKey)) return;
+    const part = findNode(roots, partKey);
+    const image = findNode(roots, pathKey(place.image));
+    if (part === undefined || image === undefined) return;
+    decoding.parts.add(partKey);
+    const epoch = ecRuntimeEpoch;
+    const manifest = codeView.manifests.get(pathKey(place.image));
+    const object = codeAnalyses.object;
+    void (async () => {
+      // The image starts the chip read: an area's address is from its start.
+      const bytes = await readSpaceBytes(context.pane, part.space, [image.body[0], part.body[1]]);
+      const state =
+        bytes === undefined ? undefined : await decodeECRuntime(manifest, bytes, object);
+      if (decoding.epoch !== epoch) return;
+      decoding.parts.delete(partKey);
+      if (state === undefined) return;
+      setECRuntimeStates((current) => ({
+        epoch,
+        states: new Map(current.epoch === epoch ? current.states : []).set(partKey, state),
+      }));
+    })();
+  }, [codeAnalyses, roots, selected, ecRuntimeShown, ecRuntimeEpoch, codeView, context.pane]);
+
   // A part taken out of another file's tree opens with its first level open: that is what
   // the reader opened it to see. Once, and only where nothing was open already.
   // @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.bind
@@ -646,15 +842,10 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
    * @upstream-differs upstream reads it from the image it holds; the panel holds
    * the ranges' answer
    */
-  const topSwapCopy = useMemo<TopSwapCopy | undefined>(() => {
-    const found = state?.protectedRanges?.topSwap;
-    return found === undefined
-      ? undefined
-      : {
-          top: { start: found.top[0], end: found.top[1] },
-          backup: { start: found.backup[0], end: found.backup[1] },
-        };
-  }, [state?.protectedRanges]);
+  const topSwapCopy = useMemo<TopSwapCopy | undefined>(
+    () => topSwapCopyOf(state?.protectedRanges),
+    [state?.protectedRanges]
+  );
 
   // Where the image keeps the board's identity: the button appears when it is found, and
   // an edit that may have made or unmade a store drops the list. Asked before the protected
@@ -1081,31 +1272,10 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
    * @upstream Modules/UEFITool/Sources/UEFITool/UEFITreeDisplay.swift#UEFITreeDisplay.name
    */
   const shownName = (node: WireNode, from: readonly WireNode[]): string =>
-    nodeName(
-      {
-        kind: node.kind,
-        subtype: node.subtype,
-        name: node.name,
-        nameText: node.nameText,
-        guid: node.guid === undefined ? undefined : guidFromText(node.guid),
-        children: node.children,
-        length: wireLength(node),
-        namedImageLength: node.namedImageLength,
-        topSwap: wireTopSwapRole(node, topSwapCopy, from)?.kind,
-        dvarValue:
-          node.dvarValue === undefined
-            ? undefined
-            : {
-                length: node.dvarValue.length,
-                number:
-                  node.dvarValue.number === undefined ? undefined : BigInt(node.dvarValue.number),
-              },
-        valueRow: node.valueRow,
-        isHPDMIArea: node.isHPDMIArea,
-        dvarSettings: state?.dvarSettings,
-      },
-      catalogue.catalogue
-    );
+    wireNodeName(node, from, catalogue.catalogue, {
+      topSwapCopy,
+      dvarSettings: state?.dvarSettings,
+    });
 
   /**
    * The tree's search: the walk over the rows, the branches it reads on the way, and what it
@@ -1205,12 +1375,7 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
    * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.updateSheet
    */
   const [comparing, setComparing] = useState<
-    | {
-        readonly comparison: UEFIUpdateComparison;
-        readonly update: BIOSGuardUpdate;
-        readonly fileName: string;
-      }
-    | undefined
+    (ComparedUpdate & { readonly fileName: string }) | undefined
   >(undefined);
 
   /**
@@ -1227,23 +1392,28 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
       if (!isBIOSRegion(node)) return;
       const refuse = (message: string) =>
         context.reportResult(L("Could not compare with the update file"), message, true);
+      const asked = paneState(context.pane)?.document;
       // Any file: vendors name these after the BIOS version, not the kind.
-      const file = await pickToolFile();
+      const file = await context.requestFile([]);
       if (file === undefined) return;
       const start = node.header[0];
       const end = Math.max(node.header[1], node.body[1], node.tail[1]);
-      const document = paneState(context.pane)?.document;
-      const dump = document === undefined ? undefined : await document.read(start, end - start);
-      if (dump === undefined || dump.length !== end - start) {
-        refuse(L("Could not read the file."));
+      const read = await readForUpdate(context.pane, asked, start, end);
+      if (typeof read === "string") {
+        refuse(read);
         return;
       }
-      const result = compareFile(file.bytes, dump, start);
+      const result = compareFile(file.bytes, read.dump, start);
       if (!result.ok) {
         refuse(updateProblemMessage(result.problem));
         return;
       }
-      setComparing({ comparison: result.comparison, update: result.update, fileName: file.name });
+      setComparing({
+        comparison: result.comparison,
+        update: result.update,
+        fileName: file.name,
+        over: read.over,
+      });
       publishZones(context.pane, updateZones(result.comparison, undefined));
     },
     [context]
@@ -1290,13 +1460,9 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
       const open = comparing;
       closeUpdate();
       if (open === undefined) return;
-      const transaction = updateTransaction(open.comparison, chosen, open.update);
-      if (transaction === undefined) return;
-      // The bytes that differed, as the dialog counted them — not the length of the writes,
-      // which take a short gap between two differences along.
-      let bytes = 0;
-      for (const index of chosen) bytes += open.comparison.rows[index]?.differingBytes ?? 0;
-      const problem = await applyTransaction(context.pane, transaction);
+      const written = await writeUpdate(context.pane, open, chosen);
+      if (written === undefined) return;
+      const { bytes, problem } = written;
       if (problem === undefined) {
         context.reportResult(
           L("Written from the update file"),
@@ -1421,17 +1587,193 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
    * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.ecImagePopover
    */
   const [ecImageInfo, setECImageInfo] = useState<
-    | { readonly title: string; readonly rows: readonly UEFIECFact[]; readonly anchor: HTMLElement }
+    | {
+        readonly title: string;
+        readonly rows: readonly UEFIECFact[];
+        readonly anchor: HTMLElement;
+        /** **Open with Code**, when the store has the image's analysis. */
+        readonly openCode: (() => void) | undefined;
+      }
     | undefined
   >(undefined);
   const closeECImageInfo = useCallback(() => setECImageInfo(undefined), []);
 
   /**
+   * The popover a module file's (i) opened: the module's name, its summary once the description is
+   * read, and the (i) it hangs from — one at a time.
+   *
+   * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.showModuleSummary
+   */
+  const [moduleSummary, setModuleSummary] = useState<
+    | {
+        readonly name: string;
+        readonly summary: string | undefined;
+        readonly anchor: HTMLElement;
+        /** The module's code as it loads: what **Open with Code** opens, or why it cannot. */
+        readonly code: ModuleSummaryCode;
+      }
+    | undefined
+  >(undefined);
+  const closeModuleSummary = useCallback(() => setModuleSummary(undefined), []);
+  const moduleSummaryAsked = useRef(0);
+
+  /**
+   * Whether **Open with Code** is offered here: the app opens code and reads the analyses — the
+   * desktop shell with a server connected; never a browser.
+   */
+  const opensCode = codeAnalyses.available && context.openCode !== undefined;
+
+  /**
+   * Whether `node` is an image the store has an analysis of, as the tree's badge says.
+   *
+   * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.codeAnalysisNodes
+   */
+  const hasCode = useCallback(
+    (node: WireNode): boolean => opensCode && codeView.manifests.has(pathKey(node.id)),
+    [opensCode, codeView]
+  );
+
+  /**
+   * Everything the Code panel of image `node` opens with, read and checked — the bytes from the
+   * worker, the analysis the badge was drawn from at its latest revision, its artifact.
+   *
+   * @upstream Modules/UEFITool/Sources/UEFITool/UEFICodeOpening.swift#UEFICodeOpening.prepare
+   */
+  const prepareCode = useCallback(
+    (node: WireNode): Promise<UEFICodeOpening> =>
+      prepareCodeOpening({
+        node,
+        roots: roots ?? [],
+        read: (space, range) => readSpaceBytes(context.pane, space, range),
+        index: codeIndex,
+        artifact: codeAnalyses.artifact,
+        preferred: codeView.manifests.get(pathKey(node.id)),
+        names: (guid) => catalogue.catalogue.nameOf(guid),
+      }),
+    [roots, context.pane, codeIndex, codeAnalyses, codeView, catalogue]
+  );
+
+  /**
+   * Opens the Code panel on `opening`, already loaded: the read-only part and its code screen.
+   *
+   * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.present
+   */
+  const presentCode = useCallback(
+    (opening: UEFICodeOpening, location?: CodeLocation) => {
+      if (context.openCode === undefined) {
+        context.report(L("The code panel is not available."));
+        return;
+      }
+      context.openCode({
+        partName: opening.partName,
+        source: opening.source,
+        manifest: opening.manifest,
+        artifact: opening.artifact,
+        codec: codeOpeningCodec(opening),
+        dependencies: opening.dependencies,
+        location,
+      });
+    },
+    [context]
+  );
+
+  /**
+   * **Open with Code**: the module's own bytes and its stored analysis in one fragment panel —
+   * from the menu, the double click on an analysed image, and the EC image's (i). The codec is
+   * read-only, so Update in Parent refuses the snapshot with its reason.
+   *
+   * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.openCode
+   * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.open
+   * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.onOpenCode
+   * @upstream-differs no busy line while the artifact is read
+   */
+  // help: panel.uefi.open-with-code
+  const openCode = useCallback(
+    async (node: WireNode, location?: CodeLocation) => {
+      let opening: UEFICodeOpening;
+      try {
+        opening = await prepareCode(node);
+      } catch (error) {
+        context.report(
+          error instanceof UEFICodeOpeningError
+            ? failureText(error.failure).text
+            : error instanceof Error
+              ? error.message
+              : String(error)
+        );
+        return;
+      }
+      presentCode(opening, location);
+    },
+    [prepareCode, presentCode, context]
+  );
+
+  /**
+   * A link under a run-time data row's (i): the code of the EC image at the address the review
+   * names.
+   *
+   * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.follow
+   * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.onOpenCodeAt
+   */
+  const followDetailLink = useCallback(
+    (target: unknown) => {
+      if (!isUEFICodeTarget(target)) return;
+      const image = findNode(roots ?? [], pathKey(target.image));
+      if (image === undefined) return;
+      void openCode(image, { address: new CodeAddress(target.address) });
+    },
+    [roots, openCode]
+  );
+
+  /**
+   * A module file's (i): the summary of its analysed image's description, read from the store's
+   * object — the spinner first, the words when they come — and the module's code loaded beside it,
+   * so **Open with Code** opens what is loaded and reads nothing again.
+   *
+   * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.showModuleSummary
+   */
+  // help: panel.uefi.module-summary
+  const showModuleSummary = useCallback(
+    async (node: WireNode, named: string, anchor: HTMLElement) => {
+      const imageKey = codeView.files.get(pathKey(node.id))?.summaryImage;
+      const manifest = imageKey === undefined ? undefined : codeView.manifests.get(imageKey);
+      const digest = manifest?.reading?.description;
+      if (imageKey === undefined || manifest === undefined || digest === undefined) return;
+      // The module's name as its analysis has it; the file's only where the analysis has none.
+      const name = manifest.module.name === "" ? named : manifest.module.name;
+      const asked = ++moduleSummaryAsked.current;
+      const current = () => asked === moduleSummaryAsked.current && anchor.isConnected;
+      // No Open with Code where the app opens none: the code is not loaded at all.
+      const loading: ModuleSummaryCode = opensCode ? { kind: "loading" } : { kind: "none" };
+      setModuleSummary({ name, summary: undefined, anchor, code: loading });
+      if (opensCode) {
+        void summaryCode(findNode(roots ?? [], imageKey), prepareCode, presentCode).then((code) => {
+          if (!current()) return;
+          setModuleSummary((shown) => (shown === undefined ? shown : { ...shown, code }));
+        });
+      }
+      let summary: string | undefined;
+      try {
+        summary = ModuleSummary.of(new TextDecoder().decode(await codeAnalyses.object(digest)));
+      } catch {
+        summary = undefined;
+      }
+      if (!current()) return;
+      setModuleSummary((shown) =>
+        shown === undefined
+          ? shown
+          : { ...shown, summary: summary ?? L("The module's description has no summary.") }
+      );
+    },
+    [codeView, codeAnalyses, opensCode, prepareCode, presentCode, roots]
+  );
+
+  /**
    * An EC image row's (i): what the image is, read from its bytes — asked of the worker,
-   * since the panel holds none — titled with its version, else the row's name.
+   * since the panel holds none — titled with its version, else the row's name, and
+   * **Open with Code** when the store has its analysis.
    *
    * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.showECImageInfo
-   * @upstream-differs no **Open with Code**: the web has no code-analysis service
    */
   // help: panel.uefi.ec-image
   const ecImageInfoAsked = useRef(0);
@@ -1439,6 +1781,7 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
     async (node: WireNode, named: string, anchor: HTMLElement) => {
       // The last (i) pressed is the one shown, whichever read comes back last.
       const asked = ++ecImageInfoAsked.current;
+      const offersCode = hasCode(node);
       const bytes = await readSpaceBytes(context.pane, node.space, node.body);
       const firmware = bytes === undefined ? undefined : ecFirmwareOf(bytes);
       if (asked !== ecImageInfoAsked.current) return;
@@ -1447,9 +1790,10 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
         title: firmware.version ?? named,
         rows: uefiECFacts(firmware, currentLanguage()),
         anchor,
+        openCode: offersCode ? () => void openCode(node) : undefined,
       });
     },
-    [context.pane]
+    [context.pane, hasCode, openCode]
   );
 
   /**
@@ -1551,6 +1895,11 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
       // block's row and from any of its entries'. A block stored in the clear — one opened
       // decoded among them — opens as its block too, but an entry in it is its own bytes, and
       // opens as any other node.
+      // An analysed image opens with its code.
+      if (openChoice(node, hasCode(node)) === "code") {
+        void openCode(node);
+        return;
+      }
       const block = node.decodableBlock;
       if (block !== undefined && (block.encoded || node.kind === "lenvBlock")) {
         void openDecodedBlock(node);
@@ -1569,7 +1918,7 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
           void openNode(node, false);
       }
     },
-    [openDecodedBlock, openDecompressed, openNode, roots]
+    [openDecodedBlock, openDecompressed, openNode, roots, hasCode, openCode]
   );
 
   /**
@@ -2154,17 +2503,35 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
    * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.marks(for:)
    * @upstream Modules/UEFITool/Sources/UEFITool/UEFITreeMarks.swift#UEFITreeMarks
    */
+  // The readiness switch is read as a row is drawn; it is a dependency so the rows are drawn again
+  // when it moves.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: see above
   const marksOf = useCallback(
-    (node: WireNode): ToolRowMarks =>
-      uefiTreeMarks({
+    (node: WireNode): ToolRowMarks => {
+      const key = pathKey(node.id);
+      const file = codeView.files.get(key);
+      return uefiTreeMarks({
         node,
         diagnostics: state?.diagnostics ?? [],
-        badChecksums: state?.checksumProblems.get(pathKey(node.id)),
+        badChecksums: state?.checksumProblems.get(key),
         roots: roots ?? [],
-        isOpen: open.has(pathKey(node.id)),
+        isOpen: open.has(key),
         protectedRanges: state?.protectedRanges?.ranges,
-      }),
-    [state?.diagnostics, state?.checksumProblems, state?.protectedRanges, roots, open]
+        code: codeView.readiness.get(key),
+        codeModule: file?.codeModule,
+        origin: file?.origin,
+        moduleInfo: file?.summaryImage !== undefined,
+      });
+    },
+    [
+      state?.diagnostics,
+      state?.checksumProblems,
+      state?.protectedRanges,
+      roots,
+      open,
+      codeView,
+      showsCodeReadiness,
+    ]
   );
 
   /** The keyboard, for the tree as a whole: a row is not a tab stop of its own. */
@@ -2328,10 +2695,14 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
       ? meDetail(meShown)
       : shown === undefined
         ? EMPTY_DETAIL
-        : withCatalogueName(
-            shown.detail,
-            firmwareNodeAt(roots ?? [], shown.node),
-            catalogue.catalogue
+        : withECRuntimeOf(
+            withCatalogueName(
+              shown.detail,
+              firmwareNodeAt(roots ?? [], shown.node),
+              catalogue.catalogue
+            ),
+            codeAnalyses.available ? firmwareNodeAt(roots ?? [], shown.node) : undefined,
+            ecRuntimeShown
           );
 
   return (
@@ -2395,11 +2766,11 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
             )}
             aria-label={L("Show DMI Area")}
           >
-            <DmiBadge title={dmiButtonTitle(dmiStores)} />
+            <ToolBadge title={dmiButtonTitle(dmiStores)} />
           </button>
         ) : (
           <MenuButton
-            label={<DmiBadge title={dmiButtonTitle(dmiStores)} />}
+            label={<ToolBadge title={dmiButtonTitle(dmiStores)} />}
             title={L(
               "Show in the tree where the image keeps the board's serial number, UUID and model"
             )}
@@ -2503,10 +2874,21 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
         onCancel={() => setPaddingQuestion(undefined)}
       />
 
+      {moduleSummary === undefined ? null : (
+        <ToolPanelModuleSummaryPopover
+          name={moduleSummary.name}
+          summary={moduleSummary.summary}
+          code={moduleSummary.code}
+          anchor={moduleSummary.anchor}
+          onClose={closeModuleSummary}
+        />
+      )}
+
       {ecImageInfo === undefined ? null : (
         <UefiECImagePopover
           title={ecImageInfo.title}
           rows={ecImageInfo.rows}
+          openCode={ecImageInfo.openCode}
           anchor={ecImageInfo.anchor}
           onClose={closeECImageInfo}
         />
@@ -2517,6 +2899,7 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
           comparison={comparing.comparison}
           fileName={comparing.fileName}
           blockCount={comparing.update.entries.reduce((sum, entry) => sum + entry.blockCount, 0)}
+          canWrite={!context.isReadOnly}
           onWrite={(chosen) => void writeFromUpdate(chosen)}
           onCancel={closeUpdate}
           onSelectRow={showUpdatePart}
@@ -2633,6 +3016,7 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
                   exiting
                   // The (i) stays drawn while the row fades; the row takes no pointer.
                   onECImageInfo={() => {}}
+                  onModuleSummary={() => {}}
                   named={gone.row.node === undefined ? "" : shownName(gone.row.node, roots ?? [])}
                   marks={
                     gone.row.me?.marks ??
@@ -2664,6 +3048,9 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
                   isSelected={(selectedRowKey ?? meFocus) === row.key}
                   onToggle={toggle}
                   onECImageInfo={(node, named, anchor) => void showECImageInfo(node, named, anchor)}
+                  onModuleSummary={(node, named, anchor) =>
+                    void showModuleSummary(node, named, anchor)
+                  }
                   onChoose={(node) => {
                     searchCtl.current.readerChose();
                     // A click is the reader's choice, and a step for the history; the arrow keys
@@ -2711,7 +3098,23 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
                         ? L("Open Decoded “%1$@”", node.name)
                         : undefined;
                     const openNodeTitle = nodeOpenTitle(node, false, encoded);
-                    const openBodyTitle = nodeOpenTitle(node, true, encoded);
+                    // An analysed image: Open with Code holds the body and more, so the body item
+                    // is not offered.
+                    // @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.nodeMenuItems
+                    const withCode = hasCode(node);
+                    const openBodyTitle = offersBodyOpen(node, withCode)
+                      ? nodeOpenTitle(node, true, encoded)
+                      : undefined;
+                    const openWithCode: MenuAction | undefined = !withCode
+                      ? undefined
+                      : {
+                          // help: panel.uefi.open-with-code
+                          label: L("Open with Code"),
+                          onSelect: () => {
+                            recordUse("open_panel", "code");
+                            void openCode(node);
+                          },
+                        };
                     const openDecoded: MenuAction | undefined =
                       decodedTitle === undefined
                         ? undefined
@@ -2756,13 +3159,15 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
                     // of the items that is (`openContent`).
                     // @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.opensAsDoubleClick
                     const doubleClick =
-                      lenv !== undefined && (encoded || node.kind === "lenvBlock")
-                        ? (openDecoded ?? (opensDecoded ? openWhole : undefined))
-                        : contentOf(node) === "decompressedBody"
-                          ? openTaken
-                          : contentOf(node) === "body"
-                            ? openBody
-                            : openWhole;
+                      openChoice(node, withCode) === "code"
+                        ? openWithCode
+                        : lenv !== undefined && (encoded || node.kind === "lenvBlock")
+                          ? (openDecoded ?? (opensDecoded ? openWhole : undefined))
+                          : contentOf(node) === "decompressedBody"
+                            ? openTaken
+                            : contentOf(node) === "body"
+                              ? openBody
+                              : openWhole;
                     const first = (item: MenuAction | undefined) =>
                       item === undefined || item === doubleClick ? undefined : item;
                     openContextMenu(event, [
@@ -2772,10 +3177,10 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
                         : {
                             // help: panel.uefi.fix-checksum
                             label: L("Fix Checksum"),
+                            disabled: context.isReadOnly,
                             onSelect: () => {
-                              void fixFirmwareChecksum(context.pane, node.id).then((count) => {
-                                if (count === 0)
-                                  context.report(L("There was nothing to put back."));
+                              void fixFirmwareChecksum(context.pane, node.id).then((problem) => {
+                                if (problem !== undefined) context.report(problem);
                               });
                             },
                           },
@@ -2808,6 +3213,7 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
                       // on its own where it has a header to leave behind.
                       first(openWhole),
                       first(openBody),
+                      first(openWithCode),
                       // The same bytes, saved to a file rather than opened.
                       nodeSaveTitle(node, false, encoded) === undefined
                         ? undefined
@@ -2872,7 +3278,7 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
 
           <ToolRowMarksLegend
             panel={UEFI_PANEL}
-            marks={UEFI_TREE_MARKS.legendMarks}
+            marks={uefiLegendMarks(codeAnalyses.available)}
             showsMarkings={showsMarkings}
             onShowsMarkingsChange={setShowsMarkings}
           />
@@ -2893,6 +3299,7 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
           placeholder={L("Select a node to see what it is.")}
           onSelectNode={(path) => void followLink(path)}
           onOutlineRange={outlineRange}
+          onFollowLink={opensCode ? followDetailLink : undefined}
           onFocusTable={() => scrollRef.current?.focus()}
           // The ME sub-tree's rows carry their own term, decided by the
           // curator; every other row's is a function of its kind and subtype.
@@ -2959,6 +3366,7 @@ function TreeRow({
   isSelected,
   onToggle,
   onECImageInfo,
+  onModuleSummary,
   onOpenContent,
   onChoose,
   onToggleMe,
@@ -2979,6 +3387,10 @@ function TreeRow({
   readonly onToggle: (node: WireNode, immediately?: boolean) => void;
   /** The (i) of an EC image's row: what was read from the image, in a popover off `anchor`. */
   readonly onECImageInfo?:
+    | ((node: WireNode, named: string, anchor: HTMLElement) => void)
+    | undefined;
+  /** The (i) of a module's file: its summary, in a popover off `anchor`. */
+  readonly onModuleSummary?:
     | ((node: WireNode, named: string, anchor: HTMLElement) => void)
     | undefined;
   /** A double click on the row: open what the node holds. */
@@ -3140,10 +3552,18 @@ function TreeRow({
         <span className="uefi-name-text" title={node.guid ?? named}>
           {named}
         </span>
-        {marks?.moduleInfo === true && onECImageInfo !== undefined ? (
+        <RowCodeBadge marks={marks} />
+        <ToolPanelOriginBadge origin={marks?.origin} />
+        {marks?.moduleInfo === true && isECImageNode(node) && onECImageInfo !== undefined ? (
           <ECImageInfoMark
             inert={exiting === true}
             onOpen={(anchor) => onECImageInfo(node, named, anchor)}
+          />
+        ) : null}
+        {marks?.moduleInfo === true && !isECImageNode(node) && onModuleSummary !== undefined ? (
+          <ModuleSummaryInfoMark
+            inert={exiting === true}
+            onOpen={(anchor) => onModuleSummary(node, named, anchor)}
           />
         ) : null}
       </span>
@@ -3181,24 +3601,3 @@ export const uefiStructureTool: ToolModule = {
   agentLocator: uefiAgentLocator,
   agentActions: uefiAgentActions,
 };
-
-/**
- * The DMI button's face: the words in a rounded frame, a badge rather than a glyph — no symbol
- * says "the board's identity", and the technician knows the area by that name, and by whose layout
- * it is: `Lenovo DMI`, `ASUS DMI` (`dmiButtonTitle`). Drawn in the text's colour, so the frame and
- * the words follow the theme.
- *
- * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIDMIBadgeButton.swift#UEFIDMIBadgeButton
- * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIDMIBadgeButton.swift#UEFIDMIBadgeButton.init
- * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIDMIBadgeButton.swift#UEFIDMIBadgeButton.draw
- * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIDMIBadgeButton.swift#UEFIDMIBadgeButton.title
- * @upstream-differs a CSS border and padding (`.uefi-dmi-badge`) where AppKit measures and
- * strokes the frame itself
- */
-function DmiBadge({ title }: { readonly title: string }) {
-  return (
-    <span className="uefi-dmi-badge" aria-hidden="true">
-      {title}
-    </span>
-  );
-}

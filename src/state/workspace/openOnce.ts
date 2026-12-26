@@ -6,7 +6,7 @@ import {
   thisWindow as panesHere,
   type TakenPane,
 } from "@/state/workspace/paneTransfer";
-import { paneState, setActivePane } from "@/state/workspaceStore";
+import { type PaneState, paneState, setActivePane } from "@/state/workspaceStore";
 
 /**
  * A file is open in one place in the app at a time (`Design/DESKTOP_WINDOWS.md`, D4), across the
@@ -158,17 +158,29 @@ export const openOnceHooks: {
   ask: ((name: string) => Promise<OpenElsewhereChoice>) | undefined;
 } = { ask: undefined };
 
+/**
+ * Whether `pane` holds `file`: the file it was opened from, by its path or its handle. A document
+ * with no file behind it — an untitled one, a joined image — holds none.
+ *
+ * @upstream ByteRipperApp/Documents/OpenDocumentRegistry.swift#OpenDocumentRegistry.location
+ * @upstream-differs a path or a handle names the file, where upstream compares its inode and volume
+ */
+export async function holdsFile(
+  pane: Pick<PaneState, "untitled" | "file"> | undefined,
+  file: FileRef
+): Promise<boolean> {
+  if (pane === undefined || pane.untitled) return false;
+  if (file.path !== undefined && pane.file.path === file.path) return true;
+  const handle = pane.file.handle;
+  if (file.handle === undefined || handle === undefined) return false;
+  return handle.isSameEntry(file.handle).catch(() => false);
+}
+
 /** This window's own panes, as the other windows ask about them. */
 const thisWindow: OpenOnceWindow = {
   async holding(file) {
     for (const slot of PANE_IDS) {
-      const pane = paneState(slot);
-      if (pane === undefined || pane.untitled) continue;
-      if (file.path !== undefined && pane.file.path === file.path) return slot;
-      const handle = pane.file.handle;
-      if (file.handle !== undefined && handle !== undefined) {
-        if (await handle.isSameEntry(file.handle).catch(() => false)) return slot;
-      }
+      if (await holdsFile(paneState(slot), file)) return slot;
     }
     return undefined;
   },
@@ -206,6 +218,17 @@ export function installOpenOnceForTesting(stand?: ReturnType<typeof openOnceBrok
   broker = stand;
 }
 
+let shownElsewhere = 0;
+
+/**
+ * How many files this window has had shown where they are open instead of opening them. The window
+ * that shows one comes forward on its own, later than this one goes on: whoever closes this one
+ * after it cannot tell by what has the keyboard, and asks this.
+ *
+ * @web-only upstream shows the file before the question returns
+ */
+export const filesShownElsewhere = (): number => shownElsewhere;
+
 /**
  * Before `file` opens into `slot`: when another window has it open, the question — show it there,
  * bring it here, or neither. Answers whether the caller is to open it itself: false when it was
@@ -222,6 +245,7 @@ export async function openOnce(slot: SlotId, file: OpenedFile): Promise<boolean>
   if (holder === undefined) return true;
   const choice = (await openOnceHooks.ask?.(file.name)) ?? "cancel";
   if (choice === "show") {
+    shownElsewhere += 1;
     broker.show(holder, ref);
     return false;
   }

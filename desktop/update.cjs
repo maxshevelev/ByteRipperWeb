@@ -75,6 +75,9 @@ const LATEST_PAGE = "https://github.com/maxshevelev/ByteRipperWeb/releases/lates
  * allowance to spend and no cross-origin rule to pass — which is why this is the
  * shell's to ask and not the page's. A repository with no release redirects to
  * its list, and that is no release.
+ *
+ * A connection that goes silent is given up after `ANSWER_MS`: the pages ask in
+ * turn, and one never answered would hold every other's question.
  */
 function latestRelease() {
   // `net.request`, not `net.fetch`: fetch's "manual" redirect mode is refused
@@ -83,20 +86,33 @@ function latestRelease() {
   return new Promise((resolve, reject) => {
     const request = net.request({ url: LATEST_PAGE, redirect: "manual" });
     request.setHeader("User-Agent", "ByteRipper");
+    const late = setTimeout(() => {
+      reject(new Failure("no answer"));
+      request.abort();
+    }, ANSWER_MS);
+    const over = () => clearTimeout(late);
     request.on("redirect", (_status, _method, redirectUrl) => {
+      over();
       request.abort();
       const page = new URL(redirectUrl, LATEST_PAGE).href;
       const tag = /\/releases\/tag\/([^/?#]+)$/.exec(page)?.[1];
       resolve(tag === undefined ? undefined : { tag: decodeURIComponent(tag), page });
     });
     request.on("response", (response) => {
+      over();
       response.on("data", () => {});
       reject(new Failure(`answered ${response.statusCode}`));
     });
-    request.on("error", reject);
+    request.on("error", (error) => {
+      over();
+      reject(error);
+    });
     request.end();
   });
 }
+
+/** How long the release page has to answer. */
+const ANSWER_MS = 30_000;
 
 /**
  * Whether `version` comes after `current`: compared part by part as numbers, a

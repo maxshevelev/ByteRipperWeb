@@ -10,8 +10,5 @@
   "files": {
     "Packages/PartCodec/Sources/PartCodec/PartCodec.swift": "src/core/parts/partCodec.ts",
     "Packages/PartCodec/Tests/PartCodecTests/PartCodecTests.swift": "src/core/parts/partCodec.test.ts"
-  },
-  "unported": {
-    "Packages/PartCodec/Sources/PartCodec/PartCodec.swift#PartBadge.symbolName": "code-analysis service, not ported (the owner's decision, 2026-12-10)"
   }
 }

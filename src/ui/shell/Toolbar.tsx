@@ -1,10 +1,9 @@
-import { useEffect, useReducer, useRef } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import { agentStatusText } from "@/core/agent/agentStatus";
 import { MenuCommandID, toolCommand } from "@/core/keyBindings/shortcutCatalog";
 import { L } from "@/core/localization/localization";
-import { desktopOwnWindows } from "@/platform/desktop/desktopWindows";
+import { desktopOwnWindows, type OwnWindowKind } from "@/platform/desktop/desktopWindows";
 import { saveVerb } from "@/platform/files/capabilities";
-import { showAbout } from "@/state/aboutStore";
 import {
   agentAnnotationStore,
   canRedoRemoval,
@@ -17,9 +16,12 @@ import {
 import { agentService } from "@/state/agent/agentService";
 import { editBookmarkInPane } from "@/state/bookmarkEditStore";
 import { bookmarkAt, bookmarksStore, marksFor } from "@/state/bookmarksStore";
+import { codeAnalysisStore } from "@/state/codeAnalysisStore";
+import { codeScreenInFront } from "@/state/codeScreen";
 import { showCpuidLookup } from "@/state/cpuidLookupStore";
 import { diffStore } from "@/state/diffStore";
 import { editStore, noteDocumentChanged } from "@/state/editStore";
+import { codeFindSteps, focusedCodeStore } from "@/state/focusedCodePane";
 import { shortcutLabel } from "@/state/keyboardShortcuts";
 import { frontMap, minimapStore, toggleMinimap } from "@/state/minimapStore";
 import {
@@ -37,8 +39,15 @@ import {
   onNotesStopsChanged,
 } from "@/state/notesNavigation";
 import type { OpenPanePlacement } from "@/state/openPlacement";
-import { recentFilesStore } from "@/state/recentFilesStore";
-import { barFor, closeSearch, searchStore, stepSearch } from "@/state/searchStore";
+import { followRecentFiles, recentFilesStore } from "@/state/recentFilesStore";
+import {
+  barFor,
+  closeSearch,
+  searchStore,
+  showSearchInFunctions,
+  showsSearchableCode,
+  stepSearch,
+} from "@/state/searchStore";
 import { segmentsStore } from "@/state/segmentsStore";
 import { settingsStore, wordSizeFrom } from "@/state/settingsStore";
 import {
@@ -47,19 +56,17 @@ import {
   textFocusStore,
   undoInTextField,
 } from "@/state/textFocusStore";
-import { frontSession, menuState, panesSwapped, toolController } from "@/state/toolController";
+import {
+  frontSession,
+  menuState,
+  panesSwapped,
+  toolController,
+  toolSelectionAllowed,
+} from "@/state/toolController";
 import { nextRedo, nextUndo, redoLast, undoLast } from "@/state/undoRouter";
-import { checkForUpdate, updatesOffered } from "@/state/updateStore";
 import { recordUsage } from "@/state/usageStatistics";
 import { useStore } from "@/state/useStore";
-import { clearRecentProjects, projectsStore } from "@/state/workspace/projectRecords";
-import {
-  canKeepProjects,
-  closeProject,
-  openProjectFromPicker,
-  openRecentProject,
-  saveAsProject,
-} from "@/state/workspace/projects";
+import { loadRecentProjects, projectsStore } from "@/state/workspace/projectRecords";
 import {
   agentPanelIsUp,
   frontPane,
@@ -75,13 +82,23 @@ import {
   workspaceStore,
 } from "@/state/workspaceStore";
 import { TOOLS } from "@/tools/registry";
+import { showAnalysisServer } from "@/ui/analysisServer/analysisServerController";
 import { mergePiece, pieceAt } from "@/ui/segments/segmentCommands";
 import { activateTool } from "@/ui/shell/activateTool";
-import { pasteFromClipboard } from "@/ui/shell/clipboardCommands";
+import { aboutMenuEntries, appMenuEntries, projectMenuEntries } from "@/ui/shell/appMenuRows";
+import { appTabOpenRecent } from "@/ui/shell/appTabRecent";
+import { pasteFromClipboard, selectAllOfPane } from "@/ui/shell/clipboardCommands";
+import { codeServerToolbarState } from "@/ui/shell/codeServerIndicator";
 import { canCopyToOtherPane, copySelectionToOtherPane } from "@/ui/shell/copyToOtherPane";
-import { desktopBridge, publishNativeMenu, publishNativeMenuState } from "@/ui/shell/desktopMenu";
+import {
+  desktopBridge,
+  publishMenuShape,
+  publishNativeMenu,
+  publishNativeMenuState,
+} from "@/ui/shell/desktopMenu";
 import { helpMenuEntries } from "@/ui/shell/helpMenu";
 import { compactEntries, isMenuAction, type MenuEntry, sectionsOf } from "@/ui/shell/menuModel";
+import type { PanelTab } from "@/ui/shell/panelTab";
 import { revertItem } from "@/ui/shell/paneMenus";
 import { publishMenuCommands, runKeyAction } from "@/ui/shell/shortcutDispatcher";
 import { ToolbarView } from "@/ui/shell/ToolbarView";
@@ -149,6 +166,8 @@ export function Toolbar({
   onClose,
   onSettings,
   navigation,
+  tab,
+  menusOnly = false,
 }: {
   readonly onOpen: (into?: SlotId, placement?: OpenPanePlacement) => void;
   /** File ▸ Open Recent ▸ «file»: re-opens that recent file. The shell only. */
@@ -165,7 +184,7 @@ export function Toolbar({
   /**
    * Edit ▸ Select Block…: the form for the pane in front, opened with no preset.
    *
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.selectBlock
+   * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.selectBlock
    */
   readonly onSelectBlock: () => void;
   readonly onGoTo: () => void;
@@ -182,15 +201,24 @@ export function Toolbar({
    * switch that opens the bar and takes nothing from the dump, where the menu
    * item and ⌘F take the selection for a pattern (§11).
    *
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.toggleFindBar
+   * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.toggleFindBar
    */
   readonly onToggleFind: () => void;
   readonly onClose: () => void;
   readonly onSettings: () => void;
   /** Where difference navigation has somewhere to go from the active caret. */
   readonly navigation: ToolbarContext["navigation"];
+  /**
+   * The app's own tab it stands over, where that has a dock and no files: the commands of a pane
+   * go to the panel in front, and those about a dump's tab are left greyed.
+   */
+  readonly tab?: PanelTab["kind"] | undefined;
+  /** Only the app's menus are wanted of it, from a tab that says apart what it can run of them (`AppMenus`). */
+  readonly menusOnly?: boolean;
 }) {
   const state = useStore(workspaceStore);
+  // The analysis server's cloud, while the shell's client has a server to speak of.
+  const server = codeServerToolbarState(useStore(codeAnalysisStore));
   // The toggle and its label mean the map of whatever is in front.
   const minimap = frontMap(useStore(minimapStore));
   const tools = useStore(toolController);
@@ -204,6 +232,8 @@ export function Toolbar({
   useStore(settingsStore);
   // The history changes on every jump, and what draws Back and Forward follows it.
   useStore(navigationStore);
+  // Back and Forward walk the code pane's own jumps first, while it has the keyboard.
+  useStore(focusedCodeStore);
   const history = { back: canNavigateBack(), forward: canNavigateForward() };
   // The Add/Remove wording follows the caret's row, so the item says what it
   // will do rather than what it might.
@@ -360,49 +390,9 @@ export function Toolbar({
       disabled: !panesReachable || state.panes[state.activePane] === undefined,
       onSelect: () => onOpen(undefined, "otherPane"),
     },
-    // The projects (`Design/WORKSPACE.md`, "Projects"), where a page can keep a folder.
-    // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.makeFileMenu
-    // @upstream-differs Open Project… is a command of its own, and the recent projects a group of
-    // rows under their heading, a menu here having no submenus
-    ...(canKeepProjects()
-      ? ([
-          { kind: "separator" },
-          // help: menu.file.open-project
-          {
-            label: L("Open Project…"),
-            onSelect: () => void openProjectFromPicker(),
-          },
-          ...(projects.recent.length === 0
-            ? []
-            : ([
-                // help: menu.file.open-recent-project
-                { kind: "heading", label: L("Open Recent Project") },
-                ...projects.recent.map((one) => ({
-                  label: one.name,
-                  checked: one.id === projects.current?.id,
-                  onSelect: () => void openRecentProject(one.id),
-                })),
-                {
-                  label: L("Clear Menu"),
-                  onSelect: () => void clearRecentProjects(),
-                },
-                { kind: "separator" },
-              ] satisfies MenuEntry[])),
-          // help: menu.file.save-as-project
-          {
-            label: L("Save as Project…"),
-            ...bound(MenuCommandID.saveAsProject),
-            onSelect: () => void saveAsProject(),
-          },
-          // help: menu.file.close-project
-          {
-            label: L("Close Project"),
-            ...bound(MenuCommandID.closeProject),
-            disabled: projects.current === undefined,
-            onSelect: () => void closeProject(),
-          },
-        ] satisfies MenuEntry[])
-      : []),
+    // The projects, the app's and not this tab's.
+    { kind: "separator" },
+    ...projectMenuEntries(projects),
     { kind: "separator" },
     {
       // help: menu.file.save
@@ -465,7 +455,7 @@ export function Toolbar({
       disabled: active === undefined && !nativeMenuBar,
       onSelect: () => {
         const bridge = desktopBridge();
-        if (active !== undefined) onClose();
+        if (active !== undefined || tab !== undefined) onClose();
         else if (bridge?.closeTab !== undefined) bridge.closeTab();
         else bridge?.closeWindow();
       },
@@ -568,7 +558,7 @@ export function Toolbar({
     // reads the clipboard as the page may, which the browser asks the reader about; the key —
     // HxD's ⌘V — pastes from the browser's own paste event.
     // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.makeEditMenu
-    // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.pasteInsert
+    // @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.pasteInsert
     {
       label: L("Paste Insert…"),
       ...bound(MenuCommandID.pasteInsert),
@@ -582,7 +572,7 @@ export function Toolbar({
       // Windows the page hears Ctrl+A first, and the dump's is run by the dispatcher.
       // help: menu.edit.select-all
       // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.makeEditMenu
-      // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.selectAll
+      // @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.selectAll
       // @upstream ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController.selectAll
       label: L("Select All"),
       ...bound(MenuCommandID.selectAll),
@@ -591,7 +581,7 @@ export function Toolbar({
       onSelect: () => {
         if (selectAllInTextField()) return;
         if (notesUp) selectAnnotations(orderedAnnotations().map((one) => one.id));
-        else void active?.typing.selectAll();
+        else void selectAllOfPane(front);
       },
     },
     { kind: "separator" },
@@ -634,7 +624,7 @@ export function Toolbar({
     // Insert Mode, ticked while the pane in front inserts: the Insert key and the status line's
     // OVR/INS switch it too.
     // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.makeEditMenu
-    // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.toggleInsertMode
+    // @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.toggleInsertMode
     {
       label: L("Insert Mode"),
       ...bound(MenuCommandID.insertMode),
@@ -657,13 +647,32 @@ export function Toolbar({
       label: L("Find Next"),
       ...bound(MenuCommandID.findNext),
       disabled: active === undefined,
-      onSelect: () => stepSearch("forward"),
+      // While a name is highlighted in the code pane that has the keyboard, its occurrences.
+      onSelect: () => {
+        const code = codeFindSteps();
+        if (code !== undefined) code.goToOccurrence(true);
+        else stepSearch("forward");
+      },
     },
     {
       label: L("Find Previous"),
       ...bound(MenuCommandID.findPrevious),
       disabled: active === undefined,
-      onSelect: () => stepSearch("backward"),
+      onSelect: () => {
+        const code = codeFindSteps();
+        if (code !== undefined) code.goToOccurrence(false);
+        else stepSearch("backward");
+      },
+    },
+    // After the commands that search one place: a search of every function of the code pane in
+    // front, in its navigator's Search tab. Only a code pane has functions to search.
+    // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.makeEditMenu
+    {
+      // help: menu.edit.find-in-functions
+      label: L("Find in All Functions"),
+      ...bound(MenuCommandID.findInFunctions),
+      disabled: !showsSearchableCode(),
+      onSelect: () => showSearchInFunctions(),
     },
     {
       // help: menu.edit.go-to
@@ -689,6 +698,7 @@ export function Toolbar({
         active !== undefined && bookmarkAt(front, active.document.caret) !== undefined
           ? L("Delete Bookmark")
           : L("Add Bookmark"),
+      restingLabel: L("Add Bookmark"),
       ...bound(MenuCommandID.toggleBookmark),
       disabled: active === undefined || marksFor(front) === undefined,
       onSelect: onToggleBookmark,
@@ -696,7 +706,7 @@ export function Toolbar({
     // Edit Bookmark…: the name and address of the mark on the row the selection starts in — the
     // row the form opens, so the row is on only where there is a mark to edit.
     // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.makeEditMenu
-    // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.editBookmark
+    // @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.editBookmark
     {
       label: L("Edit Bookmark…"),
       ...bound(MenuCommandID.editBookmark),
@@ -759,6 +769,7 @@ export function Toolbar({
       label:
         // help: menu.view.pane-layout
         state.layout === "sideBySide" ? L("Stack the Panes") : L("Put the Panes Side by Side"),
+      restingLabel: L("Stack the Panes"),
       ...bound(MenuCommandID.paneLayout),
       disabled: !bothOpen || !panesReachable,
       onSelect: () => setLayout(state.layout === "sideBySide" ? "stacked" : "sideBySide"),
@@ -776,10 +787,14 @@ export function Toolbar({
     {
       // help: menu.view.minimap
       label: minimap.visible ? L("Hide Minimap") : L("Show Minimap"),
+      restingLabel: L("Show Minimap"),
       ...bound(MenuCommandID.minimap),
-      // No file open, no map to show: the empty window's panel is hidden and
-      // the item has nothing to switch.
-      disabled: state.panes.a === undefined && state.panes.b === undefined,
+      // No file in front, no map to show: the empty window's panel is hidden and
+      // the item has nothing to switch. Nor over a code screen, which has no map.
+      // A panel up over a window with no file has a map of its own, which this
+      // shows and hides.
+      // @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.minimapAllowed
+      disabled: active === undefined || codeScreenInFront(),
       onSelect: () => toggleMinimap(),
     },
     { kind: "separator" },
@@ -866,32 +881,8 @@ export function Toolbar({
         ? { ...entry, shortcut: shortcutLabel(entry.command) }
         : entry
     ),
-    // Where upstream's is the application menu's first item, and a page has no
-    // application menu.
-    // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.build
-    // @upstream-differs at the foot of Help
     { kind: "separator" },
-    {
-      label: L("About ByteRipper"),
-      ...bound(MenuCommandID.about),
-      onSelect: showAbout,
-    },
-    // Only where an update is offered at all: the desktop build and a page kept on disk. A hosted
-    // page is always the newest release — loading it again is the update.
-    // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.build
-    // @upstream-differs at the foot of Help, where a Windows application keeps it; upstream's is
-    // under About, where a Mac application does
-    ...(updatesOffered()
-      ? ([
-          { kind: "separator" },
-          // help: menu.help.check-for-update
-          {
-            label: L("Check for Update…"),
-            ...bound(MenuCommandID.checkForUpdate),
-            onSelect: () => void checkForUpdate(),
-          },
-        ] satisfies MenuEntry[])
-      : []),
+    ...aboutMenuEntries(),
   ]);
 
   // The plaque's last determined answer, held through a rebuild.
@@ -905,7 +896,8 @@ export function Toolbar({
   const context: ToolbarContext = {
     activeOpen: active !== undefined,
     comparison: bothOpen,
-    windowOpen: state.panes.a !== undefined || state.panes.b !== undefined,
+    minimapAllowed: !codeScreenInFront(),
+    toolsAllowed: toolSelectionAllowed(),
     navigation,
     history,
   };
@@ -926,13 +918,16 @@ export function Toolbar({
   // `compactEntries` does with a separator nothing follows.
   //
   // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.makeToolsMenu
-  // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.activateTool
+  // @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.activateTool
   // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.validateMenuItem
+  // Over a code screen there is no choice at all, None included: the screen is the tool.
+  const toolsChosen = toolSelectionAllowed();
   const toolEntries = compactEntries([
     {
       // help: menu.tools.none
       label: L("None"),
       ...bound(MenuCommandID.noTool),
+      disabled: !toolsChosen,
       onSelect: () => activateTool(undefined),
     },
     { kind: "separator" },
@@ -943,18 +938,67 @@ export function Toolbar({
         // ⌘1, ⌘2, … show only where the window is the app's: a browser keeps them for its
         // own tabs and never hands them to a page.
         ...bound(toolCommand(tool.id)),
-        checked: row.checked,
-        disabled: !row.enabled,
+        checked: toolsChosen && row.checked,
+        disabled: !toolsChosen || !row.enabled,
         onSelect: () => activateTool(tool.id),
       };
     }),
   ]);
 
+  // The Window menu's rows of the app's own tabs.
+  const windowRows: MenuEntry[] = [
+    // help: menu.window.notes
+    // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.build
+    ...(desktopOwnWindows() === undefined
+      ? []
+      : [
+          {
+            label: L("Annotations"),
+            ...bound(MenuCommandID.notes),
+            onSelect: () => {
+              // @upstream ByteRipperApp/Notes/MainViewController+Notes.swift#MainViewController.showNotesWindow
+              recordUsage({ kind: "noteAction", action: "window_opened" });
+              openNotesPanel();
+            },
+          },
+        ]),
+    // help: menu.window.agent
+    ...(agentService.isAvailable
+      ? ([
+          {
+            label: L("Agent"),
+            ...bound(MenuCommandID.agent),
+            checked: agentPanelIsUp(state),
+            onSelect: () => agentService.toggleWindow(),
+          },
+        ] satisfies MenuEntry[])
+      : []),
+    // help: menu.window.cpuid-lookup
+    {
+      label: L("Intel CPUID Lookup"),
+      ...bound(MenuCommandID.cpuidLookup),
+      onSelect: showCpuidLookup,
+    },
+    ...analysisServerItem(),
+  ];
+
+  // What a tab with a dock and no files can run of the menus: a pane's commands, sent to the panel
+  // in front and greyed with none up; Back and Forward; and what is the app's.
+  const tabRows =
+    tab === undefined
+      ? undefined
+      : [
+          ...panelTabEntries([...entries, ...toolEntries], active !== undefined),
+          ...windowRows,
+          ...helpMenuEntries(),
+          ...appMenuEntries(projects),
+        ];
+
   // The keyboard runs these rows as they are drawn now (`shortcutDispatcher`): a key the profile
   // gives a command does what its row does, and nothing while the row is greyed.
   // @upstream ByteRipperApp/Settings/KeyboardShortcuts.swift#KeyboardShortcuts.apply
   useEffect(() => {
-    publishMenuCommands("page", [...entries, ...toolEntries]);
+    if (!menusOnly) publishMenuCommands("page", tabRows ?? [...entries, ...toolEntries]);
   });
 
   // In the optional Windows shell the command menu is the window's menu bar,
@@ -964,6 +1008,11 @@ export function Toolbar({
   // @web-only the desktop shell's native menu bar (D15)
   useEffect(() => {
     if (!nativeMenuBar) return;
+    if (tabRows !== undefined && !menusOnly) {
+      // Open Recent opens its file in a new tab, as a file dropped here does.
+      publishNativeMenuState(tabRows, appTabOpenRecent(recent.rows));
+      return;
+    }
     // The ☰ menu's Window block gives way to the menu bar's own, which has the shell's windows.
     const windowHeading = entries.findIndex(
       (entry) =>
@@ -1073,38 +1122,7 @@ export function Toolbar({
         label: L("Window", { context: "menu" }),
         opensMenu: true,
       },
-      // help: menu.window.notes
-      // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.build
-      ...(desktopOwnWindows() === undefined
-        ? []
-        : [
-            {
-              label: L("Annotations"),
-              ...bound(MenuCommandID.notes),
-              onSelect: () => {
-                // @upstream ByteRipperApp/Notes/MainViewController+Notes.swift#MainViewController.showNotesWindow
-                recordUsage({ kind: "noteAction", action: "window_opened" });
-                openNotesPanel();
-              },
-            },
-          ]),
-      // help: menu.window.agent
-      ...(agentService.isAvailable
-        ? ([
-            {
-              label: L("Agent"),
-              ...bound(MenuCommandID.agent),
-              checked: agentPanelIsUp(state),
-              onSelect: () => agentService.toggleWindow(),
-            },
-          ] satisfies MenuEntry[])
-        : []),
-      // help: menu.window.cpuid-lookup
-      {
-        label: L("Intel CPUID Lookup"),
-        ...bound(MenuCommandID.cpuidLookup),
-        onSelect: showCpuidLookup,
-      },
+      ...windowRows,
       // The tabs' two, which AppKit's window tabbing puts in upstream's Window menu
       // (Design/DESKTOP_TABS.md, T3). The shell does nothing where there is nothing to move.
       // @upstream ByteRipperApp/App/MainMenu.swift#MainMenu.build
@@ -1128,6 +1146,10 @@ export function Toolbar({
           ] satisfies MenuEntry[])),
       ...barEntries.slice(at),
     ];
+    if (menusOnly) {
+      publishMenuShape(bar, openRecent);
+      return;
+    }
     publishMenuCommands("shell", bar);
     publishNativeMenu(bar, openRecent);
   });
@@ -1136,15 +1158,21 @@ export function Toolbar({
   const seen = new Map<ToolbarItemId, number>();
   // @web-only a switched-on service that could not open its endpoint (another copy of the app holds
   // it) keeps its button, so the reason is one hover away rather than only in Settings
-  for (const id of toolbarItems(
-    bothOpen,
-    identical.current,
-    agent.running || agent.failure !== undefined,
-    desktopOwnWindows() !== undefined
-  )) {
+  const agentShown = agent.running || agent.failure !== undefined;
+  const shown =
+    tab === undefined
+      ? toolbarItems(
+          bothOpen,
+          identical.current,
+          agentShown,
+          desktopOwnWindows() !== undefined,
+          server !== undefined
+        ).map((id) => ({ id, enabled: toolbarItemEnabled(id, context) }))
+      : appTabToolbarItems(agentShown, true, server !== undefined, context);
+  for (const { id, enabled } of shown) {
     const count = seen.get(id) ?? 0;
     seen.set(id, count + 1);
-    items.push({ id, key: `${id}${count}`, disabled: !toolbarItemEnabled(id, context) });
+    items.push({ id, key: `${id}${count}`, disabled: !enabled });
   }
 
   // The toolbar as data, and what its controls do (`toolbarState.ts`): drawn here in a browser, by
@@ -1163,6 +1191,7 @@ export function Toolbar({
     nextDifference: toolbarItemEnabled("nextDifference", context),
     unseenNotes,
     agent: agentToolbarState(agent, agentPanelIsUp(state)),
+    server,
     layout: {
       label: layoutOffer.label,
       toolTip: layoutOffer.toolTip,
@@ -1193,16 +1222,18 @@ export function Toolbar({
         return onNavigate("difference", 1);
       case "agent":
         return agentService.toggleWindow();
+      case "analysisServer":
+        return showAnalysisServer();
       case "paneLayout":
         return setLayout(layoutOffer.next);
       case "toggleMinimap":
-        return toggleMinimap();
+        return codeScreenInFront() ? undefined : toggleMinimap();
       case "menu":
         return actions.get(arg ?? "")?.();
     }
   };
-  const shellToolbar = useShellToolbar(toolbar, run);
-  if (shellToolbar) return null;
+  const shellToolbar = useShellToolbar(toolbar, run, !menusOnly);
+  if (shellToolbar || menusOnly) return null;
   return (
     <ToolbarView
       state={toolbar}
@@ -1210,6 +1241,104 @@ export function Toolbar({
       sections={nativeMenuBar ? undefined : sectionsOf(entries)}
     />
   );
+}
+
+/** The commands a tab with a dock and no files answers itself, whatever its panels. */
+const PANEL_TAB_COMMANDS: ReadonlySet<string> = new Set([
+  MenuCommandID.newWindow,
+  MenuCommandID.newTab,
+  MenuCommandID.close,
+  MenuCommandID.settings,
+  MenuCommandID.back,
+  MenuCommandID.forward,
+]);
+
+/**
+ * The commands of a pane, which go to the pane in front: a dump's, or a panel's over any tab.
+ *
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.actions
+ */
+const SURFACE_COMMANDS: ReadonlySet<string> = new Set([
+  MenuCommandID.undo,
+  MenuCommandID.redo,
+  MenuCommandID.selectAll,
+  MenuCommandID.cut,
+  MenuCommandID.copy,
+  MenuCommandID.paste,
+  MenuCommandID.pasteInsert,
+  MenuCommandID.fill,
+  MenuCommandID.deleteBytes,
+  MenuCommandID.insertMode,
+  MenuCommandID.save,
+  MenuCommandID.saveAs,
+  MenuCommandID.revert,
+  MenuCommandID.find,
+  MenuCommandID.findInFunctions,
+  MenuCommandID.findNext,
+  MenuCommandID.findPrevious,
+  MenuCommandID.noTool,
+  ...TOOLS.map((tool) => toolCommand(tool.id)),
+  MenuCommandID.minimap,
+  MenuCommandID.goTo,
+  MenuCommandID.selectBlock,
+  MenuCommandID.toggleBookmark,
+  MenuCommandID.editBookmark,
+  MenuCommandID.bookmarks,
+  MenuCommandID.segments,
+  MenuCommandID.addCut,
+  MenuCommandID.merge,
+]);
+
+/**
+ * Whether a tab with a dock and no files answers `command`; what is about a dump's tab, its two
+ * panes and its files, it does not.
+ *
+ * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.responds
+ * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.forwardingTarget
+ * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.validateMenuItem
+ * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.validateToolbarItem
+ * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController+Dock.swift#AnalysisServerViewController.frontCommands
+ */
+export const answersInPanelTab = (command: string): boolean =>
+  SURFACE_COMMANDS.has(command) || PANEL_TAB_COMMANDS.has(command);
+
+/** What a text field, or the text of the card, answers with no panel up. */
+const TEXT_COMMANDS: ReadonlySet<string> = new Set([
+  MenuCommandID.cut,
+  MenuCommandID.copy,
+  MenuCommandID.paste,
+  MenuCommandID.selectAll,
+]);
+
+/**
+ * The rows of `entries` such a tab answers, a pane's greyed while no panel is up.
+ *
+ * @web-only a tab here hands the menu its rows, where upstream's validates the menu's own
+ */
+export const panelTabEntries = (entries: readonly MenuEntry[], panelUp: boolean): MenuEntry[] =>
+  entries.flatMap((entry) => {
+    if (!isMenuAction(entry) || entry.command === undefined) return [];
+    if (!answersInPanelTab(entry.command)) return [];
+    const greyed =
+      !panelUp && SURFACE_COMMANDS.has(entry.command) && !TEXT_COMMANDS.has(entry.command);
+    return [greyed ? { ...entry, disabled: true } : entry];
+  });
+
+/**
+ * Window ▸ Analysis Server, the server's catalogue: the shell's alone, as the server is. Nothing
+ * in a browser.
+ */
+// help: menu.window.analysis-server
+export function analysisServerItem(): MenuEntry[] {
+  if (desktopOwnWindows() === undefined) return [];
+  return [
+    {
+      label: L("Analysis Server"),
+      command: MenuCommandID.analysisServer,
+      shortcut: shortcutLabel(MenuCommandID.analysisServer),
+      onSelect: showAnalysisServer,
+    },
+  ];
 }
 
 /**
@@ -1246,9 +1375,9 @@ export function agentToolbarState(
  *
  * @web-only a browser tab draws its own toolbar
  */
-export function useShellToolbar(toolbar: ToolbarState, run: RunToolbar): boolean {
+export function useShellToolbar(toolbar: ToolbarState, run: RunToolbar, handed = true): boolean {
   const bridge = desktopBridge();
-  const shell = bridge?.setToolbarState !== undefined;
+  const shell = handed && bridge?.setToolbarState !== undefined;
   const latest = useRef(run);
   latest.current = run;
   const json = JSON.stringify(toolbar);
@@ -1272,10 +1401,64 @@ export function useShellToolbar(toolbar: ToolbarState, run: RunToolbar): boolean
 /** What the shell calls, as a user gesture, to run a toolbar command in the selected tab. */
 const TOOLBAR_ENTRY = "__byteripperToolbarCommand";
 
+const nothing = () => {};
+
+/**
+ * The app's menus from a tab of the app's own, as a dump's tab makes them (`Toolbar`): with no
+ * dump's tab open it is the one page left to say them again in the language, the shortcut profile
+ * and with the recent files and projects as they are now. The same menus from every page, so
+ * the shell hears of nothing new while a dump's tab is there as well.
+ *
+ * @web-only upstream's menu bar is the application's; a new language there waits for a relaunch
+ */
+export function AppMenus({ kind }: { readonly kind: PanelTab["kind"] }) {
+  // Not before the recent files and projects are read: the menus would go out with none.
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let gone = false;
+    void Promise.allSettled([followRecentFiles(), loadRecentProjects()]).then(() => {
+      if (!gone) setReady(true);
+    });
+    return () => {
+      gone = true;
+    };
+  }, []);
+  if (!ready || desktopBridge() === undefined) return null;
+  return (
+    <Toolbar
+      menusOnly
+      tab={kind}
+      navigation={{ previousDifference: false, nextDifference: false }}
+      onOpen={nothing}
+      onOpenRecent={nothing}
+      onClearRecent={nothing}
+      onNew={nothing}
+      onNavigate={nothing}
+      onSave={nothing}
+      onSaveAs={nothing}
+      onRevert={nothing}
+      onFill={nothing}
+      onDeleteBytes={nothing}
+      onSelectBlock={nothing}
+      onGoTo={nothing}
+      onBookmarks={nothing}
+      onToggleBookmark={nothing}
+      onJoin={nothing}
+      onSegments={nothing}
+      onSplitHere={nothing}
+      onSaveAllSegments={nothing}
+      onDuplicate={nothing}
+      onFind={nothing}
+      onToggleFind={nothing}
+      onClose={nothing}
+      onSettings={nothing}
+    />
+  );
+}
+
 /**
  * The toolbar and the menu items of a tab of the app's own in the desktop shell — the Annotations,
- * the Agent, Intel CPUID Lookup — handed to the window's one toolbar as a dump's is: the dumps'
- * items, what acts on a dump disabled (`appTabToolbarItems`).
+ * the Agent, Intel CPUID Lookup — handed to the window's one toolbar as a dump's is: the dumps' items, what acts on a dump disabled (`appTabToolbarItems`).
  *
  * @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabWindow.prepare
  * @upstream ByteRipperApp/Notes/NotesWindowController.swift#NotesWindowController
@@ -1285,14 +1468,21 @@ export function AppTabToolbar({
   kind,
   onSettings,
 }: {
-  readonly kind: "notes" | "agent" | "cpuid";
+  readonly kind: Exclude<OwnWindowKind, "help" | "analysisServer">;
   /** Settings…, which the page shows. */
   readonly onSettings: () => void;
 }) {
   const agent = useStore(agentService.store);
+  const server = codeServerToolbarState(useStore(codeAnalysisStore));
   useStore(settingsStore);
+  const projects = useStore(projectsStore);
   const unseenNotes = useStore(agentAnnotationStore).unseen.size;
   const typing = useStore(textFocusStore).field !== undefined;
+  const recent = useStore(recentFilesStore);
+  // The recent files as the other tabs change them, for Open Recent here.
+  useEffect(() => {
+    void followRecentFiles();
+  }, []);
   const notes = kind === "notes";
   // Back and Forward through the Annotations' own stops, which another page may change.
   const [, stopsChanged] = useReducer((count: number) => count + 1, 0);
@@ -1307,6 +1497,10 @@ export function AppTabToolbar({
   useEffect(() => {
     const ownWindows = desktopOwnWindows();
     const rows: MenuEntry[] = [
+      // File ▸ Close over the tab: the tab goes, asked as its ✕ asks. File ▸ Close Window is the
+      // shell's own command over every tab: this window and every tab beside it.
+      // @upstream ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController.closeDocument
+      // @upstream ByteRipperApp/CPUIDLookup/CPUIDLookupWindowController.swift#CPUIDLookupWindowController.closeDocument
       {
         label: L("Close"),
         command: MenuCommandID.close,
@@ -1402,14 +1596,25 @@ export function AppTabToolbar({
         command: MenuCommandID.cpuidLookup,
         onSelect: showCpuidLookup,
       },
+      {
+        label: L("Analysis Server"),
+        command: MenuCommandID.analysisServer,
+        onSelect: showAnalysisServer,
+      },
       ...helpMenuEntries(),
+      ...appMenuEntries(projects),
     ];
-    publishNativeMenuState(rows);
+    // Open Recent opens its file in a new tab, as a file dropped here does.
+    publishNativeMenuState(rows, appTabOpenRecent(recent.rows));
     // The keys of the same rows, which the page's dispatcher runs (`installShortcutKeys`).
     publishMenuCommands("page", rows);
   });
   const actions = new Map<string, () => void>();
-  const items = appTabToolbarItems(agent.running || agent.failure !== undefined, notes).map(
+  const items = appTabToolbarItems(
+    agent.running || agent.failure !== undefined,
+    notes,
+    server !== undefined
+  ).map(
     ({ id, enabled }, index): ToolbarStateItem => ({ id, key: `${id}${index}`, disabled: !enabled })
   );
   const toolbar: ToolbarState = {
@@ -1424,17 +1629,19 @@ export function AppTabToolbar({
     nextDifference: false,
     unseenNotes,
     agent: agentToolbarState(agent, false),
+    server,
     layout: { label: "", toolTip: "", stacked: false },
     minimap: false,
   };
   const run: RunToolbar = (command, arg) => {
     recordToolbarCommand(command);
     if (command === "agent") agentService.toggleWindow();
+    else if (command === "analysisServer") showAnalysisServer();
     else if (command === "notes") desktopOwnWindows()?.open("notes");
     else if (command === "back" && notes) notesNavigateBack();
     else if (command === "forward" && notes) notesNavigateForward();
     else if (command === "menu") actions.get(arg ?? "")?.();
   };
   useShellToolbar(toolbar, run);
-  return null;
+  return <AppMenus kind={kind} />;
 }

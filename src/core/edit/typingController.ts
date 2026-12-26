@@ -243,7 +243,7 @@ export class TypingController {
     return this.breakRun();
   }
 
-  /** @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.toggleInsertMode */
+  /** @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.toggleInsertMode */
   toggleInsertMode(): Promise<void> {
     return this.setInsertMode(!this.insertMode);
   }
@@ -275,6 +275,24 @@ export class TypingController {
       await this.endRun();
       this.dropHalfTypedByte();
     });
+  }
+
+  /**
+   * A tool's write into the document, in its turn among the keystrokes: the half-typed byte before
+   * it is a step of its own, and a write that lands leaves the pane as a fresh one is. `write`
+   * answers why nothing was written, or nothing.
+   *
+   * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.applyToolWrites
+   */
+  async applyToolWrites(write: () => Promise<string | undefined>): Promise<string | undefined> {
+    let problem: string | undefined;
+    await this.run(async () => {
+      await this.endRun();
+      this.dropHalfTypedByte();
+      problem = await write();
+      if (problem === undefined) await this.resetEditingState();
+    });
+    return problem;
   }
 
   // MARK: - Caret and selection
@@ -671,9 +689,9 @@ export class TypingController {
    * in insert mode they go in and the tail shifts. Either way it is one undo
    * step, because it was one gesture.
    *
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.paste
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.pasteWrite
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.pasteInsert
+   * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.paste
+   * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.pasteWrite
+   * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.pasteInsert
    * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.pasteWrite
    * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.pasteInsert
    */
@@ -762,7 +780,7 @@ export class TypingController {
    * takes the byte before it.
    *
    * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.deleteBytes
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.deleteSelectionOrCaret
+   * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.deleteSelectionOrCaret
    */
   deleteBytes(atCaret?: "forward" | "backward"): Promise<void> {
     return this.run(async () => {
@@ -878,7 +896,7 @@ export class TypingController {
   private rollbackPendingInsert(): Promise<void> {
     return this.run(async () => {
       const offset = this.doc.selection.start;
-      await this.doc.cancelEditGroup();
+      const cancelled = await this.doc.cancelEditGroup();
       // The document has closed the group; this has to agree, or the next
       // `openGroup` skips `beginEditGroup` (it still thinks a group is open)
       // and the following `closeGroup` takes the document's group depth below
@@ -886,6 +904,9 @@ export class TypingController {
       this.groupOpen = false;
       this.pendingInsertOffset = undefined;
       this.nibbleIndex = 0;
+      // Another window's tool closed the group before its own step: the byte is a step already,
+      // Undo's to take back, as one left by a caret move is.
+      if (!cancelled) return;
       this.options.onEdit?.({ kind: "delete", start: offset, end: offset + 1 });
     });
   }

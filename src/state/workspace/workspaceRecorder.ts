@@ -1,3 +1,4 @@
+import { L } from "@/core/localization/localization";
 import type { Segmentation } from "@/core/segments/segmentation";
 import type { RecordedAct } from "@/core/session/sessionActs";
 import { partitionFrom } from "@/core/session/sessionCuts";
@@ -15,16 +16,20 @@ import {
   type SurfaceState,
   type TabState,
   type ToolState,
+  tabAllPanes,
+  tabKeptFiles,
   type UndoActState,
   WORKSPACE_VERSION,
   type Workspace,
   workspaceIsEmpty,
 } from "@/core/workspace/workspace";
+import { desktopWorkspace } from "@/platform/desktop/desktopWindows";
 import type { OpenedFile } from "@/platform/files/openedFile";
 import type { ProjectFolder } from "@/platform/files/projectFolder";
 import { actFrom, operate } from "@/platform/sessions/sessionOperations";
 import { BYTES_PER_ROW } from "@/render/hexGrid/hexLayout";
 import { agentAnnotationStore } from "@/state/agent/agentAnnotationStore";
+import { codeScreenRecord, tabCodeScreen } from "@/state/codeScreen";
 import { mapOn, minimapStore } from "@/state/minimapStore";
 import {
   PANE_IDS,
@@ -46,6 +51,7 @@ import { sessionOn, toolController } from "@/state/toolController";
 import { nameThisWorkspace, whoseIs } from "@/state/workspace/parentLinks";
 import { partCodecState } from "@/state/workspace/partCodecState";
 import { currentProject, switchToProject } from "@/state/workspace/projectRecords";
+import type { WorkspaceCarry } from "@/state/workspace/workspaceCarry";
 import { workspaceId } from "@/state/workspace/workspaceIdentity";
 import {
   readWorkspaceRecord,
@@ -53,7 +59,13 @@ import {
   removeWorkspaceRecord,
   writeWorkspaceRecord,
 } from "@/state/workspace/workspaceRecords";
-import { keptJoinsOf, notesPanelIsUp, paneState, workspaceStore } from "@/state/workspaceStore";
+import {
+  isCatalogueCode,
+  keptJoinsOf,
+  notesPanelIsUp,
+  paneState,
+  workspaceStore,
+} from "@/state/workspaceStore";
 import { toolById } from "@/tools/registry";
 import { scrollLink } from "@/ui/pane/scrollLink";
 
@@ -92,10 +104,150 @@ export function pauseWorkspaceRecorder(on: boolean): void {
   paused = on;
 }
 
-/** The record holds a workspace waiting for its files; an empty tab must not replace it. */
-export function keepWaitingWorkspace(on: boolean): void {
+/** Whether the recorder is held still now: a snapshot asked for writes nothing. */
+export const workspaceRecorderPaused = (): boolean => paused;
+
+/**
+ * What waits for the click, and where its kept files lie: `at`, the place the tab is recorded in —
+ * where the restore found them, then each project the app was saved as since, once the shell has
+ * said it holds it (`waitingSaved`) — and `copies`, the projects they were copied into by a save
+ * that has not said so yet, by their folder's key.
+ */
+let waitingFor:
+  | {
+      readonly workspace: Workspace;
+      at: KeptContentClient | undefined;
+      readonly copies: Map<string, KeptContentClient>;
+    }
+  | undefined;
+
+/** A kept folder's key: which place it is. */
+const placeOf = (keeper: KeptContentClient): string =>
+  keeper.folder.kind === "session"
+    ? `session:${keeper.folder.workspace}`
+    : `project:${keeper.folder.project}`;
+
+/** The key of the place this window records into now. */
+const placeNow = (): string => {
+  const project = currentProject();
+  return project === undefined ? `session:${workspaceId()}` : `project:${project.id}`;
+};
+
+/**
+ * The record holds a workspace waiting for its files; an empty tab must not replace it. `held` is
+ * what waits, and the keeper its kept files are read through.
+ */
+export function keepWaitingWorkspace(
+  on: boolean,
+  held?: { readonly workspace: Workspace; readonly keeper: KeptContentClient | undefined }
+): void {
   keepsWaiting = on;
+  if (!on) waitingFor = undefined;
+  else if (held !== undefined) {
+    waitingFor = { workspace: held.workspace, at: held.keeper, copies: new Map() };
+  }
+  tellRestoring();
 }
+
+/**
+ * The keeper the workspace that waits reads its kept files through now: the place recorded into
+ * now, where they lie — a project they were copied into, or the place they were recorded in
+ * before — else that place; `found`, the restore's, when nothing waits.
+ */
+export function waitingKeeper(found: KeptContentClient | undefined): KeptContentClient | undefined {
+  const held = waitingFor;
+  if (held === undefined) return found;
+  const here = placeNow();
+  return held.copies.get(here) ?? held.at;
+}
+
+/**
+ * The shell holds the project the app was saved as: what waits is recorded there now, and the
+ * place it lay in before — a session discarded, a project no longer open — is not read again.
+ */
+export function waitingSaved(): void {
+  const held = waitingFor;
+  const copy = held?.copies.get(placeNow());
+  if (held === undefined || copy === undefined) return;
+  held.at = copy;
+  held.copies.clear();
+}
+
+/**
+ * Whether a restore is putting the record back now.
+ *
+ * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.isRestoring
+ * @upstream-differs each tab's page restores its own record and says so here; the shell takes them
+ *   together as one restore while any of them runs (`restoreEpisode` in `desktop/windows.cjs`)
+ */
+let restoreRunning = false;
+
+/** A restore begins or ends. */
+export function noteRestoreRunning(on: boolean): void {
+  restoreRunning = on;
+  tellRestoring();
+}
+
+/**
+ * Tells the shell whether the tab's record is still being restored — by a restore running, or
+ * waiting for the person's click: closed then, the tab's record is kept whole, for the next launch
+ * to restore, rather than forgotten or emptied of what had not come back yet.
+ */
+function tellRestoring(): void {
+  desktopWorkspace()?.restoring?.(
+    workspaceId(),
+    restoreRunning || keepsWaiting,
+    keepsWaiting && !restoreRunning
+  );
+}
+
+/**
+ * What the last restore could not open, written with every snapshot until the person forgets it
+ * (`WorkspaceCarry`).
+ *
+ * @upstream ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.carry
+ */
+let carry: WorkspaceCarry | undefined;
+
+/**
+ * What the restore could not open, carried from now on; nothing when everything opened. The shell
+ * is told whether the window carries anything: a tab that does is not forgotten when it closes.
+ */
+export function carryUnopened(next: WorkspaceCarry | undefined): void {
+  carry = next === undefined || next.isEmpty ? undefined : next;
+  desktopWorkspace()?.carries?.(workspaceId(), carry !== undefined);
+}
+
+/**
+ * **Forget What Did Not Open** in the restore's warning: the next snapshot no longer writes it, and
+ * the kept files it was read from go with it.
+ *
+ * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.reportRestoreIssues
+ */
+export function forgetWhatDidNotOpen(): void {
+  carryUnopened(undefined);
+}
+
+/** The pane of this window that holds `session` now, wherever it has moved. */
+function paneHolding(session: string): PaneId | undefined {
+  const { panes, parts } = workspaceStore.getSnapshot();
+  for (const slot of PANE_IDS) if (panes[slot]?.document.id === session) return slot;
+  for (const [id, part] of Object.entries(parts)) {
+    if (part?.document.id === session) return id as PaneId;
+  }
+  return undefined;
+}
+
+/** What the last switch let go, until the shell says the switch held (`letGoForGood`). */
+let carryLetGo: WorkspaceCarry | undefined;
+
+/** The switch held: what it let go is gone for good. */
+export function letGoForGood(): void {
+  carryLetGo = undefined;
+}
+
+/** What is carried now, for a test. */
+export const carriedForTesting = (): WorkspaceCarry | undefined => carry;
 
 /**
  * The tab as it stands, and the handles of its files.
@@ -118,6 +270,17 @@ export async function snapshotWorkspace(keeper?: KeptContentClient): Promise<{
     new Set(PANE_IDS.filter((_, index) => panes[index] !== undefined)),
     keeper
   );
+  // The tab's code screen as it stands, while the tab shows it; else, but in a comparison, the
+  // record a screen that could not come back is held by.
+  // @upstream ByteRipperApp/Window/MainViewController+CodeScreen.swift#MainViewController.currentCodeScreen
+  // @upstream ByteRipperApp/Workspace/MainViewController+Workspace.swift#MainViewController.heldCode
+  const first = paneState("a")?.code;
+  const tabCode =
+    tabCodeScreen(state.panes) === "a"
+      ? codeScreenRecord(first)
+      : first?.kind === "held" && panes[0] !== undefined && panes[1] === undefined
+        ? first.record
+        : undefined;
   const tab: TabState = {
     panes,
     activePane: state.activePane === "b" ? 1 : 0,
@@ -125,14 +288,30 @@ export async function snapshotWorkspace(keeper?: KeptContentClient): Promise<{
     surface: surfaceSnapshot(WORKSPACE_SURFACE),
     fragments,
     ...(expandedFragment === undefined ? {} : { expandedFragment }),
+    // File A as a code screen — a Code panel let go on it — comes back as one.
+    ...(tabCode === undefined ? {} : { code: tabCode }),
   };
   // The Annotations panel, while its pill is in the dock: whether it was up, and the cards chosen.
   const notes: NotesState | undefined =
     state.notesPanel === undefined
       ? undefined
       : { isUp: notesPanelIsUp(state), selected: [...agentAnnotationStore.getSnapshot().chosen] };
+  // What the last restore could not open, and the kept files it is read from.
+  // @upstream ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.snapshot
+  const carried = carry;
+  let unopened: TabState[] | undefined;
+  if (carried !== undefined && !carried.isEmpty) {
+    unopened = carried.states(paneHolding);
+    Object.assign(handles, carried.handles);
+    await keeper?.hold(carried.keptFiles);
+  }
   return {
-    workspace: { version: WORKSPACE_VERSION, tab, ...(notes === undefined ? {} : { notes }) },
+    workspace: {
+      version: WORKSPACE_VERSION,
+      tab,
+      ...(notes === undefined ? {} : { notes }),
+      ...(unopened === undefined ? {} : { unopened }),
+    },
     handles,
   };
 }
@@ -206,14 +385,20 @@ async function fragmentsSnapshot(
           name: part.name,
           size: document.size,
           dirty: document.isDirty,
+          // @upstream ByteRipperApp/Workspace/ContentKeeper.swift#ContentKeeper.stamp
+          ...(part.readOnly === true ? { readOnly: true as const } : {}),
         },
       };
     }
     if (state.dock.expanded === panel) expandedFragment = fragments.length;
     written.add(pane);
+    // A Code panel comes back as one: its analysis and place, or the record it could not show.
+    // @upstream ByteRipperApp/Workspace/MainViewController+Workspace.swift#MainViewController.workspaceTab
+    const code = codeScreenRecord(part.code);
     fragments.push({
       pane: { id: pane, document: source, ...positionOf(pane) },
       surface: surfaceSnapshot(surfaceOf(pane)),
+      ...(code === undefined ? {} : { code }),
     });
   }
   return { fragments, expandedFragment };
@@ -254,7 +439,17 @@ async function partOriginOf(
     size: held.document.size,
     ...(content === undefined
       ? {}
-      : { edits: { content, name: held.name, size: held.document.size, dirty: true } }),
+      : {
+          edits: {
+            content,
+            name: held.name,
+            size: held.document.size,
+            dirty: true,
+            // @upstream ByteRipperApp/Workspace/ContentKeeper.swift#ContentKeeper.stamp
+            ...(held.readOnly === true ? { readOnly: true as const } : {}),
+          },
+        }),
+    ...(origin.wasPutBack ? { putBack: true } : {}),
   };
 }
 
@@ -440,6 +635,8 @@ async function paneSnapshot(
             name: pane.name,
             size: document.size,
             dirty: document.isDirty,
+            // Bytes nobody is to change come back the same (G162).
+            ...(pane.readOnly === true ? { readOnly: true as const } : {}),
           },
         }
       : {
@@ -447,6 +644,8 @@ async function paneSnapshot(
           file: await keptStamp(stampOf(file, slot, handles), kept, file, keeper),
         },
     ...(!pane.untitled && kept !== undefined ? { kept } : {}),
+    // Written either way: a record without it is one from before it, read by the joins it keeps.
+    ...(pane.untitled ? {} : { joined: pane.joined === true }),
     ...(undo === undefined ? {} : { undo }),
     ...(segments === undefined ? {} : { segments }),
     selectionStart: start,
@@ -534,11 +733,51 @@ export function paneRecord(slot: SlotId): Promise<PaneState | undefined> {
  *
  * @upstream ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.record
  */
-export async function recordWorkspace(leaving = false): Promise<boolean> {
-  if (paused) return false;
+export function recordWorkspace(leaving = false): Promise<boolean> {
+  // One at a time, as upstream's main thread records: a snapshot begun while another is being
+  // committed would clear what the keeper names before that commit, and the commit would remove
+  // the files only the later snapshot names — a carried file's among them. A record asked for
+  // while the tab is left still gets written, after the one before it.
+  const turn = recordingTurn.then(() => recordOnce(leaving));
+  recordingTurn = turn.catch(() => undefined);
+  return turn;
+}
+
+/** The record being written now, which the next one waits for. */
+let recordingTurn: Promise<unknown> = Promise.resolve();
+
+/** The shell closes this tab: what is left of its record is the shell's to settle. */
+let going = false;
+
+/**
+ * The shell is closing this tab — or, with nothing, its own `beforeunload` kept it: nothing is
+ * recorded from now on, the page's own last word (`pagehide`) included, which would write the
+ * record anew after the shell had it forgotten or emptied. Settles once what was being recorded is
+ * through.
+ *
+ * @web-only a tab here writes a record of its own, where upstream's next snapshot leaves it out
+ */
+export async function leaveWorkspace(on: boolean): Promise<void> {
+  going = on;
+  await recordingTurn;
+}
+
+async function recordOnce(leaving: boolean): Promise<boolean> {
+  if (paused || going) return false;
+  if (isLeftOutOfWorkspace()) {
+    // Written afresh once it holds anything else: the shell names it nowhere until then, and what
+    // its keeper wrote into a project goes from there.
+    lastWritten = undefined;
+    void projectKeeper?.keeper.forget();
+    projectKeeper = undefined;
+    return true;
+  }
   const project = currentProject();
-  // A project waiting for a click to reach its files is not written over with the empty tab.
-  if (project !== undefined) return keepsWaiting ? false : recordProject(project);
+  // A project waiting for a click to reach its files is not written over with the empty tab; a
+  // new project is given what waits.
+  if (project !== undefined) {
+    return keepsWaiting ? recordWaitingInto(project) : recordProject(project);
+  }
   // Neither written nor deleted when it is a newer build's.
   if (!keepsSession()) return false;
   // Where the host cannot keep content — no disk it can write — the record goes without it.
@@ -550,7 +789,7 @@ export async function recordWorkspace(leaving = false): Promise<boolean> {
   if (keepsWaiting) {
     if (workspaceIsEmpty(workspace)) return false;
     // A file opened by hand: the workspace that was waiting is given up for this one.
-    keepsWaiting = false;
+    keepWaitingWorkspace(false);
   }
   const id = workspaceId();
   const text = JSON.stringify(workspace);
@@ -564,6 +803,19 @@ export async function recordWorkspace(leaving = false): Promise<boolean> {
   else await keeper.commit(workspace, record, shownSessions()).catch(() => undefined);
   return true;
 }
+
+/**
+ * Whether this tab is left out of the session and of a project's file: a module of the analysis
+ * server's catalogue and nothing else, read from the server and not kept. A tab that carries what
+ * a restore could not open, or waits for a click, is recorded still.
+ *
+ * @upstream ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.snapshot
+ * @upstream-differs upstream's carry is the app's; here it is a window's record, which is to stay
+ */
+export const isLeftOutOfWorkspace = (): boolean =>
+  !keepsWaiting &&
+  (carry === undefined || carry.isEmpty) &&
+  isCatalogueCode(workspaceStore.getSnapshot());
 
 /**
  * The keeper of the session's content, in the origin-private file system — one per workspace id;
@@ -584,7 +836,8 @@ let session: { readonly id: string; readonly keeper: KeptContentClient } | undef
 /**
  * Writes the window into the open project — always, whatever the switch says: it is a folder the
  * person made to keep. The shell writes the project's file from every window's record and says
- * which project a launch opens again. Answers whether the window was recorded.
+ * which project a launch opens again. Answers whether the window was recorded; where a kept file
+ * could not be written it was not, and the shell is asked whether the project is open at all.
  *
  * @upstream ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.record
  * @upstream ByteRipperApp/Workspace/ContentKeeper.swift#ContentKeeper.isProject
@@ -602,18 +855,100 @@ async function recordProject(project: {
   const keeper = projectKeeper.keeper;
   await keeper.beginSnapshot();
   const { workspace } = await snapshotWorkspace(keeper);
+  let recorded = false;
   try {
     await keeper.commit(
       workspace,
       async (filled) => {
         await project.folder.write(filled);
+        recorded = true;
       },
       shownSessions()
     );
   } catch {
+    recorded = false;
+  }
+  if (!recorded) await project.folder.askWhetherOpen().catch(() => undefined);
+  return recorded;
+}
+
+/**
+ * A workspace waiting for the person's click, recorded into `project` as it waits: its kept files
+ * copied there from the place the tab is recorded in, every one of them or none, and the click
+ * reads them there. Nothing is copied or written where they lie already: the place the tab is
+ * recorded in, which holds it as it waits — returned to by a save that went back — and the project
+ * this save has copied them into.
+ *
+ * @web-only Save as Project while a tab waits for its click: upstream's restore asks for nothing
+ */
+async function recordWaitingInto(project: {
+  readonly id: string;
+  readonly folder: ProjectFolder;
+}): Promise<boolean> {
+  const held = waitingFor;
+  const from = held?.at;
+  const keeper = currentKeeper();
+  if (held === undefined || from === undefined || keeper === undefined) return false;
+  const here = placeOf(keeper);
+  if (here === placeOf(from) || held.copies.has(here)) return false;
+  const { workspace } = held;
+  const tabs = [workspace.tab, ...(workspace.unopened ?? [])];
+  const files = new Set(tabs.flatMap(tabKeptFiles));
+  try {
+    const absent = await from.copyFiles(keeper.folder, files, true);
+    if (absent.length > 0) {
+      waitingLack = lackOf(tabs, absent);
+      return false;
+    }
+    await project.folder.write(workspace);
+    await project.folder.kept.removeExcept(files);
+  } catch {
+    await project.folder.askWhetherOpen().catch(() => undefined);
     return false;
   }
+  held.copies.set(here, keeper);
+  waitingLack = undefined;
   return true;
+}
+
+/**
+ * What the workspace waiting for its click could not be recorded without, the last time it could
+ * not: the tab's files, named as it names them, and the document whose kept content is no longer
+ * there — for the save to say which tab and which file (G147).
+ *
+ * @web-only Save as Project while a tab waits for its click: upstream's restore asks for nothing
+ */
+export interface WaitingLack {
+  readonly tab: readonly string[];
+  readonly file: string;
+}
+
+let waitingLack: WaitingLack | undefined;
+
+/** What the waiting workspace lacked when it last could not be recorded, said once. */
+export function takeWaitingLack(): WaitingLack | undefined {
+  const lack = waitingLack;
+  waitingLack = undefined;
+  return lack;
+}
+
+/** The tab and the document the first of `absent` belongs to. */
+function lackOf(tabs: readonly TabState[], absent: readonly string[]): WaitingLack {
+  const name = (pane: PaneState): string => {
+    const { document } = pane;
+    if (document.kind === "file") return document.file.name;
+    if (document.kind === "part") return document.part.name;
+    return document.untitled.name ?? L("Untitled");
+  };
+  for (const tab of tabs) {
+    const pane = tabAllPanes(tab).find((one) =>
+      tabKeptFiles({ ...tab, panes: [one, undefined], fragments: [] }).some((file) =>
+        absent.includes(file)
+      )
+    );
+    if (pane !== undefined) return { tab: tabAllPanes(tab).map(name), file: name(pane) };
+  }
+  return { tab: [], file: absent[0] ?? "" };
 }
 
 /**
@@ -643,7 +978,25 @@ export function currentKeeper(): KeptContentClient | undefined {
  *
  * @upstream ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.switchTo
  */
-export function recordInto(project: { id: string; folder: ProjectFolder } | undefined): void {
+export function recordInto(
+  project: { id: string; folder: ProjectFolder } | undefined,
+  back = false
+): void {
+  // @upstream ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.switchTo
+  // A switch back from one that did not hold — a project that could not be written — takes back
+  // what that switch let go, before anything is recorded where it was kept.
+  // @upstream-differs upstream has no way back from a project that was not written
+  if (back) {
+    const was = carryLetGo;
+    carryLetGo = undefined;
+    carryUnopened(was);
+    // What a workspace that waits was copied into by the save that did not hold is not read: it
+    // goes on lying where it was recorded.
+    waitingFor?.copies.clear();
+  } else {
+    carryLetGo = carry;
+    if (carry !== undefined) carryUnopened(undefined);
+  }
   void projectKeeper?.keeper.forget();
   projectKeeper = undefined;
   switchToProject(project);
@@ -762,6 +1115,7 @@ export const readOwnWorkspace = () => readWorkspaceRecord(workspaceId());
  */
 export function workspaceHolds(document: SessionView): boolean {
   if (paused || keepsWaiting) return false;
+  if (isLeftOutOfWorkspace()) return false;
   // A project holds what it has written whatever the switch says.
   if (currentProject() === undefined && !keepsSession()) return false;
   return currentKeeper()?.holdsCurrentBytes(document) === true;

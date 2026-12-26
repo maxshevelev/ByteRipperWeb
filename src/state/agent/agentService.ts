@@ -1,3 +1,4 @@
+import { type AgentAccess, accessTools } from "@/core/agent/agentAccess";
 import type { AgentArguments } from "@/core/agent/agentArguments";
 import type { RelayCommand } from "@/core/agent/agentClientConfiguration";
 import type { AgentConnection } from "@/core/agent/agentConnection";
@@ -26,6 +27,7 @@ import {
 import { isObject } from "@/core/agent/json";
 import type { AgentClient } from "@/core/analytics/analyticsEvent";
 import { type AgentBridge, agentBridge } from "@/platform/desktop/agentBridge";
+import { codeAnalysisBridge } from "@/platform/desktop/codeAnalysisBridge";
 import { desktopOwnWindows, ownWindowKind } from "@/platform/desktop/desktopWindows";
 import { AgentAnnotationTools } from "@/state/agent/agentAnnotationTools";
 import {
@@ -35,6 +37,7 @@ import {
   memoryChoicesMiB,
   snapped,
 } from "@/state/agent/agentBackgroundDocuments";
+import { AgentCodeTools } from "@/state/agent/agentCodeTools";
 import { AgentDesk } from "@/state/agent/agentDesk";
 import { AgentDiffTools, placeJson } from "@/state/agent/agentDiffTools";
 import { AgentDumpTools } from "@/state/agent/agentDumpTools";
@@ -43,6 +46,8 @@ import { AgentFindTools } from "@/state/agent/agentFindTools";
 import { AgentHostTools } from "@/state/agent/agentHostTools";
 import { AgentModuleTools } from "@/state/agent/agentModuleTools";
 import { AgentRefsTools } from "@/state/agent/agentRefsTools";
+import { setAnnotationPlaces } from "@/state/agent/annotationWindows";
+import { codeAnalysisStore } from "@/state/codeAnalysisStore";
 import {
   loadAgentSettings,
   onSettingsFromOtherWindows,
@@ -63,6 +68,7 @@ import {
 } from "@/state/workspaceStore";
 import { TOOLS } from "@/tools/registry";
 import type { ToolModule } from "@/tools/toolModule";
+import { setCodeNotes } from "@/ui/code/codeScreenWiring";
 import { appVersionText } from "@/ui/shell/appVersion";
 
 /**
@@ -240,6 +246,14 @@ export class AgentService {
   /** @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.refsTools */
   readonly refsTools: AgentRefsTools;
   readonly moduleTools: AgentModuleTools;
+  /**
+   * A module's stored code analysis: what to read, and which modules of a dump have one.
+   *
+   * @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.codeTools
+   * @upstream-differs none in the browser, which reads no code analyses: only the desktop shell has
+   * a code-analysis client
+   */
+  readonly codeTools: AgentCodeTools | undefined;
   private bridge: AgentBridge | undefined;
   /**
    * The service, where this page is the whole of it; in the desktop shell the main process holds
@@ -260,15 +274,18 @@ export class AgentService {
   /** @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.init */
   constructor(
     bridge: AgentBridge | undefined = agentBridge(),
-    modules: () => readonly ToolModule[] = () => TOOLS
+    modules: () => readonly ToolModule[] = () => TOOLS,
+    readsCode: boolean = codeAnalysisBridge() !== undefined
   ) {
     this.bridge = bridge;
     this.modules = modules;
+    this.codeTools = readsCode ? new AgentCodeTools(this.desk) : undefined;
     this.hostTools = new AgentHostTools(this.desk);
 
     this.dumpTools = new AgentDumpTools(this.desk, () => this.bridge);
-    this.annotationTools = new AgentAnnotationTools(this.desk, this.dumpTools);
-    this.dumpTools.toolNamed = (name) => this.allTools().find((tool) => tool.name === name);
+    this.annotationTools = new AgentAnnotationTools(this.desk, this.dumpTools, this.codeTools);
+    this.dumpTools.toolNamed = (name) =>
+      accessTools(this.access(), this.allTools()).find((tool) => tool.name === name);
     this.editTools = new AgentEditTools(this.desk);
     this.editTools.isAllowed = () => this.store.getSnapshot().editsAllowed;
     this.moduleTools = new AgentModuleTools(this.desk, modules);
@@ -289,15 +306,17 @@ export class AgentService {
 
   /**
    * Where this page stands to the service (D7d). In the desktop shell the service is the main
-   * process's: a window of the workspace runs the calls it is sent against its own documents, and
-   * one of the app's own pages — the Agent tab, the annotations, the help — only shows what the
-   * service says. A page outside the shell, a test's, is all of it at once.
+   * process's: a window of the workspace runs the calls it is sent against its own documents — the
+   * Analysis Server's tab among them, against the modules opened from the catalogue in its dock
+   * (11h) — and one of the app's own pages — the Agent tab, the annotations, the help — only shows
+   * what the service says. A page outside the shell, a test's, is all of it at once.
    *
    * @web-only upstream's service and documents are in one process
    */
   get role(): "runner" | "view" | "whole" {
     if (this.bridge?.service === undefined) return "whole";
-    return ownWindowKind() === undefined ? "runner" : "view";
+    const own = ownWindowKind();
+    return own === undefined || own === "analysisServer" ? "runner" : "view";
   }
 
   /**
@@ -320,11 +339,44 @@ export class AgentService {
   }
 
   /**
-   * Every tool, in the order `tools/list` gives them, with where it comes from and what it does —
-   * what the Agent window's Tools page lists. Built once: the tools do not change while the app
-   * runs.
+   * What the tools of the code are listed by: the account's level on the analysis server, as the
+   * shell last told this page; before it has, that it is not known. Everything where there is no
+   * shell to say, as in a test.
+   *
+   * @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.access
+   */
+  private access(): AgentAccess {
+    const { available, status } = codeAnalysisStore.getSnapshot();
+    if (!available) return { kind: "earlier" };
+    return status?.agentAccess ?? { kind: "unknown" };
+  }
+
+  /**
+   * The tools an agent is given, in the order `tools/list` gives them, with where each comes from
+   * and what it does — what the Agent window's Tools page lists.
    *
    * @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.catalogue
+   * @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.listed
+   */
+  listed(): readonly AgentToolEntry[] {
+    const all = this.catalogue();
+    const given = new Map(
+      accessTools(
+        this.access(),
+        all.map((entry) => entry.tool)
+      ).map((tool) => [tool.name, tool])
+    );
+    return all.flatMap((entry) => {
+      const tool = given.get(entry.tool.name);
+      return tool === undefined ? [] : [{ ...entry, tool }];
+    });
+  }
+
+  /**
+   * Every tool this build has, whatever the account may use. Built once: the tools do not change
+   * while the app runs.
+   *
+   * @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.everyTool
    */
   catalogue(): readonly AgentToolEntry[] {
     if (this.builtCatalogue !== undefined) return this.builtCatalogue;
@@ -338,6 +390,7 @@ export class AgentService {
       ...entries(this.dumpTools.tools(), HOST_GROUPS.dumps),
       ...entries(this.diffTools.tools(), HOST_GROUPS.comparison),
       ...entries([...this.findTools.tools(), ...this.refsTools.tools()], HOST_GROUPS.search),
+      ...entries(this.codeTools?.tools() ?? [], HOST_GROUPS.panels),
       ...entries(this.editTools.tools(), HOST_GROUPS.edits),
     ];
     // A module's tools under the module; its edits are edits.
@@ -810,3 +863,10 @@ export class AgentService {
  * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.agentService
  */
 export const agentService = new AgentService();
+
+// The windows find an annotation's place and show it, and the Code panel puts a note on its code,
+// through the page's one service (G150).
+setAnnotationPlaces(agentService.annotationTools);
+setCodeNotes((title, note, location, pane, name) =>
+  agentService.annotationTools.addCodeNote(title, note, location, pane, name)
+);

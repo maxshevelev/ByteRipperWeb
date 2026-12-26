@@ -2,7 +2,6 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from
 import { type Bookmark, rowContaining } from "@/core/bookmarks/bookmarkStore";
 import { BYTES_PER_ROW } from "@/core/document/rowWidth";
 import { TOPIC, topicLink } from "@/core/help/helpIds";
-import { bareHexNumber } from "@/core/hexText/hexText";
 import { L } from "@/core/localization/localization";
 import type { SessionView } from "@/core/session/sessionView";
 import { hexAddress } from "@/core/text/hexText";
@@ -192,9 +191,7 @@ export function GoToDialog({
       ? evaluation.reason === "incomplete" && !acted
         ? undefined
         : (addressProblemMessage(text) ?? L("Invalid offset — use hex with 0x prefix or decimal."))
-      : evaluation.value > fileSize
-        ? L("This file ends at 0x%1$@.", bareHexNumber(fileSize))
-        : undefined;
+      : undefined;
   const target = evaluation.ok && problem === undefined ? evaluation.value : undefined;
   /** The sum read back, on the message's line while there is no message. */
   const breakdown = problem === undefined ? addressBreakdown(text) : undefined;
@@ -352,7 +349,7 @@ export function GoToDialog({
    * file the marks are about. Saying so is the point — an empty list would read
    * as "you have not made any", which is a different thing entirely.
    *
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.bookmarksUnavailableMessage
+   * @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.bookmarksUnavailableMessage
    */
   const unavailable = bookmarksUnavailable(pane);
 

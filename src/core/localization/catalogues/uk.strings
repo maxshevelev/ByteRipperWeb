@@ -128,6 +128,7 @@
 "Already a favourite, as “%1$@”." = "Уже є у вибраному під іменем «%1$@».";
 "Also the shortcut of %1$@. Only %2$@ responds to it." = "Призначено також команді %1$@. Спрацьовує лише %2$@.";
 "Analyzing the ME firmware…" = "Аналіз прошивки ME…";
+"Append" = "Дописати в кінець";
 "Apple ROM information" = "Відомості про ROM Apple";
 "Append at End" = "Дописати в кінець";
 "Append File…" = "Дописати файл у кінець…";
@@ -525,6 +526,7 @@
 "Drop files here" = "Перетягніть файли сюди";
 "Duplicate" = "Дублювати";
 "Duplicate Here" = "Дублювати сюди";
+"Duplicated %1$@ as %2$@. Size: %3$@." = "Створено копію %1$@ з іменем %2$@. Розмір: %3$@.";
 "Edit" = "Змінити";
 "Edit Bookmark…" = "Змінити закладку…";
 "menu|Edit" = "Редагування";
@@ -677,6 +679,8 @@
 "It writes at 0x%1$@ inside a %2$@: the hash the firmware checks it against no longer matches." = "Запис за адресою 0x%1$@ змінює діапазон %2$@: хеш, за яким прошивка його перевіряє, більше не збігається.";
 "Its bytes there are no longer the ones this part was opened from. Updating overwrites those changes with this part's bytes." = "Байти в цьому місці вже не ті, з яких відкрито фрагмент. Запис замінить ці зміни байтами фрагмента.";
 "JEDEC ID" = "JEDEC ID";
+"Join with unsaved changes?" = "Об’єднати з незбереженими змінами?";
+"Join “%1$@” to itself?" = "Об’єднати «%1$@» із самим собою?";
 "Keep" = "Залишити";
 "Keep All Mine" = "Залишити всі локальні";
 "Keep All Theirs" = "Залишити всі з бібліотеки";
@@ -740,6 +744,7 @@
 "Close “%1$@”" = "Закрити «%1$@»";
 "Open in New Tab" = "Відкрити в новій вкладці";
 "Your own shortcuts, based on %1$@. A shortcut you changed is shown in bold." = "Користувацькі сполучення на основі профілю «%1$@». Змінені сполучення виділено напівжирним.";
+"“%1$@” is %2$@ bytes. A tool can be handed at most %3$@ bytes." = "Розмір «%1$@» у байтах: %2$@. Інструменту можна передати не більше ніж %3$@ Б.";
 "“%1$@” is already open" = "Файл «%1$@» уже відкрито";
 "A file is open in one place at a time, so it cannot be opened here as well. Show it where it is, or move that pane into this window." = "Файл можна відкрити лише в одному місці, тому відкрити його ще й тут не вдасться. Покажіть його там, де він відкритий, або перенесіть ту файлову панель у це вікно.";
 "Show in Its Window" = "Показати в його вікні";
@@ -983,6 +988,7 @@
 "Text Decoding" = "Декодування тексту";
 "That entry is no longer in the table." = "Цього запису в таблиці вже немає.";
 "That file does not start with an Intel microcode header." = "Цей файл не починається із заголовка мікрокоду Intel.";
+"That file is too large" = "Файл завеликий";
 "That microcode's checksum does not add up — its dwords should sum to zero." = "Контрольна сума цього мікрокоду не сходиться — сума всіх його dword має дорівнювати нулю.";
 "That page has not been written yet." = "Цю сторінку ще не написано.";
 "That pattern cannot be read as %1$@." = "Цей шаблон не можна прочитати як %1$@.";
@@ -1023,6 +1029,14 @@
 "The Top Swap backup at %1$@ has no FIT where its pointer leads" = "У резервній копії Top Swap за адресою %1$@ вказівник не веде до таблиці FIT";
 "The Top Swap backup at %1$@ holds the same FIT, but other bytes of the block differ, so microcode changes are refused until the copies agree" = "Резервна копія Top Swap за адресою %1$@ містить таку саму FIT, але інші байти блока відрізняються. Змінювати мікрокод заборонено, доки копії не збігатимуться";
 "The Top Swap backup at 0x%1$@ got the same change." = "Таку саму зміну внесено в резервну копію Top Swap за адресою 0x%1$@.";
+"Added %1$@ at %2$@." = "Додано: %1$@ за адресою %2$@.";
+"Replaced %1$@ — revision %2$@ — at %3$@." = "Замінено: %1$@ — ревізія %2$@ — за адресою %3$@.";
+"Replaced %1$@ — revision %2$@ — at %3$@, and 1 microcode behind it moved to suit the new size." = "Замінено: %1$@ — ревізія %2$@ — за адресою %3$@. Один мікрокод після нього зсунуто відповідно до нового розміру.";
+"Replaced %1$@ — revision %2$@ — at %3$@, and %4$@ microcodes behind it moved to suit the new size." = "Замінено: %1$@ — ревізія %2$@ — за адресою %3$@. Мікрокодів після нього зсунуто відповідно до нового розміру: %4$@.";
+"Entry %1$@ and its component are gone" = "Запис %1$@ і його компонент видалено";
+"1 microcode moved up and the rows now point there" = "один мікрокод зсунуто до початку, рядки таблиці вказують на нову адресу";
+"%1$@ microcodes moved up and the rows now point there" = "мікрокодів зсунуто до початку: %1$@, рядки таблиці вказують на нові адреси";
+"0x%1$@ bytes erased at the end of the run" = "стерто байтів у кінці послідовності: 0x%1$@";
 "The Top Swap backup's FIT at %1$@ is not the same as this one" = "FIT резервної копії Top Swap за адресою %1$@ не збігається із цією";
 "The words change at once — there is no relaunch, because reloading the page would ask you to open every dump again. The help is translated with the rest, and a page that has not been translated yet is shown in English rather than left blank." = "Мова змінюється одразу, без перезапуску: перезавантаження сторінки змусило б відкривати кожен дамп заново. Довідку перекладено разом з рештою інтерфейсу, а сторінки, яких ще не перекладено, показано англійською.";
 "Their version" = "Версію з бібліотеки";
@@ -1033,6 +1047,7 @@
 "There is nothing to open here." = "Тут немає що відкривати.";
 "These files will be replaced:" = "Ці файли буде замінено:";
 "This cannot be put back" = "Це неможливо записати назад";
+"This doubles the content: the same bytes twice, one copy after the other." = "Вміст подвоїться: ті самі байти йтимуть двічі, одна копія за іншою.";
 "This dump has a segment that came from %1$@, and writing there would replace the file that segment is measured against. Choose another folder." = "У цьому дампі є сегмент, узятий із %1$@. Якщо записати дані туди, буде замінено файл, з яким порівнюється цей сегмент. Виберіть іншу папку.";
 "This dump has a segment that came from %1$@, and writing there would replace the file that segment is measured against. Choose another name." = "У цьому дампі є сегмент, узятий із %1$@. Якщо записати дані туди, буде замінено файл, з яким порівнюється цей сегмент. Виберіть інше ім’я.";
 "This dump has segments that came from %1$@, and writing there would replace the files those segments are measured against. Choose another folder." = "У цьому дампі є сегменти, узяті з %1$@. Якщо записати дані туди, буде замінено файли, з якими порівнюються ці сегменти. Виберіть іншу папку.";
@@ -1098,6 +1113,7 @@
 "“%1$@” cannot be written in %2$@." = "Рядок «%1$@» неможливо записати в кодуванні %2$@.";
 "“%1$@” changed" = "Файл «%1$@» змінився";
 "“%1$@” has changed in %2$@" = "Фрагмент «%1$@» змінився в %2$@";
+"“%1$@” has unsaved changes. They will be included in the joined image; the file on disk keeps its saved bytes." = "У «%1$@» є незбережені зміни. Вони ввійдуть до об’єднаного образу; файл на диску залишиться таким, яким його збережено.";
 "“%1$@” is a segment's source" = "«%1$@» — джерело сегмента";
 "“%1$@” is no longer open, so there is nothing to put “%2$@” back into." = "Файл «%1$@» уже закрито, тому «%2$@» немає куди записати.";
 "“%1$@” is not hex — use pairs like DE AD BE EF." = "«%1$@» не є шістнадцятковим записом — уводьте байти парами цифр, наприклад DE AD BE EF.";
@@ -1366,6 +1382,17 @@
 "Title" = "Заголовок";
 "Tool Panels" = "Інструментальні панелі";
 "Description" = "Опис";
+"agent of %1$@" = "агент користувача %1$@";
+"token %1$@" = "токен %1$@";
+"the server" = "сервер";
+"Inserted %1$@ before %2$@. Total: %3$@." = "%1$@ вставлено на початок, перед %2$@. Загальний розмір: %3$@.";
+"Appended %1$@ after %2$@. Total: %3$@." = "%1$@ дописано в кінець, після %2$@. Загальний розмір: %3$@.";
+"File is empty" = "Файл порожній";
+"Pane is empty" = "Файлова панель порожня";
+"“%1$@” has no bytes to join." = "У «%1$@» немає байтів для приєднання.";
+"Offset beyond end of file" = "Адреса за кінцем файлу";
+"Offset %1$@ is beyond the end of %2$@, whose size is %3$@. Moved to the end." = "Адреса %1$@ виходить за кінець %2$@, розмір якого %3$@. Виконано перехід у кінець.";
+"Offset %1$@ is beyond the end of the file(s), whose size is %2$@. Moved to the end." = "Адреса %1$@ виходить за кінець файлу (файлів); розмір: %2$@. Виконано перехід у кінець.";
 
 /* Слова, яких у macOS-версії немає, бо немає самої речі: Зберегти
    проти Завантажити, відмови браузера, док фрагментів, тека бібліотеки в браузері.
@@ -1400,7 +1427,7 @@
 "Pattern library: in this browser only" = "Бібліотека шаблонів: лише в цьому браузері";
 "Patterns you keep, with the encoding they are read in. They appear under Search Patterns in the Find bar's search menu, where picking one fills the bar and searches. Drag rows to reorder them — the menu lists them in this order." = "Збережені шаблони та кодування, у якому вони читаються. Шаблони доступні в розділі «Шаблони пошуку» меню рядка пошуку: вибраний шаблон підставляється в рядок, і починається пошук. Щоб змінити порядок шаблонів у меню, перетягніть рядки.";
 "Remove this browser's file from the old folder?" = "Видалити файл цього браузера з попередньої папки?";
-"Reopen the workspace" = "Відновлювати робочу сесію";
+"Reopen the workspace" = "Відкрити робочу сесію знову";
 "Reorder" = "Змінити порядок";
 "Stop publishing to the folder and keep the pattern library in this browser — your other machines stop seeing your changes" = "Припинити публікацію в папку та зберігати бібліотеку шаблонів у цьому браузері — інші комп’ютери більше не отримуватимуть ваших змін";
 "Take the patterns other machines keep in a library folder, without writing to it" = "Узяти шаблони, які інші комп’ютери зберігають у папці бібліотеки, нічого туди не записуючи";
@@ -1453,7 +1480,6 @@
 "This browser and the imported file hold the same patterns and say different things about them. Choose which to keep." = "У цьому браузері та в імпортованому файлі ті самі шаблони описано по-різному. Виберіть, що залишити.";
 "This browser and the shared library were both changed before either saw the other. Choose which to keep." = "У цьому браузері та в спільній бібліотеці незалежно внесено різні зміни. Виберіть, що залишити.";
 "Type something to look for." = "Введіть, що шукати.";
-"%1$@ Nothing was joined." = "%1$@ Нічого не приєднано.";
 "Building the overview" = "Побудова огляду";
 "Commands" = "Команди";
 "Continue" = "Продовжити";
@@ -1476,7 +1502,6 @@
 "Name bookmark" = "Дати закладці ім’я";
 "Name for %1$@" = "Ім’я для %1$@";
 "No bookmarks yet. Ctrl+D marks the row your caret is on, so you can come back to it." = "Закладок поки немає. Ctrl+D ставить закладку на рядок із курсором, щоб до нього можна було повернутися.";
-"Nothing was joined." = "Нічого не приєднано.";
 "One cell per byte, around where the panes are" = "Одна клітинка на байт, навколо місця, яке показують панелі";
 "Repeated across %1$@ bytes." = "Заповнюється байтів: %1$@.";
 "Repeated across 1 byte." = "Заповнюється один байт.";
@@ -1507,7 +1532,6 @@
 "The selection is too large to put on the clipboard: at most 256 MB is copied at once." = "Виділення завелике для буфера обміну: за один раз копіюється не більше 256 МБ.";
 "This browser would not let the page write to the clipboard." = "Цей браузер не дозволив сторінці записати в буфер обміну.";
 "This file could not be opened." = "Не вдалося відкрити цей файл.";
-"This file ends at 0x%1$@." = "Цей файл закінчується за адресою 0x%1$@.";
 "This file is small enough that the overview would magnify it rather than compress it." = "Файл настільки малий, що огляд збільшив би його, а не стиснув.";
 "Those segments could not be written." = "Не вдалося записати ці сегменти.";
 "Unmodified file" = "Незмінений файл";
@@ -1526,12 +1550,6 @@
 "That image has not been read yet." = "Цей образ ще не прочитано.";
 "That pane has no file open." = "На цій панелі не відкрито файл.";
 "The comparison could not be updated." = "Не вдалося оновити порівняння.";
-"The microcode at %1$@ was replaced, and %2$@ behind it moved up to suit." = "Мікрокод за адресою %1$@ замінено, а наступні за ним (%2$@) зсунуто відповідно до нового розміру.";
-"The microcode at %1$@ was replaced." = "Мікрокод за адресою %1$@ замінено.";
-"The microcode is out of the table, and %1$@ behind it moved up to suit." = "Мікрокод вилучено з таблиці, а наступні за ним (%1$@) зсунуто вгору.";
-"The microcode is out of the table." = "Мікрокод вилучено з таблиці.";
-"The microcode went in at %1$@, and %2$@ behind it moved up to suit." = "Мікрокод записано за адресою %1$@, а наступні за ним (%2$@) зсунуто відповідно до нового розміру.";
-"The microcode went in at %1$@." = "Мікрокод записано за адресою %1$@.";
 "The part could not be read" = "Не вдалося прочитати фрагмент";
 "The server answered %1$@." = "Сервер відповів: %1$@.";
 "This browser cannot make a copy: it has no private storage to put one in." = "Цей браузер не може створити копію: у нього немає власного сховища для неї.";
@@ -1740,8 +1758,12 @@
 "Each open document keeps an undo history of its own. The bytes of its changes are kept in a temporary file, not in memory, before and after alike: overwriting 1 GB keeps 2 GB. Past either limit the oldest changes can no longer be undone. A lower limit takes effect at the next change; a single change larger than the limit is still kept, so it can be undone." = "Кожен відкритий документ має власну історію скасування. Попередні й нові байти змін зберігаються в тимчасовому файлі, а не в пам’яті: після перезапису 1 ГБ він займає 2 ГБ. Коли перевищено будь-яке з обмежень, найстаріші зміни вже не можна скасувати. Зменшене обмеження діє з наступної зміни. Окрема зміна, більша за обмеження, усе одно зберігається, тому її можна скасувати.";
 
 /* Restoring a workspace: the check of the files kept changes are laid over */
-"Checking “%1$@”" = "Перевірка «%1$@»";
-"Reading the changes kept for “%1$@”" = "Читання змін, збережених для «%1$@»";
+"Opening the files" = "Відкриття файлів";
+"Reading back the unsaved changes" = "Завантаження незбережених змін";
+"Opening the parts, the panels and the code" = "Відкриття частин, панелей і коду";
+"Arranging the windows" = "Розміщення вікон";
+"Opening the project “%1$@”" = "Відкриття проєкту «%1$@»";
+"Restoring the workspace" = "Відновлення робочої сесії";
 "Their changes came back, but not the steps to undo them: the kept history no longer led back:" = "Зміни відновлено, але скасувати їх покроково неможливо: збережена історія не веде до попереднього стану:";
 "Their kept changes could not be read. Files were opened as they are on disk and parts as their file holds them; documents with no file were not opened:" = "Не вдалося прочитати збережені зміни. Файли відкрито такими, якими їх записано на диску, а частини — такими, якими їх містить вихідний файл; документи без файлу не відкрито:";
 
@@ -1799,7 +1821,7 @@
 "Reading the configuration…" = "Читання конфігурації…";
 "The settings appear when the analysis finishes." = "Налаштування з’являться після завершення аналізу.";
 "No configuration read" = "Конфігурацію не прочитано";
-"The settings are read on CSME 11 to 18, from the configuration files the image carries." = "Налаштування читаються для CSME 11–18 з файлів конфігурації, що містяться в образі.";
+"The settings are read on CSME 11 to 16 and 18, from the configuration files the image carries." = "Налаштування читаються для CSME 11–16 і 18 із файлів конфігурації, які містить образ.";
 "Setting help" = "Довідка про налаштування";
 "Show what Flash Image Tool says about this setting" = "Показати опис цього налаштування з Flash Image Tool";
 
@@ -1983,7 +2005,10 @@
 
 /* Anonymous usage statistics: Settings ▸ General (Design/ANALYTICS.md upstream), copied word for word from upstream. */
 "Send anonymous usage statistics" = "Надсилати анонімну статистику використання";
-"Which commands and tools are used, the approximate size of opened files, the country, and crash reports. File names, contents, addresses and anything typed are never sent." = "Використані команди та інструменти, приблизний розмір відкритих файлів, країна та звіти про збої. Імена файлів, їхній вміст, адреси та введений текст ніколи не надсилаються.";
+"Which commands and tools are used, the approximate size of opened files, the location by network address, and crash reports. File names, contents, addresses in files and anything typed are never sent." = "Використані команди та інструменти, приблизний розмір відкритих файлів, місцезнаходження за мережевою адресою та звіти про збої. Імена файлів, їхній вміст, адреси у файлах і введений текст ніколи не надсилаються.";
+"What did not open stays in the saved workspace, and the next launch tries again." = "Те, що не відкрилося, залишається в збереженій робочій сесії, і під час наступного запуску спроба повторюється.";
+"The workspace as it was saved before this launch is copied to:" = "Робочу сесію в тому вигляді, у якому її було збережено до цього запуску, скопійовано сюди:";
+"Forget What Did Not Open" = "Забути невідкрите";
 
 /* The (i) on an EC image's row of the UEFI tree (UEFIECFacts), copied word for word from upstream. */
 "EC image facts" = "Відомості про образ EC";
@@ -2035,3 +2060,608 @@
 "OEM string" = "Рядок OEM";
 "Download for Windows and macOS" = "Завантажити для Windows і macOS";
 "Open the ByteRipper website, where the downloads are" = "Відкрити сайт ByteRipper, де можна завантажити програму";
+
+/* The code-analysis client's connection to a server (CodeAnalysisLocation), copied word for word from upstream, except "this PC" for upstream's "this Mac": the shell runs on Windows and Linux too (the owner's decision, 2026-12-18). The words for the analysis store on this machine name the copy of a server's, read without a token. */
+"Enter the server's token." = "Введіть токен сервера.";
+"The server's heartbeat has stopped." = "Сигнал сервера припинився.";
+"This PC has no network connection." = "Цей ПК не підключено до мережі.";
+"The server's address is not of the form http://host:port." = "Адреса сервера повинна мати вигляд http://host:port.";
+"The server does not accept the token." = "Сервер не приймає токен.";
+"The token lacks the %1$@ right." = "Токен не надає права %1$@.";
+"The token lacks the rights %1$@." = "Токен не надає прав %1$@.";
+"The server does not answer: %1$@" = "Сервер не відповідає: %1$@";
+"The server is not an analysis server of this version." = "Сервер не є сервером розборів цієї версії.";
+"The server does not hold the code of revision r%1$@." = "На сервері немає коду ревізії r%1$@.";
+"The server refused the code of revision r%1$@: %2$@" = "Сервер відмовив у видачі коду ревізії r%1$@: %2$@";
+"The code of revision r%1$@ on the server is damaged." = "Код ревізії r%1$@ на сервері пошкоджено.";
+"The server does not hold the code of this analysis." = "На сервері немає коду цього розбору.";
+"The server refused the code of this analysis: %1$@" = "Сервер відмовив у видачі коду цього розбору: %1$@";
+"The code of this analysis on the server is damaged." = "Код цього розбору на сервері пошкоджено.";
+"The analysis store on this PC does not hold the code of revision r%1$@." = "У сховищі розборів на цьому ПК немає коду ревізії r%1$@.";
+"The code of revision r%1$@ in the analysis store on this PC is damaged." = "Код ревізії r%1$@ у сховищі розборів на цьому ПК пошкоджено.";
+"The analysis store on this PC does not hold the code of this analysis." = "У сховищі розборів на цьому ПК немає коду цього розбору.";
+"The code of this analysis in the analysis store on this PC is damaged." = "Код цього розбору в сховищі розборів на цьому ПК пошкоджено.";
+
+/* The code-analysis client's own words (web-only): the mirror on the disk failed, its details going to the program's log, never to a page; a refusal of the store's; the token the system cannot encrypt, or the disk would not keep or remove, or a request cannot carry; a server that redirects to another origin; a read refused while no analyses have been copied yet. */
+"The copy of the analyses on this PC could not be read or written." = "Не вдалося прочитати або записати копію розборів на цьому ПК.";
+"The analyses could not be copied: %1$@" = "Не вдалося скопіювати розбори: %1$@";
+"The system offers no encryption to keep the token with." = "Система не надає шифрування для зберігання токена.";
+"No analyses have been copied to this PC yet." = "На цей ПК ще не скопійовано жодного розбору.";
+"The token could not be removed from this PC." = "Не вдалося видалити токен із цього ПК.";
+"The token could not be kept on this PC." = "Не вдалося зберегти токен на цьому ПК.";
+"The token holds characters a request cannot carry." = "Токен містить символи, які не можна передати в запиті.";
+"The analysis server redirects this call to another address: if that address is your server's, enter it in Settings ▸ Code Analysis." = "Сервер розборів переспрямовує цей запит на іншу адресу: якщо це адреса вашого сервера, укажіть її в розділі «Налаштування ▸ Розбір коду».";
+"The analysis server redirects this call to another address: if that address is your server's, enter it in Settings ▸ Code Analysis. It points to %1$@." = "Сервер розборів переспрямовує цей запит на іншу адресу: якщо це адреса вашого сервера, укажіть її в розділі «Налаштування ▸ Розбір коду». Адреса переспрямування: %1$@.";
+
+/* Settings ▸ Code Analysis and the analysis server's cloud in the toolbar (CodeAnalysisSettings, CodeServerIndicator), copied word for word from upstream, except "PC" for upstream's "Mac" (the owner's decision, 2026-12-18). The caption under its heading is left out; the switches of its Display group and the review agents' block are in blocks of their own below. */
+"Code Analysis" = "Розбір коду";
+"Server:" = "Сервер:";
+"Token:" = "Токен:";
+"Connect" = "Підключити";
+"The analysis server's address, as http://host:port" = "Адреса сервера розборів у вигляді http://host:port";
+"Kept on this PC" = "Збережено на цьому ПК";
+"Analysis server" = "Сервер розборів";
+"The token made for this PC in the server's console" = "Токен, створений для цього ПК у консолі сервера";
+"Remove Token…" = "Видалити токен…";
+"Delete the token from this PC and disconnect from the server" = "Видалити токен із цього ПК і від’єднатися від сервера";
+"Read the analyses from this server" = "Читати розбори з цього сервера";
+"No token: only the analyses copied to this PC are shown." = "Токена немає: показано лише розбори, скопійовані на цей ПК.";
+"Remove the token from this PC?" = "Видалити токен із цього ПК?";
+"ByteRipper disconnects from the server and shows only the analyses copied to this PC. To connect again, a token has to be entered." = "ByteRipper від’єднається від сервера й показуватиме лише розбори, скопійовані на цей ПК. Щоб підключитися знову, токен потрібно буде ввести.";
+"Remove Token" = "Видалити токен";
+"Connecting to the analysis server…" = "Підключення до сервера розборів…";
+"Connected. Analyses are read from the server and follow it." = "Підключено. Розбори читаються із сервера й оновлюються разом із ним.";
+"%1$@ What this PC has read is shown." = "%1$@ Показано дані, які цей ПК уже прочитав.";
+"The server cannot be reached; what this PC has read is shown. %1$@" = "Сервер недоступний; показано дані, які цей ПК уже прочитав. %1$@";
+"This analysis server sends no heartbeat, so a lost connection shows late: %1$@" = "Цей сервер розборів не надсилає сигналу, тому втрата з’єднання виявляється із затримкою: %1$@";
+"The analysis server's heartbeat is late: %1$@" = "Сигнал сервера розборів запізнюється: %1$@";
+"The analysis server is available: %1$@" = "Сервер розборів доступний: %1$@";
+"The analysis server is not available. %1$@" = "Сервер розборів недоступний. %1$@";
+
+/* The analysis server's cloud in the toolbar, the web's own words (web-only): its tooltips without the server's address, for the moment the state is known before the settings: upstream's words without their last clause. */
+"This analysis server sends no heartbeat, so a lost connection shows late." = "Цей сервер розборів не надсилає сигналу, тому втрата з’єднання виявляється із затримкою.";
+"The analysis server's heartbeat is late." = "Сигнал сервера розборів запізнюється.";
+"The analysis server is available." = "Сервер розборів доступний.";
+
+/* The UEFI tree's code badge, its origin word and a module's summary, and the Display group's readiness switch in Settings ▸ Code Analysis (ToolRowMarks, ToolPanelOriginBadge, ToolPanelModuleSummaryPopover, CodeAnalysisSettings), copied word for word from upstream. */
+"Ghidra's analysis only: the module is not reviewed" = "Лише автоматичний аналіз Ghidra: модуль не розібрано";
+"The review is not finished" = "Розбір не завершено";
+"Every function reviewed and the module described" = "Усі функції розібрано, модуль описано";
+"EDK2: the code matches EDK2" = "EDK2: код збігається з EDK2";
+"EDK2 with changes: an EDK2 module changed by the firmware vendor" = "EDK2 зі змінами: модуль EDK2, який змінив виробник прошивки";
+"EDK2 with changes: an EDK2 module changed by %1$@" = "EDK2 зі змінами: модуль EDK2, який змінила компанія %1$@";
+"AMD: AGESA code" = "AMD: код AGESA";
+"Intel: FSP or reference code" = "Intel: FSP або Reference Code";
+"The firmware vendor's own code" = "Власний код виробника прошивки";
+"%1$@: the firmware vendor's own code" = "%1$@: власний код виробника прошивки";
+"Origin unknown" = "Походження невідоме";
+"Established: compared with the source, or named in the module's own bytes" = "Установлено: модуль порівняно з вихідним кодом, або походження вказано в байтах самого модуля";
+"Inferred: concluded from strings, interfaces or linked libraries" = "Імовірно: висновок зроблено за рядками, інтерфейсами або вбудованими бібліотеками";
+"Module summary" = "Стислий опис модуля";
+"Shows the module's summary from its description" = "Показує стислу частину опису модуля";
+"Reading the module's description" = "Читання опису модуля";
+"The module's description has no summary." = "В описі модуля немає короткого викладу.";
+"Show how far a module's review has got" = "Показувати ступінь готовності розбору модуля";
+"In the UEFI tree, a circle after an analysed module: empty, half filled or filled as its review progresses" = "У дереві UEFI після модуля з розбором показується коло: порожнє, наполовину або повністю заповнене — залежно від готовності розбору";
+"Display" = "Відображення";
+
+/* Open with Code and the Code panel (G139), upstream's words. */
+"A code analysis is a snapshot; edit the dump and analyze the module again." = "Розбір коду відображає стан модуля на момент розбору. Змініть дамп і розберіть модуль повторно.";
+"A code analysis is stored for this module: an empty circle is Ghidra's analysis alone, half filled a review in progress, filled a full review with a description. Open with Code opens it" = "Для цього модуля збережено розбір коду. Порожнє коло — лише автоматичний аналіз Ghidra, заповнене наполовину — розбір не завершено, заповнене — повний розбір з описом модуля. Розбір відкриває команда «Відкрити з кодом».";
+"Code" = "Код";
+"Code analysis stored. Open with Code opens it" = "Збережено розбір коду. Його відкриває команда «Відкрити з кодом».";
+"Code analysis stored: Ghidra's analysis only, not reviewed. Open with Code opens it" = "Збережено лише автоматичний аналіз Ghidra, функції не розібрано. Його відкриває команда «Відкрити з кодом».";
+"Code analysis stored: every function reviewed and the module described. Open with Code opens it" = "Збережено розбір коду: усі функції розібрано, модуль описано. Його відкриває команда «Відкрити з кодом».";
+"Code analysis stored: the review is not finished. Open with Code opens it" = "Збережено розбір коду, ще не завершений. Його відкриває команда «Відкрити з кодом».";
+"Loading the module's code" = "Завантаження коду модуля";
+"Open with Code" = "Відкрити з кодом";
+"Opened without their code panel. It stays saved, and the next launch tries again:" = "Відкрито без панелі коду. Панель залишається збереженою, і під час наступного запуску спробу буде повторено:";
+"Opens the module's bytes and its code" = "Відкриває байти модуля та його код";
+"The saved description of the analysis could not be read." = "Не вдалося прочитати збережений опис розбору.";
+"The analysis could not be read: %1$@" = "Не вдалося прочитати розбір: %1$@";
+"The code analysis could not be read." = "Не вдалося прочитати розбір коду.";
+"The code panel is not available." = "Панель коду недоступна.";
+"The module changed after this analysis." = "Модуль змінився після цього розбору.";
+"There is no code analysis to open here." = "Тут немає розбору коду, який можна відкрити.";
+"This module has a stored code analysis, its review not finished; Open with Code on its image opens it" = "Розбір модуля не завершено. Його відкриває команда «Відкрити з кодом» на образі модуля.";
+"This module has a stored code analysis, not reviewed; Open with Code on its image opens it" = "Для модуля збережено автоматичний аналіз Ghidra, сам модуль ще не розібрано. Аналіз відкриває команда «Відкрити з кодом» на образі модуля.";
+"This module's code analysis is fully reviewed; Open with Code on its image opens it" = "Модуль розібрано повністю. Розбір відкриває команда «Відкрити з кодом» на образі модуля.";
+"This panel reads the module's stored code analysis. Its bytes are a read-only snapshot." = "Панель показує збережений розбір коду модуля. Її байти — знімок, доступний лише для читання.";
+
+/* The Code panel's pane: the Functions list, the code and the dump's bar (CodePaneView, M14 stage 7d, G140), copied word for word from upstream. */
+"AMD AGESA" = "AMD AGESA";
+"By address" = "За адресою";
+"By group" = "За групами";
+"Call tree" = "Дерево викликів";
+"Compiler runtime" = "Середовище виконання компілятора";
+"Constants" = "Константи";
+"Decompiler only" = "Лише декомпілятор";
+"EDK2" = "EDK2";
+"AMD" = "AMD";
+"Intel" = "Intel";
+"ITE" = "ITE";
+"RT" = "RT";
+"LIB" = "LIB";
+"Fully reviewed" = "Розібрано повністю";
+"Gather the module's code into the groups the review made" = "Зібрати код модуля в групи, задані під час розбору";
+"Hide calls" = "Згорнути виклики";
+"Hide functions" = "Згорнути функції";
+"Hide hex dump" = "Сховати дамп";
+"Hide items" = "Сховати елементи";
+"ITE EC library" = "Бібліотека ITE для EC";
+"Intel FSP/RC" = "Intel FSP/RC";
+"Kind not recorded" = "Категорію не записано";
+"List the functions in the order they lie in the module" = "Показати функції в порядку їх розташування в модулі";
+"No body" = "Без тіла";
+"No decompiled C for this function." = "Для цієї функції немає декомпільованого C.";
+"Partly reviewed" = "Розібрано частково";
+"Peripherals" = "Периферія";
+"Reading the function…" = "Читання функції…";
+"Recursive call: this function is already on the way here" = "Рекурсивний виклик: ця функція вже є на шляху до цього місця";
+"Review level not recorded" = "Рівень розбору не записано";
+"Show calls" = "Показати виклики";
+"Show every way down to the selected function and what it calls. Press again for the open way alone" = "Показати всі шляхи до вибраної функції та її виклики. Повторне натискання залишає лише відкритий шлях";
+"Show functions" = "Показати функції";
+"Show hex dump" = "Показати дамп";
+"Show items" = "Показати елементи";
+"Show the way down to the open function alone and what it calls. Press again for every way" = "Показати лише шлях до відкритої функції та її виклики. Повторне натискання показує всі шляхи";
+"Stubs" = "Заглушки";
+"The analysis holds no functions." = "У розборі немає функцій.";
+"The code of this function has not been read, and the analysis store cannot give it now." = "Код цієї функції ще не прочитано, а сховище розборів зараз не може його надати.";
+"Too many ways lead here: the list stops at this point" = "Забагато шляхів: список обривається тут";
+"Types" = "Типи";
+"Variables" = "Змінні";
+"What no group of the review holds." = "Усе, що не увійшло до жодної групи розбору.";
+
+/* The Code panel's pane, the web's own words (web-only): the names a screen reader gives the Functions list and the listing, which upstream's tables take from AppKit. */
+"Functions" = "Функції";
+"Instructions" = "Інструкції";
+
+/* A highlighted name's occurrences in the Code panel (CodePaneView+Names, M14 stage 8a, G141), copied word for word from upstream; the pane writes this platform's shortcut in place of the chord. */
+"Previous Use" = "Попереднє використання";
+"Next Use" = "Наступне використання";
+"Go to the previous use of the highlighted name (⇧⌘G)" = "Перейти до попереднього використання підсвіченого імені (⇧⌘G)";
+"Go to the next use of the highlighted name (⌘G)" = "Перейти до наступного використання підсвіченого імені (⌘G)";
+
+/* The Code panel's context menus (CodePaneView+Menu, M14 stage 8b, G141), copied word for word from upstream. */
+"Show Only This Path" = "Показати лише цей шлях";
+"Show All Paths" = "Показати всі шляхи";
+"Jump to Definition" = "Перейти до визначення";
+"Show in Dump" = "Показати в дампі";
+
+/* The Find bar over the Code panel's code (SurfaceFindController, PatternQueryControls, M14 stage 8c, G141), copied word for word from upstream. */
+"Whole Word" = "Слово повністю";
+"Whole Word — a match is a whole name, not part of a longer one" = "Слово повністю — збігом вважається лише ім’я повністю, а не частина довшого імені";
+"Whole Word — off, a match may be part of a longer name" = "Слово повністю — вимкнено, збіг може бути частиною довшого імені";
+"whole word" = "слово повністю";
+
+/* What a name in the code stands for and what a called function is (CodeExplanationPopover, CodeFunctionPopover, M14 stage 8d, G141), copied word for word from upstream. */
+"The review has not explained this name yet." = "Під час розбору це ім’я ще не пояснено.";
+"Removed blocks" = "Вилучені блоки";
+"Unreachable blocks" = "Недосяжні блоки";
+"Ghidra's decompiler found that, with the values it knows, no path runs these blocks, and left them out of the C. Their instructions are still in the listing. A block that depends on what the hardware answers, such as a check Ghidra's model cannot fail, may still run on the board." = "Декомпілятор Ghidra встановив, що за відомих йому значень жоден шлях виконання не веде до цих блоків, і не включив їх до C. Їхні інструкції залишилися в лістингу. Блок, виконання якого залежить від відповіді обладнання, на платі все ж може виконатися. Приклад — перевірка, яка в моделі Ghidra завжди успішна.";
+"%1$@ blocks removed from the C" = "Блоків, вилучених із C: %1$@";
+"%1$@ at address %2$@" = "%1$@ за адресою %2$@";
+"In the image: %1$@" = "В образі: %1$@";
+"%1$@ · %2$@ bytes" = "%1$@ · %2$@ Б";
+"at +0x%1$@ in %2$@" = "за зміщенням +0x%1$@ у %2$@";
+"Copy of register %1$@ at %2$@" = "Копія регістра %1$@ за адресою %2$@";
+"Register %1$@ at %2$@" = "Регістр %1$@ за адресою %2$@";
+"Bit %1$@, 1 bit" = "Біт %1$@, 1 біт";
+"Bits %1$@–%2$@, %3$@ bits" = "Біти %1$@–%2$@, бітів: %3$@";
+"Writes %1$@" = "Записується %1$@";
+"Compares with %1$@" = "Порівнюється з %1$@";
+"The review has not described this function yet." = "Під час розбору цю функцію ще не описано.";
+"Go to Function" = "Перейти до функції";
+
+/* The navigator's switch and its Strings, POST and Status lists (CodePaneView+Lists, CodePaneView+Dump, M14 stage 8e1, G141), copied word for word from upstream. */
+"Strings" = "Рядки";
+"POST" = "POST";
+"Status" = "Статус";
+"Function" = "Функція";
+"Through" = "Через";
+"Call address" = "Адреса виклику";
+"Sent at %1$@" = "Надсилається за адресою %1$@";
+"Through %1$@" = "Через %1$@";
+"%1$@-byte write to port %2$@" = "Запис у порт %2$@, байтів: %1$@";
+"The port comes from a caller this module does not show: a service other modules call." = "Порт задає код, який викликає цю функцію і якого немає в цьому модулі: це служба, яку викликають інші модулі.";
+"The port is worked out at run time." = "Порт обчислюється під час виконання.";
+"The value comes from a caller this module does not show." = "Значення задає код, який викликає цю функцію і якого немає в цьому модулі.";
+"The value is worked out at run time: from a table, a loop or a read." = "Значення обчислюється під час виконання: за таблицею, у циклі або за результатом читання.";
+"Port unknown" = "Порт невідомий";
+"Value unknown" = "Значення невідоме";
+"Nothing matches the search." = "За запитом нічого не знайдено.";
+"No ReportStatusCode calls found. The analysis looks for them in 32-bit PEI modules, which call it through the PEI services table." = "Викликів ReportStatusCode не знайдено. Аналіз шукає їх у 32-бітних модулях PEI, де ReportStatusCode викликають через таблицю служб PEI.";
+"The analysis found none in this module." = "Аналіз не знайшов у цьому модулі жодного запису.";
+
+/* The navigator's Interfaces tab and the module's dependency expression (CodeInterfacesOutline, CodeInterfacesPanel, M14 stage 8e2, G141), copied word for word from upstream. */
+"%1$@ interfaces" = "Інтерфейсів: %1$@";
+"1 interface" = "1 інтерфейс";
+"All of" = "Усе з";
+"At:" = "Де:";
+"Callback:" = "Функція зворотного виклику:";
+"Declared in:" = "Оголошено в:";
+"Dependency expression" = "Вираз залежностей";
+"FALSE: the module is never started" = "FALSE: модуль ніколи не запускається";
+"Installs" = "Встановлює";
+"Installs:" = "Встановлює:";
+"Interfaces" = "Інтерфейси";
+"Interfaces: what the module installs, looks up and is notified of" = "Інтерфейси: що модуль встановлює, шукає і про що отримує сповіщення";
+"Locates" = "Шукає";
+"Locates:" = "Шукає:";
+"Named by a module review" = "Ім’я надано під час розбору модуля";
+"Not recorded yet" = "Ще не записано";
+"Notified of" = "Отримує сповіщення про";
+"Notified of:" = "Сповіщення:";
+"One of" = "Одне з";
+"Protocol" = "Протокол";
+"TRUE: the module waits for nothing" = "TRUE: модуль нічого не очікує";
+"The expression in the file cannot be read." = "Вираз у файлі не вдається прочитати.";
+"The module uses no PPI or protocol" = "Модуль не використовує ні PPI, ні протоколів";
+"The module's code does not use it: only the dispatcher checks it." = "Код модуля його не використовує: його перевіряє лише диспетчер.";
+"The review has not recorded them all yet" = "Під час розбору записано ще не всі списки";
+"The review has not recorded whether the module's code uses it." = "Під час розбору ще не записано, чи використовує його код модуля.";
+"When:" = "Коли:";
+"always" = "завжди";
+"handed over" = "передається ядру";
+"optional" = "необов’язково";
+"reinstalls" = "перевстановлює";
+"required" = "обов’язково";
+
+/* The Code panel's code index, the module's other code and the dump bar's work line (CodePaneView+Index, CodePaneView+Nodes, M14 stage 8e3a, G141), copied word for word from upstream. */
+"Loading index…" = "Завантаження індексу…";
+"Reading all functions…" = "Читання всіх функцій…";
+"No code index: the analysis server is older than this app." = "Індексу коду немає: сервер розборів старіший за цю версію програми.";
+"No code index: the analysis server and this app are of different versions. Update the older of the two." = "Індексу коду немає: версії сервера розборів і програми різні. Оновіть старішу з них.";
+"The code index could not be read: %1$@" = "Не вдалося прочитати індекс коду: %1$@";
+"Other variables" = "Інші змінні";
+
+/* The Code panel's Search tab: the search of every function (CodeSearchPanel, CodeSearchResult, CodePaneView+SearchTab, M14 stage 8e3b, G141), copied word for word from upstream. */
+"%1$@ results in %2$@ functions" = "Збігів: %1$@, функцій: %2$@";
+"%1$@ results in %2$@ functions and the description" = "Збігів: %1$@, функцій: %2$@, а також в описі";
+"%1$@ results in 1 function" = "Збігів: %1$@, функцій: 1";
+"%1$@ results in 1 function and the description" = "Збігів: %1$@, функцій: 1, а також в описі";
+"%1$@ results in the description" = "Збігів в описі: %1$@";
+"1 result in 1 function" = "Збігів: 1, функцій: 1";
+"1 result in the description" = "Збігів в описі: 1";
+"Find in All Functions" = "Знайти в усіх функціях";
+"In Code" = "У коді";
+"In Comments" = "У коментарях";
+"No results" = "Нічого не знайдено";
+"Tick where to search" = "Позначте, де шукати";
+"The first %1$@ results in 1 function — refine the pattern" = "Показано не всі збіги: %1$@, функцій: 1. Уточніть шаблон.";
+"The first %1$@ results in %2$@ functions — refine the pattern" = "Показано не всі збіги: %1$@, функцій: %2$@. Уточніть шаблон.";
+"Search the C of functions, types, tables and variables, outside its comments" = "Шукати в коді C функцій, типів, таблиць і змінних, крім коментарів";
+"Search the comments in the C of functions, types, tables and variables" = "Шукати в коментарях коду C функцій, типів, таблиць і змінних";
+
+/* Show Usages in the Code panel's Search tab (CodePaneView+Usages, CodeSearchPanel, the popovers, M14 stage 8e3c, G141), copied word for word from upstream. */
+"Show Usages" = "Показати місця використання";
+"Usages:" = "Використання:";
+"Back to Search" = "Повернутися до пошуку";
+"Stops showing usages and gives the text search back" = "Закриває список місць використання і відновлює текстовий пошук";
+"Lists where this is defined, read, written or used, in the Search tab" = "Показує у вкладці «Пошук» місця, де це визначено, де воно читається, записується або використовується";
+"Defined" = "Визначення";
+"Called by" = "Викликається з";
+"Written by" = "Записується в";
+"Read by" = "Читається в";
+"Referenced by" = "Згадується в";
+"Used by" = "Використовується в";
+"No usages" = "Місць використання немає";
+"1 usage" = "Місць використання: 1";
+"%1$@ usages" = "Місць використання: %1$@";
+
+/* Jump to Definition from the code index (CodeExplanationPopover, M14 stage 8e3d, G141), copied word for word from upstream. */
+"Opens the place where this is defined" = "Відкриває місце визначення";
+
+/* Record sections of the Code panel (CodeRecordSectionView, CodeRecordSection, M14 stage 8f1, G141), copied word for word from upstream. */
+"ACPI EC" = "ACPI EC";
+"Access" = "Доступ";
+"Accessed by" = "Звертання";
+"Active level" = "Активний рівень";
+"Bus address" = "Адреса на шині";
+"Callers" = "Викликають";
+"Channel" = "Канал";
+"Complete." = "Заповнено.";
+"Confidence" = "Достовірність";
+"Copy Row as TSV" = "Копіювати рядок як TSV";
+"Data in" = "Дані від хоста";
+"Data out" = "Дані хосту";
+"Device" = "Пристрій";
+"Direction" = "Напрямок";
+"EC RAM" = "EC RAM";
+"Effect" = "Дія";
+"Enabled" = "Увімкнено";
+"Established" = "Встановлено";
+"Filter the record's rows" = "Відфільтрувати рядки запису";
+"Flash data area" = "Область даних у флешпам’яті";
+"Flash data areas" = "Області даних у флешпам’яті";
+"GPIO" = "GPIO";
+"Handler" = "Обробник";
+"Host" = "Host";
+"Host commands" = "Команди хоста";
+"IRQ" = "IRQ";
+"In the image" = "В образі";
+"Indicators" = "Індикатори";
+"Inference" = "Висновок розбору";
+"Inference: %1$@" = "Висновок розбору: %1$@";
+"Initial state" = "Початковий стан";
+"Input" = "Вхід";
+"Interrupts" = "Переривання";
+"Label" = "Мітка";
+"Legacy 8042 port" = "Порт 8042 (успадкований)";
+"Mode" = "Режим";
+"None: %1$@" = "Немає: %1$@";
+"Not answered yet." = "Ще не заповнено.";
+"Not checked:" = "Не перевірено:";
+"Not enabled" = "Не ввімкнено";
+"OEM channel" = "Канал OEM";
+"PEC" = "PEC";
+"Partial:" = "Неповно:";
+"Pin %1$@ is inferred, not shown on the board's schematic." = "Вивід %1$@ визначено опосередковано, на схемі плати його не показано.";
+"Ports" = "Порти";
+"Ports 0x60 (data) and 0x64 (command): the PC's legacy 8042 interface. In the EC the 8042-compatible block (KBC) takes them. It carries the standard 8042 commands (settings byte, self-test, mouse port, the host reset line) and many of the manufacturer's commands; on a given board little of it may be about a keyboard." = "Порти 0x60 (дані) і 0x64 (команди): успадкований інтерфейс 8042 персонального комп’ютера. В EC їх обслуговує 8042-сумісний блок (KBC). Через нього передаються стандартні команди 8042 (байт налаштувань, самоперевірка, порт миші, лінія скидання хоста) і багато команд виробника; на конкретній платі клавіатури може стосуватися лише невелика їх частина.";
+"Ports 0x62 (data) and 0x66 (command): the standard ACPI embedded controller interface — EC RAM read and write (0x80/0x81), query 0x84 and the SCI. In the EC the first PMC channel (PMC1) takes them." = "Порти 0x62 (дані) і 0x66 (команди): стандартний інтерфейс вбудованого контролера ACPI — читання і запис EC RAM (0x80/0x81), запит 0x84 та SCI. В EC їх обслуговує перший канал PMC (PMC1).";
+"Ports 0x68 (data) and 0x6C (command): the second PMC channel (PMC2), usually the manufacturer's (OEM) commands — modes, flash mode, service functions." = "Порти 0x68 (дані) і 0x6C (команди): другий канал PMC (PMC2), зазвичай команди виробника (OEM) — режими, режим прошивання, сервісні функції.";
+"Power" = "Живлення";
+"Purpose" = "Призначення";
+"RAM" = "RAM";
+"Raises" = "Ініціює";
+"Readers" = "Читають";
+"Review continues." = "Розбір триває.";
+"SMBus" = "SMBus";
+"SMBus and I2C" = "SMBus та I2C";
+"Select a row to see its details." = "Виберіть рядок, щоб переглянути відомості.";
+"Source known from" = "Джерело встановлено за";
+"Subcommand" = "Підкоманда";
+"Task slot" = "Слот задачі";
+"The review has recorded none yet. They appear here when the review is published." = "У розборі ще немає жодного такого запису. Записи з’являться тут після публікації розбору.";
+"USB" = "USB";
+"Used by host commands" = "Використовується командами хоста";
+"Values" = "Значення";
+"What the record's rows cover and what the review has not checked" = "Що охоплюють рядки запису і що під час розбору ще не перевірено";
+"What these ports are" = "Призначення цих портів";
+"Width" = "Ширина";
+"Writer" = "Записує";
+"Writers" = "Записують";
+"flash" = "прошивка";
+
+/* The explanation's link to a GPIO pin's row (CodeExplanationPopover, M14 stage 8f2, G141), copied word for word from upstream. */
+"Pin %1$@ in GPIO" = "Вивід %1$@ у розділі GPIO";
+
+/* A chip read's values in the Code panel's Data tab (CodeRecordSectionView, M14 stage 8f3, G141), copied word for word from upstream. */
+"In this dump" = "У цьому дампі";
+"What it means" = "Що це означає";
+
+/* The module description in the Code panel (CodeDescriptionView, the book, In Description, M14 stage 8g1, G141), copied word for word from upstream. */
+"Close the description" = "Закрити опис";
+"In Description" = "В описі";
+"No description of this module yet. A review writes one — what the module is for, how it works and how it is built — and it appears here when the review is published." = "Опису цього модуля ще немає. Його складають під час розбору: призначення модуля, принцип роботи та внутрішня будова. Опис з’явиться тут після публікації розбору.";
+"Search the module description" = "Шукати в описі модуля";
+"Sections of the description" = "Розділи опису";
+"Show or hide the module's description" = "Показати або сховати опис модуля";
+
+/* The library in the Code panel: Shared Libraries, a library by its vendor or board, a registry function's hover (CodeReaderState, CodePaneView, M14 stage 8g2, G141), copied word for word from upstream. */
+"A variant: assert codes %1$@" = "Варіант: коди assert %1$@";
+"Board %1$@" = "Плата %1$@";
+"Shared Libraries" = "Спільні бібліотеки";
+"Shared library function. Stored in the library registry, entry version %1$@" = "Спільна бібліотечна функція. Зберігається в реєстрі бібліотечних функцій, версія запису %1$@";
+
+/* The comparison with a revision in the Code panel: the dump bar's picker, the diff and its messages (CodePaneView, CodeDiffView, M14 stage 8h2, G141), copied word for word from upstream. */
+"Compare the code with a revision" = "Порівняти код із ревізією";
+"Compare with a revision" = "Порівняння з ревізією";
+"No comparison" = "Без порівняння";
+"No decompiled C for this function in either revision." = "Декомпільованого C цієї функції немає в жодній із двох ревізій.";
+"No earlier revision of this reading is open to compare with." = "Жодної попередньої ревізії цього розбору не відкрито, порівнювати немає з чим.";
+"Reading revision r%1$@…" = "Читання ревізії r%1$@…";
+"Reading the module's revisions…" = "Читання ревізій модуля…";
+"Reset" = "Скинути";
+"This revision" = "Ця ревізія";
+"This revision (r%1$@)" = "Ця ревізія (r%1$@)";
+
+/* The New marks in the Code panel: the badges, the plate over the code, Clear New marks and the Settings switch (CodePaneView, NewMarkChanges, CodeNewMarkBanner, CodeAnalysisSettings, M14 stage 8h3, G141), copied word for word from upstream. */
+"New" = "Нова";
+"description|New" = "Нове";
+"New against %1$@" = "Нова порівняно з %1$@";
+"New against the revision before" = "Нова порівняно з попередньою ревізією";
+"The code reads the same in both revisions, so the comparison has nothing to show." = "Код в обох ревізіях однаковий, відмінностей для показу немає.";
+"The function is not in %1$@: this revision added it." = "У %1$@ цієї функції немає: її додано в цій ревізії.";
+"The entry is not in %1$@: this revision added it." = "У %1$@ цього запису немає: його додано в цій ревізії.";
+"The entry is not in the revision before: this revision added it." = "У попередній ревізії цього запису немає: його додано в цій ревізії.";
+"Its C reads otherwise than in %1$@. A comparison is drawn for functions only." = "Код C цього запису відрізняється від коду в %1$@. Порівняння будується лише для функцій.";
+"Its C reads otherwise than in the revision before. A comparison is drawn for functions only." = "Код C цього запису відрізняється від коду в попередній ревізії. Порівняння будується лише для функцій.";
+"New entry against %1$@" = "Новий запис порівняно з %1$@";
+"New entry against the revision before" = "Новий запис порівняно з попередньою ревізією";
+"Clear New marks" = "Зняти мітки «Нова»";
+"Take the New mark off every function: what they changed counts as read" = "Зняти мітку «Нова» з усіх функцій: їхні зміни вважатимуться переглянутими";
+"Mark what a new revision changed as New" = "Позначати зміни нової ревізії як «Нове»";
+"The Code panel marks the functions and descriptions a newer revision changed until they are opened" = "На панелі коду позначаються функції та описи, змінені новішою ревізією, доки їх не буде відкрито";
+"Neither revision has decompiled code for this function." = "У жодній із ревізій немає декомпільованого коду цієї функції.";
+"Signature, which the C does not show: %1$@ → %2$@" = "Сигнатура, якої не видно в C: %1$@ → %2$@";
+"Linked to the library registry entry %1$@ (%2$@)." = "Пов’язано із записом реєстру бібліотечних функцій %1$@ (%2$@).";
+"No longer linked to the library registry entry %1$@ (%2$@)." = "Зв’язок із записом реєстру бібліотечних функцій %1$@ (%2$@) знято.";
+"Linked to another library registry entry, %1$@: %2$@ → %3$@." = "Пов’язано з іншим записом реєстру бібліотечних функцій, %1$@: %2$@ → %3$@.";
+"Linked to another version of the registry entry %1$@ (%2$@): %3$@ → %4$@." = "Пов’язано з іншою версією запису реєстру %1$@ (%2$@): %3$@ → %4$@.";
+"Parameter storage is now set by hand, not by the calling convention." = "Розміщення параметрів тепер задано вручну, а не угодою про виклики.";
+"Parameter storage follows the calling convention again." = "Розміщення параметрів знову визначає угода про виклики.";
+"Source of the name: %1$@ → %2$@" = "Джерело імені: %1$@ → %2$@";
+"Reason for the name: %1$@" = "Підстава для імені: %1$@";
+"The reason for the name was removed." = "Підставу для імені видалено.";
+"Reason for the signature: %1$@" = "Підстава для сигнатури: %1$@";
+"The reason for the signature was removed." = "Підставу для сигнатури видалено.";
+"Review: %1$@ → %2$@" = "Розбір: %1$@ → %2$@";
+"Step comments added (end-of-line or post): the C does not print them." = "Додано коментарі до кроків (у кінці рядка або після інструкції): у C вони не виводяться.";
+"Step comments removed (end-of-line or post): the C does not print them." = "Видалено коментарі до кроків (у кінці рядка або після інструкції): у C вони не виводяться.";
+"A plate comment was added that the C does not print." = "Додано коментар до функції, який не виводиться в C.";
+"A plate comment was removed that the C did not print." = "Видалено коментар до функції, який не виводився в C.";
+"Constant name %1$@ added where the C does not print it." = "Додано ім’я константи %1$@ там, де воно не виводиться в C.";
+"Constant name %1$@ removed where the C did not print it." = "Видалено ім’я константи %1$@ там, де воно не виводилося в C.";
+"Constant %1$@: its description changed." = "Константа %1$@: змінився її опис.";
+"Global %1$@: type %2$@ → %3$@" = "Глобальна змінна %1$@: тип %2$@ → %3$@";
+"The listing changed at %1$@ instructions; the C reads the same." = "Змінених інструкцій у лістингу: %1$@; код C не змінився.";
+"Type %1$@: its definition changed." = "Тип %1$@: змінилося його визначення.";
+"placeholder" = "тимчасове ім’я";
+"analysis" = "автоматичний аналіз";
+"the image's symbols" = "символи образу";
+"the review" = "розбір";
+"fully reviewed" = "розібрано повністю";
+"partly reviewed" = "розібрано частково";
+"decompiler only" = "лише декомпілятор";
+"library function" = "бібліотечна функція";
+"no body" = "без тіла";
+"stub" = "заглушка";
+"review level not recorded" = "рівень розбору не записано";
+
+/* M14 8i (G141): the code's fonts and line spacing in Settings ▸ View (desktop shell). */
+"Dump Row Height:" = "Висота рядка дампу:";
+"Code Line Spacing:" = "Інтервал рядків коду:";
+"The font and its size are the dump's and the code panel's. A smaller Dump Row Height packs more rows of the dump onto the screen; Code Line Spacing sets how far apart the lines of the C and the ASM listing are, and Comment Font is the type of the C's comments, its size counted from the code's. Theme applies to the whole app." = "Шрифт і його розмір спільні для дампу та панелі коду. Що менша висота рядка дампу, то більше рядків уміщується на екрані. Інтервал рядків коду задає відстань між рядками C і лістингу ASM. Шрифт коментарів застосовується до коментарів у C, його розмір відраховується від розміру шрифту коду. Тема діє для всієї програми.";
+"Comment Font:" = "Шрифт коментарів:";
+"same size as the code" = "розмір як у коду";
+"%1$@ pt from the code" = "%1$@ пт відносно коду";
+
+/* M14 8j1 (G141): the review's mark before the function's name in the header, a revision downloaded in the dump bar; copied word for word from upstream. */
+"Downloading revision r%1$@…" = "Завантаження ревізії r%1$@ із сервера…";
+"library function: %1$@" = "бібліотечна функція: %1$@";
+"stub, unused" = "заглушка, не використовується";
+"the name is a placeholder" = "ім’я тимчасове";
+"missing plate comment" = "немає коментаря до функції";
+"missing step comments" = "немає коментарів до кроків";
+"unnamed parameters" = "параметри без імен";
+"unnamed locals" = "локальні змінні без імен";
+"did not decompile" = "не декомпілюється";
+"Review: %1$@" = "Розбір: %1$@";
+"Review: %1$@ — %2$@" = "Розбір: %1$@ — %2$@";
+"library type" = "бібліотечний тип";
+"library type: %1$@" = "бібліотечний тип: %1$@";
+"fields without a name or a comment" = "поля без імені та коментаря";
+"members without a comment" = "елементи без коментаря";
+"the type is undefined" = "тип не задано";
+"unnamed registers" = "регістри без імені";
+"a register's bits are not all named" = "не всі біти регістра мають імена";
+"A shared type: its library is not named yet" = "Спільний тип: його бібліотеку ще не названо";
+"It is the library's %1$@: retype what uses it" = "Збігається з бібліотечним типом %1$@: замініть ним цей тип усюди, де його використано";
+"Variables in no group." = "Змінні, що не увійшли до жодної групи.";
+
+/* M14 8k2 (G141): the review's group before the function's name over the code; copied word for word from upstream. */
+"The review has not described this group." = "Під час розбору цю групу не описано.";
+
+/* M14 8k3 (G141): the UEFI tree's run-time data decoded through a review (UEFIECRuntimeDetail); copied word for word from upstream. */
+"The module's published review is not available: the values are not decoded." = "Опублікованого розбору модуля немає: значення не декодовано.";
+"The module's review lists no flash data areas." = "У розборі модуля не вказано жодної області даних флешпам’яті.";
+"not in the review" = "немає в розборі";
+"The value %1$@ is not a member of %2$@ in the review." = "Значення %1$@ немає серед значень %2$@ у розборі.";
+"unknown" = "невідомо";
+"The area lies past the end of the read." = "Область розташована за кінцем зчитаних даних.";
+"The review defines no type %1$@." = "У розборі немає типу %1$@.";
+"Every byte is erased (FF)." = "Усі байти стерто (FF).";
+"What the review says" = "Відомості з розбору";
+"The review does not say what this field holds." = "Призначення цього поля в розборі не вказано.";
+"Writes" = "Запис";
+"Reads" = "Читання";
+
+/* M14 9a (G142): an annotation on code — its card, its place opened in the Code panel (desktop shell); copied word for word from upstream. */
+"Open the code here" = "Відкрити код у цьому місці";
+"Opening the code…" = "Відкриття коду…";
+"The note was made on other bytes of this module." = "Нотатку зроблено для інших байтів цього модуля.";
+
+/* M14 9b (G142): the code pane's Add Annotation… (desktop shell); copied from upstream, its Annotations window the panel here as in the dump's form. */
+"The annotation is shown beside the code and listed in the Annotations panel. A double-click on it opens the code here." = "Нотатка показується поруч із кодом і на панелі «Нотатки». Подвійний клік на ній відкриває код у цьому місці.";
+"The module of this code was not found in the dump it was opened over." = "Модуль цього коду не знайдено в дампі, над яким відкрито панель.";
+
+/* M14 10l (G143): the review agents' block in Settings ▸ Code Analysis (CodeAnalysisSettings, desktop shell); copied word for word from upstream. */
+"Review agents" = "Агенти розбору";
+"2. In the session, type the command of the review, then say which module to review:" = "2. У сеансі введіть команду розбору, а потім укажіть, який модуль розібрати:";
+"Show or hide how to start the review agents" = "Показати або сховати порядок запуску агентів розбору";
+"The session gives each module to an agent of its own and checks the result." = "Кожен модуль сеанс доручає окремому агентові й перевіряє результат.";
+
+/* M14 10l (G143), the web's own words (web-only): upstream's first step, "in a terminal" for its "in Terminal", the shell running on Windows and Linux too. */
+"1. Start Claude Code in a terminal:" = "1. Запустіть Claude Code у терміналі:";
+
+/* M14 11a (G145): the Analysis Server tab (AnalysisServerViewController, desktop shell); copied word for word from upstream. */
+"Analysis Server" = "Сервер розборів";
+"Catalogue" = "Каталог";
+"Opens Settings ▸ Code Analysis, where the server and its token are set" = "Відкриває Налаштування ▸ Розбір коду, де задають сервер і його токен";
+"Set an analysis server in Settings ▸ Code Analysis to see its catalogue." = "Щоб побачити каталог, задайте сервер розборів у розділі Налаштування ▸ Розбір коду.";
+"Reading the catalogue…" = "Читання каталогу…";
+"The analysis server keeps a newer catalogue than this version of ByteRipper reads. Update ByteRipper to see it." = "Сервер розборів веде каталог новішої версії, яку ця версія ByteRipper не читає. Щоб побачити каталог, оновіть ByteRipper.";
+"The analysis server keeps an older catalogue than this version of ByteRipper reads. Update the server to see it." = "Сервер розборів веде каталог застарілої версії, яку ця версія ByteRipper не читає. Щоб побачити каталог, оновіть сервер.";
+"This analysis server keeps no catalogue: it is older than this version of ByteRipper. Update the server to see it." = "Цей сервер розборів не веде каталогу: він старіший за цю версію ByteRipper. Щоб побачити каталог, оновіть сервер.";
+"This firmware is no longer in the catalogue." = "Цієї прошивки більше немає в каталозі.";
+"The catalogue could not be read: %1$@" = "Не вдалося прочитати каталог: %1$@";
+"Reading the modules…" = "Читання модулів…";
+"EC %1$@" = "EC %1$@";
+"BIOS dump" = "Дамп BIOS";
+"EC dump" = "Дамп EC";
+"Not identified" = "Не визначена";
+"Modules: %1$@ fully reviewed, %2$@ partly reviewed, %3$@ with Ghidra's analysis only" = "Модулі: розібрано повністю — %1$@, частково — %2$@, лише з аналізом Ghidra — %3$@";
+"Chip: %1$@" = "Чип: %1$@";
+"Published modules not yet tied to a board" = "Опубліковані модулі, ще не прив’язані до плати";
+
+/* M14 11a (G145), the web's own words (web-only): upstream's sentence, "this PC" for its "this Mac". */
+"No analysis server is set: the analyses are kept on this PC." = "Сервер розборів не задано: розбори зберігаються на цьому ПК.";
+
+/* M14 11c (G145): the card of the Analysis Server tab (CatalogNodeCard, desktop shell); copied word for word from upstream. */
+"Devices" = "Пристрої";
+"Not known" = "Невідомо";
+"EC firmware" = "Прошивка EC";
+"UEFI firmware" = "Прошивка UEFI";
+"EC chip" = "Чип EC";
+"Published modules the catalogue does not yet tie to a board. The analysis server's administrator ties a module to its board on the console's Catalogue page." = "Опубліковані модулі, які в каталозі ще не прив’язано до плати. Адміністратор сервера розборів прив’язує модуль до плати на сторінці Catalogue у консолі.";
+"Review" = "Розбір";
+"EC image" = "Образ EC";
+"UEFI module" = "Модуль UEFI";
+"Listed under" = "Віднесено до";
+"No board yet" = "Плату ще не вказано";
+"and %1$@ more" = "і ще %1$@";
+"%1$@ fully reviewed" = "розібрано повністю: %1$@";
+"%1$@ partly reviewed" = "розібрано частково: %1$@";
+"%1$@ with Ghidra's analysis only" = "лише аналіз Ghidra: %1$@";
+"Opens the module's code, read from the analysis server" = "Відкриває код модуля, прочитаний із сервера розборів";
+"The store holds no analysis of this module." = "У сховищі немає розбору цього модуля.";
+"The analysis server keeps no bytes of this module. Open it from a dump that holds it." = "На сервері розборів немає байтів цього модуля. Відкрийте модуль із дампу, який його містить.";
+"Read-Only" = "Лише читання";
+"The module's code could not be opened" = "Не вдалося відкрити код модуля";
+"The module's code could not be read: %1$@" = "Не вдалося прочитати код модуля: %1$@";
+"Choose a board, a firmware or a module to see what it is. Double-click a module to open its code." = "Виберіть плату, прошивку або модуль, щоб переглянути відомості про них. Щоб відкрити код модуля, двічі клацніть його.";
+
+/* M14 11f (G145): what is refused of a document open read-only; copied word for word from upstream. */
+"This file is open read-only." = "Файл відкрито лише для читання.";
+"“%1$@” is open read-only, so nothing can be written into it." = "Файл «%1$@» відкрито лише для читання, записати в нього нічого не можна.";
+"“%1$@” is read-only" = "«%1$@» доступний лише для читання";
+"Its bytes cannot be changed, so “%1$@” cannot be put back into it." = "Байти цього файлу не можна змінити, тому записати «%1$@» назад неможливо.";
+
+/* G147, the web's own words (web-only): Save as Project with a tab not reopened yet. */
+"The unsaved content of “%2$@” is missing. It belongs to the tab not yet reopened: %1$@." = "Незбережений вміст файлу «%2$@» не знайдено. Він належить до вкладки, яку ще не відкрито знову: %1$@.";
+
+/* The ME Analyzer's Clear ME (U17); copied word for word from upstream. */
+"Clear ME" = "Clear ME";
+"Clear the ME region?" = "Очистити ME-регіон?";
+"Return the ME region to its factory state" = "Повернути ME-регіон до заводського стану";
+"Working out the changes…" = "Обчислення змін…";
+"Read the ME region" = "Читання ME-регіону";
+"Load the EFS layout table" = "Завантаження таблиці розташування файлів EFS";
+"Check the firmware version and the file system" = "Перевірка версії прошивки та файлової системи";
+"Erase the board's data outside the file system" = "Видалення даних плати поза файловою системою";
+"Rebuild the MFS volume" = "Повторне створення тому MFS";
+"Rebuild the EFS volume" = "Повторне створення тому EFS";
+"Compare with the original" = "Порівняння з початковим регіоном";
+"Areas that change: %1$@." = "Зміняться області: %1$@.";
+"The firmware and the OEM settings are kept." = "Прошивка й налаштування OEM збережуться.";
+"The first boot closes End of Manufacturing. This cannot be undone." = "Під час першого ввімкнення закриється End of Manufacturing. Це незворотно.";
+"The first boot may close End of Manufacturing. This cannot be undone." = "Під час першого ввімкнення може закритися End of Manufacturing. Це незворотно.";
+"The fTPM keys are lost: BitLocker will ask for its recovery key." = "Ключі fTPM буде втрачено: BitLocker запитає ключ відновлення.";
+"CSME %1$@: not compared with a factory image." = "CSME %1$@: звірку із заводським образом не проводили.";
+"ME Region Cleaned" = "ME-регіон очищено";
+"The ME region was not changed" = "ME-регіон не змінено";
+"The file was changed in the meantime. Try again." = "За цей час файл змінився. Спробуйте ще раз.";
+"No readable MFS file system was found in the ME region." = "У ME-регіоні не знайдено файлової системи MFS, яку можна прочитати.";
+"Cleaning is not supported for this firmware (version %1$@). It is available for CSME 11 to 16, 18 and 19." = "Очищення цієї прошивки (версія %1$@) не підтримується. Воно доступне для CSME 11–16, 18 і 19.";
+"The version of the ME firmware could not be read." = "Не вдалося прочитати версію прошивки ME.";
+"The region is already clean: it holds no data of a board." = "Регіон уже чистий: даних плати в ньому немає.";
+"The MFS file system is damaged: the configuration files cannot be read whole. Use a clean ME region of the same version." = "Файлову систему MFS пошкоджено: файли конфігурації не читаються повністю. Використайте чистий ME-регіон тієї самої версії.";
+"The OEM settings (file 7, fitc.cfg) are no longer in the file system. Cleaning would lose them. Use a clean ME region of the same version and Flash Image Tool." = "У файловій системі більше немає налаштувань OEM (файл 7, fitc.cfg), під час очищення їх було б втрачено. Використайте чистий ME-регіон тієї самої версії та Flash Image Tool.";
+"File 6 (intel.cfg) belongs to another version of the firmware, as it does after an ME update. Use a clean ME region of the same version and Flash Image Tool." = "Файл 6 (intel.cfg) належить до іншої версії прошивки, як буває після оновлення ME. Використайте чистий ME-регіон тієї самої версії та Flash Image Tool.";
+"The layout of the EFS volume is not known. The table is downloaded: check the internet connection and try again." = "Розташування файлів тому EFS невідоме. Таблиця завантажується з інтернету: перевірте з’єднання та спробуйте ще раз.";
+"The EFS volume is damaged. Use a clean ME region of the same version." = "Том EFS пошкоджено. Використайте чистий ME-регіон тієї самої версії.";
+"This variant of CSME %1$@ is laid out differently from those the cleaning is known for." = "Цей різновид CSME %1$@ влаштовано інакше, ніж ті, для яких очищення перевірено.";
+"Could not read the file: %1$@" = "Не вдалося прочитати файл: %1$@";

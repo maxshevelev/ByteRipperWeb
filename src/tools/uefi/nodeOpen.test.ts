@@ -3,6 +3,8 @@ import {
   nodeOpen,
   nodeOpenTitle,
   nodeSaveTitle,
+  offersBodyOpen,
+  openChoice,
   saveName,
   type ZonedNode,
 } from "@/tools/uefi/uefiPresenter";
@@ -30,6 +32,41 @@ const node = (fields: Partial<ZonedNode> & { name: string }): ZonedNode => ({
 /** A volume with one file in it, in the file's own bytes. */
 const file = node({ id: [0, 0], name: "MyDriver", header: [0x100, 0x118], body: [0x118, 0x180] });
 const volume = node({ name: "FFSv2", header: [0, 0x100], body: [0x100, 0x200], children: [file] });
+
+describe("what an analyzed image offers", () => {
+  const wire = (fields: Partial<ZonedNode> & { name: string; kind: string }) => ({
+    ...node(fields),
+    kind: fields.kind,
+    space: [] as number[],
+    isExpandable: false,
+    children: [] as (ZonedNode & { kind: string; space: number[] })[],
+  });
+
+  // @upstream Modules/UEFITool/Tests/UEFIToolTests/NodeOpenTests.swift#NodeOpenTests.testAnAnalyzedImageOpensWithCode
+  it("opens an analyzed image with its code, and offers no Open Body for it", () => {
+    const image = {
+      ...wire({ name: "PE32 image", kind: "section", header: [0, 4], body: [4, 0x100] }),
+      subtype: 0x10,
+    };
+    expect(openChoice(image, true)).toBe("code");
+    expect(offersBodyOpen(image, true)).toBe(false);
+    expect(nodeSaveTitle(image, true)).toBeDefined();
+
+    expect(openChoice(image, false)).toBe("body");
+    expect(offersBodyOpen(image, false)).toBe(true);
+  });
+
+  // A container is not turned into a module by a stray id in the set.
+  // @upstream Modules/UEFITool/Tests/UEFIToolTests/NodeOpenTests.swift#NodeOpenTests.testAContainerKeepsItsOwnOpenChoice
+  it("keeps a container's own choice", () => {
+    const container = {
+      ...wire({ name: "FFSv2", kind: "volume", header: [0, 0x100], body: [0x100, 0x200] }),
+      children: [{ ...node({ name: "MyDriver" }), kind: "file", space: [] as number[] }],
+    };
+    expect(openChoice(container, true)).toBe("node");
+    expect(offersBodyOpen(container, true)).toBe(true);
+  });
+});
 
 describe("what the menu offers", () => {
   /**

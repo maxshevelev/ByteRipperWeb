@@ -20,10 +20,26 @@ import { FALLBACK_LANGUAGE } from "@/core/localization/appLanguage";
 /**
  * One language's words: a flat map from the English text to the translation.
  *
+ * It is also what upstream's `WordSource` is, the translations and the language the app is in:
+ * the catalogue installed says both, and English — the keys, no words of anybody's — is what is
+ * in force where nothing has been installed.
+ *
  * @upstream Packages/Localization/Sources/Localization/Localization.swift#Catalogue
+ * @upstream Packages/LocalizedText/Sources/LocalizedText/Words.swift#WordSource
+ * @upstream-differs one value, where upstream keeps a protocol apart from the catalogue so that the
+ *   analysis server, which has no translations, still says its sentences: here the catalogues are
+ *   this module's, and a page with none installed has the English one
  */
 export interface Catalogue {
+  /** @upstream Packages/LocalizedText/Sources/LocalizedText/Words.swift#WordSource.language */
   readonly language: AppLanguage;
+  /**
+   * The translation of each key; a key nobody has translated is not here.
+   *
+   * @upstream Packages/LocalizedText/Sources/LocalizedText/Words.swift#WordSource.word
+   * @upstream-differs the words of one language as a map, where upstream asks for one word in a
+   *   language named: a language is asked of its own catalogue (`catalogueFor`)
+   */
   readonly entries: Readonly<Record<string, string>>;
 }
 
@@ -57,6 +73,10 @@ const known = new Map<AppLanguage, Catalogue>();
  * Puts `catalogue` in force. The app calls this once it has loaded the words
  * for the language it resolved, and again when the reader changes it; a test
  * calls it with a catalogue of its own, which is why nothing here reads a file.
+ *
+ * @upstream Packages/LocalizedText/Sources/LocalizedText/Words.swift#Words.source
+ * @upstream-differs set, never read back: `appLanguage` and `catalogueFor` say what it put in force,
+ *   and nothing in the page asks whether there are words at all — English is in force until this runs
  */
 export function installCatalogue(catalogue: Catalogue): void {
   current = catalogue;
@@ -100,7 +120,7 @@ export const catalogueFor = (language: AppLanguage): Catalogue =>
  * wait: a catalogue swapped across an `await` would be in force for whatever ran in between, so an
  * asynchronous tool wraps the synchronous stretches that build words.
  *
- * @upstream Packages/Localization/Sources/Localization/Localization.swift#L
+ * @upstream Packages/LocalizedText/Sources/LocalizedText/LocalizedText.swift#L
  * @upstream-differs a scope over synchronous work, where upstream names the language at every call
  * (`L` given the language) after a task-local switch drew a window in the wrong language: here nothing can be
  * drawn inside a synchronous stretch, and the firmware worker that builds most answers is a realm
@@ -121,9 +141,11 @@ export function withEnglish<T>(work: () => T): T {
 export const currentLanguage = (): AppLanguage => current.language;
 
 /**
- * The language the app speaks to the person, whatever a scope overrides.
+ * The language the app speaks to the person, whatever a scope overrides: English where no
+ * catalogue has been installed.
  *
  * @upstream Packages/Localization/Sources/Localization/Localization.swift#Localization.appLanguage
+ * @upstream Packages/LocalizedText/Sources/LocalizedText/AppLanguage.swift#AppLanguage.current
  */
 export const appLanguage = (): AppLanguage => installed.language;
 
@@ -138,6 +160,16 @@ export const currentCatalogue = (): Catalogue => current;
  */
 export const catalogueString = (catalogue: Catalogue, key: string): string =>
   catalogue.entries[key] ?? key;
+
+/**
+ * The word for `key` said in `context`, else the plain word, else the key: a language that does
+ * not need the context simply has not written its entry.
+ *
+ * @upstream Packages/LocalizedText/Sources/LocalizedText/Words.swift#Words.string
+ */
+export const wordsString = (catalogue: Catalogue, key: string, context?: string): string =>
+  (context === undefined ? undefined : catalogue.entries[`${context}|${key}`]) ??
+  catalogueString(catalogue, key);
 
 /**
  * Every key a catalogue holds — what the coverage script compares against the
@@ -177,7 +209,7 @@ const isContext = (value: unknown): value is LContext =>
  *     L("Edit", { context: "menu" })
  *     L("Merge %1$@ into %2$@", { context: "menu" }, piece, neighbour)
  *
- * @upstream Packages/Localization/Sources/Localization/Localization.swift#L
+ * @upstream Packages/LocalizedText/Sources/LocalizedText/LocalizedText.swift#L
  */
 export function L(key: string, ...args: readonly LMessageArgument[]): string;
 export function L(key: string, context: LContext, ...args: readonly LMessageArgument[]): string;
@@ -185,11 +217,7 @@ export function L(key: string, ...rest: readonly (LContext | LMessageArgument)[]
   const first = rest[0];
   const context = isContext(first) ? first.context : undefined;
   const args = (context === undefined ? rest : rest.slice(1)) as readonly LMessageArgument[];
-  const word =
-    context === undefined
-      ? catalogueString(current, key)
-      : (current.entries[`${context}|${key}`] ?? catalogueString(current, key));
-  return formatMessage(word, args);
+  return formatMessage(wordsString(current, key, context), args);
 }
 
 /**
@@ -200,28 +228,44 @@ export function L(key: string, ...rest: readonly (LContext | LMessageArgument)[]
  *
  *     LIn("Update from %1$@", appLanguage(), name)
  *
- * @upstream Packages/Localization/Sources/Localization/Localization.swift#L
+ * @upstream Packages/LocalizedText/Sources/LocalizedText/LocalizedText.swift#L
  */
-export const LIn = (
+export function LIn(
   key: string,
   language: AppLanguage,
   ...args: readonly LMessageArgument[]
-): string => formatMessage(catalogueString(catalogueFor(language), key), args);
+): string;
+export function LIn(
+  key: string,
+  language: AppLanguage,
+  context: LContext,
+  ...args: readonly LMessageArgument[]
+): string;
+export function LIn(
+  key: string,
+  language: AppLanguage,
+  ...rest: readonly (LContext | LMessageArgument)[]
+): string {
+  const first = rest[0];
+  const context = isContext(first) ? first.context : undefined;
+  const args = (context === undefined ? rest : rest.slice(1)) as readonly LMessageArgument[];
+  return formatMessage(wordsString(catalogueFor(language), key, context), args);
+}
 
 /**
  * A sentence kept as its key and what goes into it, not yet in any language:
  * put into words by whoever shows it, in that reader's language. A maker writes
  * the same English literal it would have given `L`, and the catalogue checks see it there.
  *
- * @upstream Packages/Localization/Sources/Localization/Localization.swift#LocalizedText
- * @upstream Packages/Localization/Sources/Localization/Localization.swift#LocalizedText.key
- * @upstream Packages/Localization/Sources/Localization/Localization.swift#LocalizedText.context
- * @upstream Packages/Localization/Sources/Localization/Localization.swift#LocalizedText.arguments
- * @upstream Packages/Localization/Sources/Localization/Localization.swift#LocalizedText.isVerbatim
- * @upstream Packages/Localization/Sources/Localization/Localization.swift#LocalizedText.verbatim
- * @upstream Packages/Localization/Sources/Localization/Localization.swift#LocalizedText.text
- * @upstream Packages/Localization/Sources/Localization/Localization.swift#LocalizedText.description
- * @upstream Packages/Localization/Sources/Localization/Localization.swift#Localization.texts
+ * @upstream Packages/LocalizedText/Sources/LocalizedText/LocalizedText.swift#LocalizedText
+ * @upstream Packages/LocalizedText/Sources/LocalizedText/LocalizedText.swift#LocalizedText.key
+ * @upstream Packages/LocalizedText/Sources/LocalizedText/LocalizedText.swift#LocalizedText.context
+ * @upstream Packages/LocalizedText/Sources/LocalizedText/LocalizedText.swift#LocalizedText.arguments
+ * @upstream Packages/LocalizedText/Sources/LocalizedText/LocalizedText.swift#LocalizedText.isVerbatim
+ * @upstream Packages/LocalizedText/Sources/LocalizedText/LocalizedText.swift#LocalizedText.verbatim
+ * @upstream Packages/LocalizedText/Sources/LocalizedText/LocalizedText.swift#LocalizedText.text
+ * @upstream Packages/LocalizedText/Sources/LocalizedText/LocalizedText.swift#LocalizedText.description
+ * @upstream Packages/LocalizedText/Sources/LocalizedText/Words.swift#Words.texts
  */
 export class LocalizedText {
   readonly key: string;
@@ -233,7 +277,7 @@ export class LocalizedText {
    * one, at its argument's place; nothing at the place of an argument given as it is. For a join,
    * the sentences joined.
    *
-   * @upstream Packages/Localization/Sources/Localization/Localization.swift#LocalizedText.arguments
+   * @upstream Packages/LocalizedText/Sources/LocalizedText/LocalizedText.swift#LocalizedText.arguments
    * @upstream-differs beside `args`, which keeps every argument as a string (a sentence's in
    * English), where upstream's arguments are all sentences, a plain one verbatim
    */
@@ -241,7 +285,7 @@ export class LocalizedText {
   /**
    * `parts` put one after another with `key` between them.
    *
-   * @upstream Packages/Localization/Sources/Localization/Localization.swift#LocalizedText.isJoin
+   * @upstream Packages/LocalizedText/Sources/LocalizedText/LocalizedText.swift#LocalizedText.isJoin
    */
   readonly isJoin: boolean;
 
@@ -265,7 +309,7 @@ export class LocalizedText {
    * A sentence for `key`, with what goes into it — a sentence among it put into words in the
    * language this one is.
    *
-   * @upstream Packages/Localization/Sources/Localization/Localization.swift#Localization.pieces
+   * @upstream Packages/LocalizedText/Sources/LocalizedText/Words.swift#Words.pieces
    */
   static of(
     key: string,
@@ -298,7 +342,7 @@ export class LocalizedText {
    * `parts` one after another, `separator` between them — each in the language the whole is shown
    * in.
    *
-   * @upstream Packages/Localization/Sources/Localization/Localization.swift#LocalizedText.joined
+   * @upstream Packages/LocalizedText/Sources/LocalizedText/LocalizedText.swift#LocalizedText.joined
    */
   static joined(parts: readonly LocalizedText[], separator: string): LocalizedText {
     return new LocalizedText(separator, undefined, [], false, parts, true);
@@ -328,12 +372,8 @@ export class LocalizedText {
   textIn(language: AppLanguage): string {
     if (this.isVerbatim) return this.key;
     if (this.isJoin) return this.parts.map((part) => part?.textIn(language) ?? "").join(this.key);
-    const catalogue = catalogueFor(language);
-    const word =
-      (this.context === undefined ? undefined : catalogue.entries[`${this.context}|${this.key}`]) ??
-      catalogueString(catalogue, this.key);
     return formatMessage(
-      word,
+      wordsString(catalogueFor(language), this.key, this.context),
       this.parts.length === 0
         ? this.args
         : this.args.map((one, index) => this.parts[index]?.textIn(language) ?? one)
@@ -402,7 +442,7 @@ export function localized<T>(build: () => T): () => T {
  * `%3$@` in a sentence is a translator's mistake that can be seen and fixed,
  * and a silently dropped one is not.
  *
- * @upstream Packages/Localization/Sources/Localization/Localization.swift#Localization.format
+ * @upstream Packages/LocalizedText/Sources/LocalizedText/Words.swift#Words.format
  */
 export function formatMessage(format: string, args: readonly LMessageArgument[]): string {
   if (args.length === 0) return format;

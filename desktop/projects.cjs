@@ -89,6 +89,21 @@ function locate(picked) {
 }
 
 /**
+ * Whether `chosen` is the folder `project`, links followed and the names as the disk has them, so
+ * another case on a disk that knows none is the same folder. A path that is not there yet is not.
+ *
+ * @web-only a Save as Project over the project open writes it where it is (`windows.cjs`,
+ *   `saveAsProjectNow`)
+ */
+function isSameFolder(chosen, project) {
+  try {
+    return fs.realpathSync.native(chosen) === fs.realpathSync.native(project);
+  } catch {
+    return false;
+  }
+}
+
+/**
  * The folder a project chosen as `chosen` is kept in, made ready: that folder itself when it is a
  * project already — emptied: the person chose to replace it — or empty, missing, or named `.brw`;
  * otherwise, a folder of other things such as a job's, a `.brw` made inside it.
@@ -114,7 +129,7 @@ function prepare(chosen, fallbackName) {
 
 /**
  * The windows the project holds, front to back — each `{ id?, frame?, workspace }`, or an app
- * tab's `{ own, frame?, cards? }` — written by
+ * tab's `{ own, frame?, cards?, codePanels? }` — written by
  * this build or by an earlier one and migrated; or why there are none to read: `{ failure }`,
  * `unreadable`, `tooOld` or `newer` with the version that is.
  *
@@ -332,6 +347,7 @@ module.exports = {
   WORKSPACE_VERSION,
   isKeptName,
   isProjectFolderName,
+  isSameFolder,
   projectName,
   holdsProject,
   locate,

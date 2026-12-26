@@ -35,9 +35,8 @@
  *
  * The Cache API stays, and its job changed: it is no longer a lifetime, it is
  * where the last body, its validator and both of `Freshened`'s dates survive a
- * reload — so a bench with no network still has yesterday's databases, and
- * yesterday's data is never mistaken for today's. The desktop needs no such
- * seat: its offline answer is the baseline compiled into the build.
+ * reload — so a bench with no network still has yesterday's databases. The
+ * desktop needs no such seat: its offline answer is the baseline compiled into the build.
  *
  * **A fetch anyone is waiting on is visible, with a cancel.** That is the
  * desktop's own lesson: a reported "random pause" before an analysis turned out

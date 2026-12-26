@@ -62,9 +62,41 @@ export async function loadRecentProjects(): Promise<void> {
 }
 
 /**
+ * Follows what the shell says of the projects: the recent ones, which another tab may add to or
+ * clear, and — `current`, for a tab of the app's own, which records no workspace and so is moved to
+ * no project — the one the app has open. Answers how to stop.
+ *
+ * @web-only upstream's menus and windows read one app delegate; each page here keeps a copy
+ */
+export function followProjects(current: boolean): () => void {
+  const bridge = desktopProject();
+  if (bridge === undefined) return () => {};
+  let stopped = false;
+  const read = async () => {
+    if (current) {
+      const open = await bridge.current?.().catch(() => undefined);
+      if (stopped) return;
+      projectsStore.update((state) => ({
+        ...state,
+        current: open ? { id: open.path, name: open.name } : undefined,
+      }));
+    }
+    await loadRecentProjects();
+  };
+  // Heard first, asked after: a change between the two is not missed.
+  const stop = bridge.onChanged?.(() => void read());
+  void read();
+  return () => {
+    stopped = true;
+    stop?.();
+  };
+}
+
+/**
  * Open Recent Project ▸ Clear Menu.
  *
  * @upstream ByteRipperApp/Workspace/RecentProjectsStore.swift#RecentProjectsStore.clear
+ * @upstream ByteRipperApp/Workspace/AppDelegate+Projects.swift#AppDelegate.clearRecentProjects
  */
 export async function clearRecentProjects(): Promise<void> {
   await desktopProject()

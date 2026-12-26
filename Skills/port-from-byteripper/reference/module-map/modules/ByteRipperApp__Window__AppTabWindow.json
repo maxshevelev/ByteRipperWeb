@@ -10,6 +10,11 @@
   ],
   "status": "in-progress",
   "note": [
-    "The app's tabs — Annotations, Agent, Intel CPUID Lookup — beside the dumps in the desktop shell (the owner's decisions, 2026-12-09): one of each, the dumps' toolbar with what acts on a dump disabled (AppTabToolbar), their pictures on the strip. In a browser they are panels of the dock. Their places in the workspace, and the title in the toolbar while one stands alone, are G130."
-  ]
+    "The app's tabs — Annotations, Agent, Intel CPUID Lookup — beside the dumps in the desktop shell (the owner's decisions, 2026-12-09): one of each, the dumps' toolbar with what acts on a dump disabled (AppTabToolbar), their pictures on the strip. In a browser they are panels of the dock. Their places in the workspace, and the title in the toolbar while one stands alone, are G130.",
+    "What upstream's app delegate answers whatever window is in front — the projects' commands, About, Check for Update… — is offered over the app's tabs from the same rows as a dump's menu (src/ui/shell/appMenuRows.ts, G164); their dialogs are src/ui/shell/AppDialogs.tsx."
+  ],
+  "unported": {
+    "ByteRipperApp/Window/AppTabWindow.swift#AppTabWindow.shouldClose": "n/a — the desktop shell's main process (desktop/windows.cjs `keepOwnTab`, desktop/tabs.cjs `closeFrameNow`), outside src/, which the anchor check reads; tested in desktop/test/windows.test.cjs and tabs.test.cjs",
+    "ByteRipperApp/Window/AppTabWindow.swift#AppTabWindow.closeEveryTab": "n/a — File ▸ Close Window is the shell's own command over every tab (desktop/main.cjs `runAppCommand` → desktop/tabs.cjs `closeFrameOf`), outside src/, which the anchor check reads; tested in desktop/test/tabs.test.cjs"
+  }
 }

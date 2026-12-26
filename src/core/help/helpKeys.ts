@@ -49,6 +49,8 @@ export type HelpCommand =
   | "paste"
   | "find"
   | "findNext"
+  | "findPrevious"
+  | "findInFunctions"
   | "goTo"
   | "minimap"
   | "bookmark"
@@ -114,6 +116,8 @@ export const HELP_KEY_SPELLINGS: Readonly<Record<HelpCommand, KeySpelling>> = {
   paste: { apple: "⌘V", other: "Ctrl+V" },
   find: { apple: "⌘F", other: "Ctrl+F" },
   findNext: { apple: "⌘G", other: "Ctrl+G" },
+  findPrevious: { apple: "⇧⌘G", other: "Ctrl+Shift+G" },
+  findInFunctions: { apple: "⇧⌘F", other: "Ctrl+Shift+F" },
   goTo: { apple: "⌘L", other: "Ctrl+L" },
   minimap: { apple: "⇧⌘M", other: "Ctrl+Shift+M" },
   bookmark: { apple: "⌘D", other: "Ctrl+D" },

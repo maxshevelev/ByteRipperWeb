@@ -12,13 +12,6 @@
   ],
   "unported": {
     "Packages/Workspace/Sources/Workspace/Workspace.swift#PaneState.uefiOpenRows": "n/a — the UEFI panel's open rows are its parked state here (UEFIParkedState keeps them), so they travel in ToolState.state with the panel",
-    "Packages/Workspace/Tests/WorkspaceTests/WorkspaceVersionTests.swift#WorkspaceVersionTests.testAMigratedWorkspaceIsWrittenInThisVersion": "n/a — a snapshot is gathered from the live panes and stamped with this build's version; nothing writes a record back as it was read",
-    "Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-    "Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState.*": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-    "Packages/Workspace/Sources/Workspace/Workspace.swift#TabState.code": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-    "Packages/Workspace/Sources/Workspace/Workspace.swift#FragmentState.code": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-    "Packages/Workspace/Sources/Workspace/PaneRestore.swift#RestoreIssue.codeNotRestored": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-    "Packages/Workspace/Tests/WorkspaceTests/WorkspaceTests.swift#WorkspaceTests.testACodeScreenPlaceIsAnAddedOptionalField": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-    "Packages/Workspace/Tests/WorkspaceTests/WorkspaceTests.swift#WorkspaceTests.testACodeScreenSearchIsAnAddedOptionalField": "code-analysis service, not ported (the owner's decision, 2026-12-10)"
+    "Packages/Workspace/Tests/WorkspaceTests/WorkspaceVersionTests.swift#WorkspaceVersionTests.testAMigratedWorkspaceIsWrittenInThisVersion": "n/a — a snapshot is gathered from the live panes and stamped with this build's version; nothing writes a record back as it was read"
   }
 }

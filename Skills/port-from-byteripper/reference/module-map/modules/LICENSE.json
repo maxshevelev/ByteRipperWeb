@@ -1,0 +1,10 @@
+{
+  "swift": "LICENSE",
+  "web": [
+    "LICENSE"
+  ],
+  "status": "ported",
+  "note": [
+    "The same MIT licence text, kept identical to upstream's."
+  ]
+}

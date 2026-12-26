@@ -17,7 +17,11 @@
       // Upstream's test fixtures — a copy of github.com/maxshevelev/IntelCPUID's
       // two files (`testTables.ts`): a reformat would make every refresh of
       // them a diff against upstream's bytes.
-      "!src/firmware/testing/IntelCPUID"
+      "!src/firmware/testing/IntelCPUID",
+      // Upstream's profile goldens and an object cut from its bundle: the
+      // profile test compares the encoder's output with these bytes, so a
+      // reformat breaks it.
+      "!src/core/codeAnalysis/fixtures"
     ]
   },
   "formatter": {

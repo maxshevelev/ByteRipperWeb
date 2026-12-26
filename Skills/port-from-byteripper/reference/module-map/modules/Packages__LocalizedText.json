@@ -1,0 +1,16 @@
+{
+  "swift": "Packages/LocalizedText",
+  "web": [
+    "src/core/localization"
+  ],
+  "status": "ported",
+  "note": [
+    "The sentence with its English text — L, LocalizedText, AppLanguage and Words (the placeholder arithmetic) — split out of Localization upstream in 2a78d43a so that the analysis server builds without the catalogues. No change of behaviour; the web keeps one localization module, src/core/localization, and the catalogues, the language choice and the loading stay with Packages/Localization."
+  ],
+  "files": {
+    "Packages/LocalizedText/Sources/LocalizedText/AppLanguage.swift": "src/core/localization/appLanguage.ts",
+    "Packages/LocalizedText/Sources/LocalizedText/LocalizedText.swift": "src/core/localization/localization.ts",
+    "Packages/LocalizedText/Sources/LocalizedText/Words.swift": "src/core/localization/localization.ts",
+    "Packages/LocalizedText/Tests/LocalizedTextTests/LocalizedTextTests.swift": "src/core/localization/localization.test.ts"
+  }
+}

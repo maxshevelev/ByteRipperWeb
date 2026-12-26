@@ -262,7 +262,7 @@ export function linkedSourceNamed(pane: PaneId, name: string): SourceRecord | un
  * answer that helps, another name. Singular or plural by how many sources the
  * target lands on.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.writeAvoidsSources
+ * @upstream ByteRipperApp/Window/SurfaceHost+Saving.swift#SurfaceHost.writeAvoidsSources
  */
 export function sourceWriteConflict(
   names: readonly string[],

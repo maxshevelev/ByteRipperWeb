@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { type AppVersion, parseAppVersion } from "@/core/updates/appVersion";
 import type { Release, ReleaseSource } from "@/core/updates/releases";
-import { UpdateChecker, type UpdateCheckerOptions } from "@/state/updateChecker";
+import { ANSWER_LIMIT_MS, UpdateChecker, type UpdateCheckerOptions } from "@/state/updateChecker";
 
 /**
  * The update offer: asked at launch and once a day, put off until the next check or
@@ -419,6 +419,108 @@ describe("several windows", () => {
     first.appBecameActive();
     await flush();
     expect(offered.length).toBe(1);
+  });
+
+  // The app's pages share a lock (`updateStore.inTurnInApp`): two that are due at once ask once.
+  /** @upstream ByteRipperApp/Updates/UpdateController.swift#UpdateController.start */
+  it("ask one at a time", async () => {
+    const source = new Source();
+    source.release = release("1.0");
+    source.holds = true;
+    const kept = memoryStorage();
+    const offered: string[] = [];
+    let last = Promise.resolve();
+    const inTurn = (check: () => Promise<void>) => {
+      last = last.then(check);
+      return last;
+    };
+    const make = (name: string) =>
+      checker(source, {
+        storage: () => kept,
+        now: () => 5,
+        inTurn,
+        present: () => {
+          offered.push(name);
+        },
+      });
+    const [first, second] = [make("first"), make("second")];
+    first.checkIfDue();
+    second.checkIfDue();
+    await flush();
+    expect(source.asked).toBe(1);
+    source.open();
+    await flush();
+    expect(offered).toEqual(["first"]);
+    second.checkIfDue();
+    await flush();
+    expect(source.asked).toBe(1);
+  });
+
+  it("go on asking after one whose question is never answered", async () => {
+    vi.useFakeTimers();
+    try {
+      const silent = new Source();
+      silent.holds = true;
+      const source = new Source();
+      const kept = memoryStorage();
+      let now = 5;
+      let last = Promise.resolve();
+      const inTurn = (check: () => Promise<void>) => {
+        last = last.then(check);
+        return last;
+      };
+      const options = { storage: () => kept, now: () => now, inTurn };
+      const first = checker(silent, options);
+      const second = checker(source, options);
+      first.checkIfDue();
+      second.checkIfDue();
+      await vi.advanceTimersByTimeAsync(ANSWER_LIMIT_MS - 1);
+      expect(silent.asked).toBe(1);
+      expect(first.lastFailure).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(1);
+      // The failure is every page's: the next question is asked once its wait is over.
+      expect(first.lastFailure).toBe(now);
+      expect(source.asked).toBe(0);
+      now += 48 * 60 * 60 * 1000;
+      second.checkIfDue();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(source.asked).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("do not ask again what another was answered while they waited", async () => {
+    const source = new Source();
+    let now = 1000;
+    let release = () => {};
+    const kept = memoryStorage();
+    const inTurn = async (check: () => Promise<void>) => {
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await check();
+    };
+    const launch = checker(source, { storage: () => kept, now: () => now, inTurn });
+    const asked = launch.check();
+    now = 1200;
+    await checker(source, { storage: () => kept, now: () => now }).check();
+    release();
+    await asked;
+    expect(source.asked).toBe(1);
+    // The next launch asks, however short the while since.
+    now = 1300;
+    const again = launch.check();
+    release();
+    await again;
+    expect(source.asked).toBe(2);
+    // Nor a daily one that came to its turn after another was answered.
+    now += 48 * 60 * 60 * 1000;
+    launch.checkIfDue();
+    await checker(source, { storage: () => kept, now: () => now }).check();
+    release();
+    await flush();
+    expect(source.asked).toBe(3);
   });
 
   it("share one day: a window that comes forward does not ask again", async () => {

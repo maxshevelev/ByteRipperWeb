@@ -18,6 +18,7 @@ import type {
   DetailField,
   DetailSymbol,
   DetailTable,
+  DetailTableLink,
   DetailTableTarget,
   FieldHelp,
   NodeDetail,
@@ -67,6 +68,7 @@ export function ToolDetail({
   helpTerm,
   onSelectNode,
   onOutlineRange,
+  onFollowLink,
   onFocusTable,
   after,
   largeWhenEmpty = false,
@@ -99,6 +101,13 @@ export function ToolDetail({
    * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.onOutlineRange
    */
   readonly onOutlineRange?: ((start: number, end: number, name: string) => void) | undefined;
+  /**
+   * What a link under a table row's (i) does: goes to its target, the panel's own kind of place
+   * (`DetailTableLink`). Without it the popover lists no links.
+   *
+   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/FieldHelpPopover.swift#FieldHelpPopover.show
+   */
+  readonly onFollowLink?: ((target: unknown) => void) | undefined;
   /**
    * Puts the keyboard on the table the details belong to: Space pressed in the details
    * opens the large view, and the arrow keys then move the table.
@@ -202,6 +211,14 @@ export function ToolDetail({
           closeLargeDetail();
           onOutlineRange(start, end, name);
         };
+  // A link followed from the large view folds it, as a node or a range followed does.
+  const followLink =
+    onFollowLink === undefined
+      ? undefined
+      : (target: unknown) => {
+          closeLargeDetail();
+          onFollowLink(target);
+        };
 
   // The panel going away takes its large view with it — its own, not another pane's.
   useEffect(
@@ -211,7 +228,7 @@ export function ToolDetail({
     []
   );
 
-  const bodyProps = { detail, placeholder, helpTerm, subject, after };
+  const bodyProps = { detail, placeholder, helpTerm, subject, after, onFollowLink };
   const selecting = detailSelectionHandlers();
   return (
     // Space in the details opens the large view, and hands the focus to the table, so
@@ -255,6 +272,7 @@ export function ToolDetail({
               hasRows={hasRows}
               onSelectNode={followNode}
               onOutlineRange={followRange}
+              onFollowLink={followLink}
               onClose={closeLargeDetail}
             />,
             document.body
@@ -416,6 +434,7 @@ function LargeDetailCard({
   hasRows,
   onSelectNode,
   onOutlineRange,
+  onFollowLink,
   onClose,
   closing,
   source,
@@ -435,6 +454,7 @@ function LargeDetailCard({
   readonly onGone: () => void;
   readonly onSelectNode: ((path: readonly number[]) => void) | undefined;
   readonly onOutlineRange: ((start: number, end: number, name: string) => void) | undefined;
+  readonly onFollowLink: ((target: unknown) => void) | undefined;
   readonly onClose: () => void;
 }) {
   const cardRef = useRef<HTMLDivElement | null>(null);
@@ -684,6 +704,7 @@ function LargeDetailCard({
         after={after}
         onSelectNode={onSelectNode}
         onOutlineRange={onOutlineRange}
+        onFollowLink={onFollowLink}
       />
     </div>
   );
@@ -702,6 +723,7 @@ function DetailBody({
   after,
   onSelectNode,
   onOutlineRange,
+  onFollowLink,
 }: {
   readonly detail: NodeDetail;
   readonly placeholder: string;
@@ -710,6 +732,7 @@ function DetailBody({
   readonly after?: ReactNode;
   readonly onSelectNode: ((path: readonly number[]) => void) | undefined;
   readonly onOutlineRange: ((start: number, end: number, name: string) => void) | undefined;
+  readonly onFollowLink: ((target: unknown) => void) | undefined;
 }) {
   const termButton = useRef<HTMLSpanElement | null>(null);
   const [termShown, setTermShown] = useState(false);
@@ -763,12 +786,16 @@ function DetailBody({
               Agent window's included.
               @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolDetailScroll.swift#ToolDetailScroll.showRows */}
           <DetailFields fields={detail.fields} names="longest" />
+          {/* The tables before what the panel adds after them: the Code panel's event log, its one
+              table, never stands on a row with a grid of its own (`after`), where upstream's
+              `addEventLog` follows the extras. */}
           {detail.tables.map((table) => (
             <DetailTableView
               key={table.title}
               table={table}
               onSelectNode={onSelectNode}
               onOutlineRange={onOutlineRange}
+              onFollowLink={onFollowLink}
             />
           ))}
           {detail.picture === undefined ? null : (
@@ -843,6 +870,17 @@ export interface ListedField extends DetailField {
    * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolFieldList.swift#ToolFieldList.Field.help
    */
   readonly help?: FieldHelp | undefined;
+  /**
+   * The places the value names, each a link in the value: its words, and what following it does,
+   * `linkSeparator` between them. The value's text is still what a copy takes.
+   *
+   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolFieldList.swift#ToolFieldList.link
+   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolFieldList.swift#ToolFieldList.onLink
+   * @upstream-differs each link carries what it does, where upstream's run carries a target the
+   * list hands to `onLink`
+   */
+  readonly links?: readonly { readonly title: string; readonly follow: () => void }[] | undefined;
+  readonly linkSeparator?: string | undefined;
 }
 
 /**
@@ -924,7 +962,7 @@ export function DetailFields({
             }
           >
             {one.tone === "good" && one.muted !== true ? <DoneMark /> : null}
-            {one.value}
+            {one.links === undefined ? one.value : <FieldLinks field={one} />}
             {
               // What the verdict was read from, in brackets, in the ordinary weight and colour.
               one.evidence === undefined || one.evidence === "" ? null : (
@@ -944,6 +982,29 @@ export function DetailFields({
         </div>
       ))}
     </dl>
+  );
+}
+
+/**
+ * A value made of links: each place in the link colour, a click on it following it, the separator
+ * between them — a line break for a list of rows.
+ *
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolFieldList.swift#ToolFieldList.link
+ */
+function FieldLinks({ field }: { readonly field: ListedField }) {
+  const separator = field.linkSeparator ?? ", ";
+  return (
+    <>
+      {(field.links ?? []).map((link, at) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: a link is its place in the value
+        <span key={at}>
+          {at === 0 ? null : separator === "\n" ? <br /> : separator}
+          <button type="button" className="tool-detail-link" onClick={link.follow}>
+            {link.title}
+          </button>
+        </span>
+      ))}
+    </>
   );
 }
 
@@ -1171,10 +1232,12 @@ function DetailTableView({
   table,
   onSelectNode,
   onOutlineRange,
+  onFollowLink,
 }: {
   readonly table: DetailTable;
   readonly onSelectNode: ((path: readonly number[]) => void) | undefined;
   readonly onOutlineRange: ((start: number, end: number, name: string) => void) | undefined;
+  readonly onFollowLink: ((target: unknown) => void) | undefined;
 }) {
   const linkColumn = table.linkColumn ?? 1;
   // A table that folds is folded at first, and stays as the reader left it while the
@@ -1209,9 +1272,11 @@ function DetailTableView({
   const sections = table.sections ?? [];
   // The popover a row's (i) opened, so the next one replaces it.
   // @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.fieldHelpPopover
+  // @upstream Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#CodeRecordSectionView.fieldHelpPopover
   const [openedInfo, setShownInfo] = useState<
     | {
         readonly help: FieldHelp;
+        readonly links: readonly DetailTableLink[];
         readonly anchor: HTMLElement;
         readonly rows: DetailTable["rows"];
       }
@@ -1304,7 +1369,9 @@ function DetailTableView({
                 at !== infoColumn || info === undefined ? null : (
                   <HelpRowButton
                     help={info}
-                    onHelp={(help, anchor) => setShownInfo({ help, anchor, rows: table.rows })}
+                    onHelp={(help, anchor) =>
+                      setShownInfo({ help, links: info.links ?? [], anchor, rows: table.rows })
+                    }
                   />
                 )
               }
@@ -1446,7 +1513,9 @@ function DetailTableView({
       {shownInfo === undefined ? null : (
         <FieldHelpPopover
           help={shownInfo.help}
+          links={onFollowLink === undefined ? [] : shownInfo.links}
           anchor={shownInfo.anchor}
+          onFollow={(target) => onFollowLink?.(target)}
           onClose={() => setShownInfo(undefined)}
         />
       )}
@@ -1464,22 +1533,49 @@ function DetailTableView({
  * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/FieldHelpPopover.swift#FieldHelpPopover.init
  * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/FieldHelpPopover.swift#FieldHelpPopover.show
  * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/FieldHelpPopover.swift#FieldHelpPopover.makeContent
- * @upstream-differs no links under the words: upstream's lead to the code that writes and reads a
- * value, which is the code-analysis service's (the owner's decision, 2026-12-10)
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/FieldHelpPopover.swift#FieldHelpPopover.links
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/FieldHelpPopover.swift#FieldHelpPopover.onLink
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/FieldHelpPopover.swift#FieldHelpPopover.footer
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/FieldHelpPopover.swift#FieldHelpPopover.linkClicked
  */
 // help: panel.uefi.ec-runtime-data
 function FieldHelpPopover({
   help,
+  links,
   anchor,
+  onFollow,
   onClose,
 }: {
   readonly help: FieldHelp;
+  /** The places it links to, under the words: a button each. */
+  readonly links: readonly DetailTableLink[];
   readonly anchor: HTMLElement;
+  readonly onFollow: (target: unknown) => void;
   readonly onClose: () => void;
 }) {
+  // A link per place, under the words; a click on one closes the popover and follows it.
+  const footer =
+    links.length === 0 ? undefined : (
+      <div className="field-help-links">
+        {links.map((link, index) => (
+          <button
+            // biome-ignore lint/suspicious/noArrayIndexKey: a link is its place in the list
+            key={index}
+            type="button"
+            className="field-help-link"
+            onClick={() => {
+              onClose();
+              onFollow(link.target);
+            }}
+          >
+            {link.text}
+          </button>
+        ))}
+      </div>
+    );
   return (
     <HelpPopover anchor={anchor} label={help.identifier} onClose={onClose}>
-      <HelpPopoverLayout title={help.identifier} note={help.note}>
+      <HelpPopoverLayout title={help.identifier} note={help.note} footer={footer}>
         <HelpPopoverProse text={help.text} />
       </HelpPopoverLayout>
     </HelpPopover>
@@ -1509,7 +1605,7 @@ const GRID_ROLES = {
  * few pixels across, and the mark then reads as a green dot on the row rather
  * than as "this checks out".
  *
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolValueTone.swift#ToolValueTone.attributedValue
+ * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolValueToneStyle.swift#ToolValueTone.attributedValue
  * @upstream-differs an element in the text, where upstream attaches an image to the attributed string,
  * tinted through the one helper the app tints its symbols with
  */

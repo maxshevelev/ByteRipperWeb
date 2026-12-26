@@ -3,14 +3,28 @@ import { GROUPING_GAP_CHOICES } from "@/state/settingsStore";
 import {
   formatFontSize,
   formatScale,
+  formatSizeOffset,
+  formatSpacing,
   groupingGapTitle,
   placeholderProblem,
+  snapCodeLineSpacing,
   snapRowHeightScale,
 } from "@/ui/settings/settingsText";
 
 /** The words beside the Settings controls. */
 
 describe("the appearance tab's labels", () => {
+  it("read the code's spacing and the comment size against the code's", () => {
+    expect(formatSpacing(1.3)).toBe("1.3×");
+    expect(formatSpacing(1.25)).toBe("1.25×");
+    expect(formatSpacing(1)).toBe("1.0×");
+    expect(snapCodeLineSpacing(1.33)).toBe(1.35);
+    expect(snapCodeLineSpacing(2)).toBe(1.5);
+    expect(formatSizeOffset(0)).toBe("same size as the code");
+    expect(formatSizeOffset(-1)).toBe("−1 pt from the code");
+    expect(formatSizeOffset(2)).toBe("+2 pt from the code");
+  });
+
   it("read the row height as a short factor", () => {
     expect(formatScale(0.8)).toBe("0.8×");
     expect(formatScale(0.65)).toBe("0.65×");

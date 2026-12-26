@@ -1,6 +1,6 @@
 import type { SessionHost, SessionParts } from "@/core/session/sessionHost";
 import { EditOverlayStorage } from "@/core/storage/editOverlayStorage";
-import type { KeptFolder } from "@/core/workspace/keptFolder";
+import { type KeptFolder, readWholeKeptFile } from "@/core/workspace/keptFolder";
 import type { KeptContent, KeptJoin, Workspace } from "@/core/workspace/workspace";
 import type { OpenedFile } from "@/platform/files/openedFile";
 import { ContentKeeper, type KeptPane } from "@/state/workspace/contentKeeper";
@@ -99,6 +99,43 @@ export function installKeeperOperations(
     "keeper.keep",
     ({ folder, pane }): Promise<KeptContent | undefined> => keeperOf(folder).keep(paneOf(pane))
   );
+  define<{ folder: KeptFolderRef; files: readonly string[] }>("keeper.hold", ({ folder, files }) =>
+    keeperOf(folder).hold(files)
+  );
+  /**
+   * Copies kept files into another workspace's folder: what a tab carried and hands to a tab of
+   * its own goes on being read there. A file not there is passed over — or, `required`, nothing is
+   * copied and the files not there are answered: what waits for a click is moved whole or not at
+   * all, and the tab can say what it no longer has.
+   */
+  define<{
+    from: KeptFolderRef;
+    to: KeptFolderRef;
+    files: readonly string[];
+    required?: boolean;
+  }>("keeper.copyFiles", async ({ from, to, files, required }) => {
+    const source = folderOf(from);
+    const target = folderOf(to);
+    if (source === undefined || target === undefined) throw new Error("No such folder.");
+    if (required === true) {
+      const absent: string[] = [];
+      for (const name of files) {
+        if ((await source.file(name).size()) === undefined) absent.push(name);
+      }
+      if (absent.length > 0) return absent;
+    }
+    for (const name of files) {
+      const bytes = await readWholeKeptFile(source.file(name));
+      if (bytes === undefined && required === true) throw new Error(`${name} is not there.`);
+      if (bytes === undefined) continue;
+      const file = target.file(name);
+      await file.truncate(0);
+      await file.write(0, bytes);
+      await file.synchronize();
+      file.close();
+    }
+    return [];
+  });
   define<{ folder: KeptFolderRef }>(
     "keeper.hasPending",
     ({ folder }) => keeperOf(folder).hasPending

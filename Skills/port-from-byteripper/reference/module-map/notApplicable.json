@@ -8,10 +8,6 @@
     "why": "ByteRipper's website: its page, the films on it and the scripts that shoot and publish them. The web edition's own page is the app."
   },
   {
-    "prefix": "Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings.swift",
-    "why": "The agent's readings of the code store — the code-analysis service, which the web edition does not port for now (the owner's decision, 2026-12-10)."
-  },
-  {
     "prefix": "Packages/AgentDocuments/Package.resolved",
     "why": "Swift package pins; this repository's are in package-lock.json."
   },
@@ -237,87 +233,31 @@
   },
   {
     "prefix": "Packages/ByteRipperServer",
-    "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
+    "why": "The analysis server, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md): the desktop shell is a client of it, and nothing of it runs here."
   },
   {
     "prefix": "Packages/CASService",
-    "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
+    "why": "The analysis server, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md): the desktop shell is a client of it, and nothing of it runs here."
   },
   {
     "prefix": "Packages/HTTPService",
-    "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
-  },
-  {
-    "prefix": "Packages/CodeAnalysis",
-    "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
-  },
-  {
-    "prefix": "Packages/CodeView",
-    "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
-  },
-  {
-    "prefix": "Packages/GhidraHost",
-    "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
-  },
-  {
-    "prefix": "Packages/AnalysisProfiles",
-    "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
-  },
-  {
-    "prefix": "ByteRipperApp/Pane/CodeAnalysisStore",
-    "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
-  },
-  {
-    "prefix": "ByteRipperApp/Pane/CodeAnalysisLocation",
-    "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
-  },
-  {
-    "prefix": "ByteRipperApp/Pane/CodeBadge",
-    "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
-  },
-  {
-    "prefix": "ByteRipperApp/Pane/CodeServerIndicator",
-    "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
-  },
-  {
-    "prefix": "ByteRipperApp/Fragments/CodeScreenWiring",
-    "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
-  },
-  {
-    "prefix": "ByteRipperApp/Fragments/FragmentPanels+ChipRead",
-    "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables. The run-time data this file feeds to the Code panel's Data tab is shown in the web's UEFI tool panel instead (src/tools/uefi/uefiECRuntimeTables.ts)."
-  },
-  {
-    "prefix": "ByteRipperApp/Agent/AgentCodeTools",
-    "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
-  },
-  {
-    "prefix": "ByteRipperApp/Agent/AgentGhidraTools",
-    "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
+    "why": "The analysis server, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md): the desktop shell is a client of it, and nothing of it runs here."
   },
   {
     "prefix": "Skills/ghidra-ec",
-    "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
+    "why": "A Ghidra review skill: it drives the analysis server's Ghidra host, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17). The desktop shell only reads what a review publishes."
   },
   {
     "prefix": "Skills/ghidra-uefi",
-    "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
+    "why": "A Ghidra review skill: it drives the analysis server's Ghidra host, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17). The desktop shell only reads what a review publishes."
   },
   {
     "prefix": "Skills/review-roles",
-    "why": "The code-analysis service — Ghidra review, the content-addressed store of code artifacts and its server, the Code panel over them — is an experimental development; the web edition does not port it for now (the owner's decision, 2026-12-10). The deterministic EC parser it was built beside is not part of it and is ported: Packages/ECImage, ECRuntimeData, ECRuntimeTables."
-  },
-  {
-    "prefix": "Modules/UEFITool/Sources/UEFITool/UEFIECRuntimeDetail",
-    "why": "The run-time data decoded through a module's published review (ECFlashDataDecoder); the web reads it with the built-in parser alone (uefiECRuntimeTables.ts). Read only with the code-analysis service, which the web does not port for now (the owner's decision, 2026-12-10)."
-  },
-  {
-    "prefix": "Modules/UEFITool/Tests/UEFIToolTests/UEFIECRuntimeDetailTests",
-    "why": "Tests of UEFIECRuntimeDetail. Read only with the code-analysis service, which the web does not port for now (the owner's decision, 2026-12-10)."
+    "why": "A Ghidra review skill: it drives the analysis server's Ghidra host, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17). The desktop shell only reads what a review publishes."
   },
   {
     "prefix": "INSTALL.md",
-    "why": "The first-install guide of upstream's analysis server (the code-analysis service, not ported: the owner's decision, 2026-12-10)."
+    "why": "The first-install guide of upstream's analysis server, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17)."
   },
   {
     "prefix": ".gitignore",
@@ -330,5 +270,145 @@
   {
     "prefix": "ByteRipperTests/HostedWindowHider",
     "why": "Keeps the hosted app test suite's windows off screen (bded5a74); the web's suites draw nothing on screen."
+  },
+  {
+    "prefix": "Packages/CodeAnalysis/Sources/byteripper-cas",
+    "why": "The store's command-line tool, run on the server's own directory. The analysis server, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md): the desktop shell is a client of it, and nothing of it runs here."
+  },
+  {
+    "prefix": "Packages/CodeAnalysis/Sources/CodeAnalysis/BundleArchive",
+    "why": "Bundles, imported and exported by the server. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+  },
+  {
+    "prefix": "Packages/GhidraHost/Sources/GhidraHost/ActivityLog",
+    "why": "The server's activity log. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+  },
+  {
+    "prefix": "Packages/CodeAnalysis/Sources/CodeAnalysis/SiblingTransfer",
+    "why": "A review carried between builds by the Ghidra host. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+  },
+  {
+    "prefix": "Packages/CodeAnalysis/Sources/CodeAnalysis/SimilarMatch",
+    "why": "Matching two firmwares for the Ghidra host. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+  },
+  {
+    "prefix": "Packages/CodeAnalysis/Sources/CodeAnalysis/EDK2Evidence",
+    "why": "Checking a library plate when the host publishes. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+  },
+  {
+    "prefix": "Packages/CodeAnalysis/Sources/CodeAnalysis/LibraryIdentity",
+    "why": "The library registry's identity checks on a publish. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+  },
+  {
+    "prefix": "Packages/CodeAnalysis/Sources/CodeAnalysis/LibraryRefusal",
+    "why": "The library registry's refusals on a publish. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+  },
+  {
+    "prefix": "Packages/CodeAnalysis/Sources/CodeAnalysis/LibraryShortShape",
+    "why": "The library registry's short shapes on a publish. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+  },
+  {
+    "prefix": "Packages/CodeAnalysis/Sources/CodeAnalysis/GuidSeed",
+    "why": "Seeding the GUID registry. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+  },
+  {
+    "prefix": "Packages/CodeAnalysis/Sources/CodeAnalysis/ECRegisterSeed",
+    "why": "Seeding the EC register files. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+  },
+  {
+    "prefix": "Packages/CodeAnalysis/Sources/CodeAnalysis/StoreOperations",
+    "why": "The store's operations. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+  },
+  {
+    "prefix": "Packages/CodeAnalysis/Sources/CodeAnalysis/CASCommand",
+    "why": "Byteripper-cas's command set. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+  },
+  {
+    "prefix": "Packages/CodeAnalysis/Sources/CodeAnalysis/ModuleFormat.swift",
+    "why": "The store's write path for a module. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+  },
+  {
+    "prefix": "Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+Projects",
+    "why": "The Ghidra projects a store keeps beside its analyses, and their environment (LanguagePatches, ProjectEnvironment): only GhidraHost reads them. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+  },
+  {
+    "prefix": "Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+Draft",
+    "why": "A review's draft in the store. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+  },
+  {
+    "prefix": "Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+Journal",
+    "why": "The store's publish journal. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+  },
+  {
+    "prefix": "Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+Relink",
+    "why": "Relinking library holdings in the store. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+  },
+  {
+    "prefix": "Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+EarlierProjects",
+    "why": "Dropping earlier projects' analyses. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+  },
+  {
+    "prefix": "Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+LibrarySources",
+    "why": "The registry's sources renumbered on a publish. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+  },
+  {
+    "prefix": "Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+Types",
+    "why": "The shared review-types archive. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+  },
+  {
+    "prefix": "Packages/CodeAnalysis/Tests/CodeAnalysisTests/BundleArchiveTests.swift",
+    "why": "Tests of BundleArchive, the server's. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+  },
+  {
+    "prefix": "Packages/GhidraHost/Tests/GhidraHostTests/ActivityLogTests.swift",
+    "why": "Tests of ActivityLog, the server's. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+  },
+  {
+    "prefix": "Packages/CodeAnalysis/Tests/CodeAnalysisTests/SiblingTransferTests.swift",
+    "why": "Tests of SiblingTransfer, the server's. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+  },
+  {
+    "prefix": "Packages/CodeAnalysis/Tests/CodeAnalysisTests/SimilarMatchTests.swift",
+    "why": "Tests of SimilarMatch, the server's. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+  },
+  {
+    "prefix": "Packages/CodeAnalysis/Tests/CodeAnalysisTests/EDK2EvidenceTests.swift",
+    "why": "Tests of EDK2Evidence, the server's. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+  },
+  {
+    "prefix": "Packages/CodeAnalysis/Tests/CodeAnalysisTests/LibraryIdentityTests.swift",
+    "why": "Tests of LibraryIdentity, the server's. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+  },
+  {
+    "prefix": "Packages/CodeAnalysis/Tests/CodeAnalysisTests/ECRegisterSeedTests.swift",
+    "why": "Tests of ECRegisterSeed, the server's. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+  },
+  {
+    "prefix": "Packages/CodeAnalysis/Tests/CodeAnalysisTests/CASCommandTests.swift",
+    "why": "Tests of CASCommand, the server's. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+  },
+  {
+    "prefix": "Packages/CodeAnalysis/Tests/CodeAnalysisTests/StoreDraftTests.swift",
+    "why": "Tests of ContentStore+Draft, the server's. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+  },
+  {
+    "prefix": "Packages/PlatformKit",
+    "why": "The Swift seam over macOS and Linux system services (hashing, zlib, processes, file watching), added upstream in 0818477c for the analysis server's Linux build. The web's counterparts are src/platform, storeCodec.ts and the desktop shell's Node glue."
+  },
+  {
+    "prefix": "Packages/ServerDatabase",
+    "why": "The analysis server's SQLite database (accounts, tickets, issues, type proposals, the event log). The server stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17)."
+  },
+  {
+    "prefix": ".dockerignore",
+    "why": "The build context of the analysis server's Docker image. The server stays upstream."
+  },
+  {
+    "prefix": "Skills/ghidra-review",
+    "why": "A Ghidra review skill: it drives the analysis server's Ghidra host, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17). The desktop shell only reads what a review publishes."
+  },
+  {
+    "prefix": "Packages/CodeAnalysis/Tests/CodeAnalysisTests/ModuleFormatTests.swift",
+    "why": "Tests of ModuleFormat, the server's. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
   }
 ]

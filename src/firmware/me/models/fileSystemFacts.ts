@@ -126,6 +126,25 @@ export interface MFSConfiguration {
 }
 
 /**
+ * The stream's files under their whole paths (`/home/mca/eom`): the list is flat, a folder's row
+ * opens it and ".." leaves it.
+ *
+ * @upstream Packages/MEFirmware/Sources/MEFirmware/Models/FirmwareAnalysis.swift#MFSConfiguration.files
+ */
+export function configurationStreamFiles(
+  stream: MFSConfiguration
+): readonly { readonly path: string; readonly record: MFSConfigRecord }[] {
+  const folders: string[] = [];
+  const files: { path: string; record: MFSConfigRecord }[] = [];
+  for (const record of stream.records) {
+    if (record.name === "..") folders.pop();
+    else if (record.isFolder) folders.push(record.name);
+    else files.push({ path: `/${[...folders, record.name].join("/")}`, record });
+  }
+  return files;
+}
+
+/**
  * A trailing `MFS_Integrity_Table`: 0x28 (HMAC-MD5, AES-GCM nonce) or 0x34
  * (HMAC-SHA-256, 128-bit nonce). The HMAC itself is keyed with Intel's secret and
  * cannot be verified; these are its stored fields.

@@ -1,0 +1,14 @@
+{
+  "swift": "Packages/AnalysisProfiles",
+  "web": [
+    "src/core/codeAnalysis"
+  ],
+  "status": "ported",
+  "note": [
+    "The analysis profiles a module is read through (G135). Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). AnalysisProfile.swift is ported whole with its tests and goldens (src/core/codeAnalysis/fixtures); the encoder reproduces upstream's sorted-key JSON byte for byte, `\\/` included. ProfileEncoding.omitsPanel is an argument to the encoder rather than an encoder's userInfo. In progress only because the package's other users — the Code panel's records — are not ported yet."
+  ],
+  "files": {
+    "AnalysisProfile.swift": "src/core/codeAnalysis/analysisProfile.ts",
+    "Packages/AnalysisProfiles/Tests/AnalysisProfilesTests/AnalysisProfileTests.swift": "src/core/codeAnalysis/analysisProfile.test.ts"
+  }
+}

@@ -1,4 +1,11 @@
 import { AgentArguments } from "@/core/agent/agentArguments";
+import {
+  type AgentContent,
+  promptListing,
+  promptTextJson,
+  resourceListing,
+  resourceTextJson,
+} from "@/core/agent/agentContent";
 import type {
   AgentCallOutcome,
   AgentCallRecord,
@@ -90,7 +97,22 @@ export class AgentConnection {
    * are still work in progress, and `waitUntilIdle` must wait for them like any other.
    */
   private stopping = new Set<Promise<void>>();
+  /**
+   * Prompts and resources still being read, by request: each ended by the client's cancel, its
+   * going, or the app's close, as a tool call is.
+   *
+   * @upstream Packages/AgentKit/Sources/AgentKit/AgentConnection.swift#AgentConnection.pending
+   * @upstream-differs by the request's key, so a `notifications/cancelled` finds it: upstream's
+   * read of its kit is local, and runs to its end
+   */
+  private readonly pending = new Map<string, InFlight>();
   private closed = false;
+  /**
+   * The words a tool call is answered with instead of being run: the app is closing.
+   *
+   * @web-only for the shell's quit (`refuseCalls`)
+   */
+  private refusal: string | undefined;
 
   /**
    * `send` is given one message at a time, a complete line with its newline. `observer` hears
@@ -145,23 +167,48 @@ export class AgentConnection {
     }
   }
 
+  /**
+   * Whether a tool call is running on this connection.
+   *
+   * @web-only for the shell's quit, which lets a running call's answer out first
+   */
+  get isRunning(): boolean {
+    return this.inFlight.size > 0 || this.pending.size > 0;
+  }
+
+  /**
+   * From now on a tool call is answered with `message` and not run; a call already running goes
+   * on. Everything else is answered as before.
+   *
+   * @web-only for the shell's quit, which lets the calls under way finish and starts none
+   */
+  refuseCalls(message: string): void {
+    this.refusal = message;
+  }
+
   /** What this connection answers through. */
   get server(): AgentServer {
     return this.serving;
   }
 
   /**
-   * The tools have changed under an open connection: it answers through `server` from now on, and
-   * a client that has spoken is told `notifications/tools/list_changed`, so it asks again rather
-   * than keep the list it was given. A call already running finishes with the tool it began with.
+   * Serves `server` from here on, and tells the client to ask for the lists again. Calls that run
+   * go on, each with the tool it began with. The limits stay the first server's: the framer has
+   * them already.
    *
-   * @web-only upstream's server is made once and never changes while the app runs; here the
-   *   catalogue comes from the app's pages, and can arrive after a relay has attached
+   * @upstream Packages/AgentKit/Sources/AgentKit/AgentConnection.swift#AgentConnection.serve
+   * @upstream-differs no `turn` counts the changes: this is called at once, in their order, where
+   * upstream's actor may take a later one first
    */
   serve(server: AgentServer): void {
     if (server === this.serving) return;
+    const content = this.serving.content !== undefined || server.content !== undefined;
     this.serving = server;
-    if (this.hasSpoken) this.write({ jsonrpc: "2.0", method: "notifications/tools/list_changed" });
+    // A client that has not shaken hands yet has no list to be stale.
+    if (!this.hasSpoken) return;
+    for (const list of content ? ["tools", "prompts", "resources"] : ["tools"]) {
+      this.write({ jsonrpc: "2.0", method: `notifications/${list}/list_changed` });
+    }
   }
 
   /**
@@ -171,11 +218,12 @@ export class AgentConnection {
    */
   close(): void {
     this.closed = true;
-    for (const entry of this.inFlight.values()) {
+    for (const entry of [...this.inFlight.values(), ...this.pending.values()]) {
       entry.controller.cancel();
       this.stopping.add(entry.done);
     }
     this.inFlight.clear();
+    this.pending.clear();
   }
 
   /**
@@ -186,10 +234,13 @@ export class AgentConnection {
    */
   async waitUntilIdle(): Promise<void> {
     for (;;) {
-      const pending = [...[...this.inFlight.values()].map((entry) => entry.done), ...this.stopping];
-      if (pending.length === 0) return;
-      await Promise.all(pending);
-      this.stopping = new Set([...this.stopping].filter((done) => !pending.includes(done)));
+      const running = [
+        ...[...this.inFlight.values(), ...this.pending.values()].map((entry) => entry.done),
+        ...this.stopping,
+      ];
+      if (running.length === 0) return;
+      await Promise.all(running);
+      this.stopping = new Set([...this.stopping].filter((done) => !running.includes(done)));
     }
   }
 
@@ -256,11 +307,12 @@ export class AgentConnection {
     // addressed to it.
     const id = member(params, "requestId");
     const key = id === undefined ? undefined : requestKey(id);
-    const entry = key === undefined ? undefined : this.inFlight.get(key);
+    const entry = key === undefined ? undefined : (this.inFlight.get(key) ?? this.pending.get(key));
     if (key === undefined || entry === undefined) return;
     // Removed first: whatever the task does from here, its answer finds no entry and is not
     // written.
     this.inFlight.delete(key);
+    this.pending.delete(key);
     entry.controller.cancel();
     this.stopping.add(entry.done);
   }
@@ -303,6 +355,18 @@ export class AgentConnection {
       case "tools/call":
         this.startCall(id, key, params, era);
         break;
+      case "prompts/list":
+      case "prompts/get":
+      case "resources/list":
+      case "resources/read":
+      case "resources/templates/list": {
+        const content = this.server.content;
+        if (content === undefined) {
+          throw new RPCError(ErrorCode.methodNotFound, `Method not found: ${method}`);
+        }
+        this.startContent(method, content, id, key, params, era);
+        break;
+      }
       default:
         throw new RPCError(ErrorCode.methodNotFound, `Method not found: ${method}`);
     }
@@ -341,7 +405,7 @@ export class AgentConnection {
     this.clientName = typeof name === "string" ? name : undefined;
     return {
       protocolVersion: agreed,
-      capabilities: capabilities(),
+      capabilities: this.capabilities(true),
       serverInfo: serverInfoJson(this.server.info),
       ...(this.server.instructions === undefined ? {} : { instructions: this.server.instructions }),
     };
@@ -350,7 +414,7 @@ export class AgentConnection {
   private discovery(): { [key: string]: Json } {
     return {
       supportedVersions: supportedVersions(),
-      capabilities: capabilities(),
+      capabilities: this.capabilities(false),
       ...(this.server.instructions === undefined ? {} : { instructions: this.server.instructions }),
     };
   }
@@ -375,23 +439,164 @@ export class AgentConnection {
     };
   }
 
+  /**
+   * What this server serves. The lists can change: by `serve`, and by the relay in front of it
+   * (`desktop/relayStandIn.cjs`), which answers for it while it is away, with empty lists, and says
+   * `list_changed` when it comes — the client then asks this server.
+   *
+   * @upstream Packages/AgentKit/Sources/AgentKit/AgentConnection.swift#AgentConnection.capabilities
+   */
+  private capabilities(legacy: boolean): Json {
+    const members: { [key: string]: Json } = { tools: { listChanged: true } };
+    if (this.server.content !== undefined) {
+      members.prompts = { listChanged: true };
+      members.resources = legacy ? { subscribe: false, listChanged: true } : { listChanged: true };
+    }
+    return members;
+  }
+
+  // MARK: - Prompts and resources
+
+  /**
+   * A prompt or a resource, asked of the content on its own: the kit may have to be read from
+   * the analysis server or the disk. Answered when it is done; a client that has gone, or
+   * withdrew the request, is not written to.
+   *
+   * @upstream Packages/AgentKit/Sources/AgentKit/AgentConnection.swift#AgentConnection.startContent
+   * @upstream-differs ended by a cancel as a call is, refused once the app is closing, and its
+   * answer held to the answer bound as a tool's is: what goes to the model is the analysis
+   * server's text
+   */
+  private startContent(
+    method: string,
+    content: AgentContent,
+    id: Json,
+    key: string,
+    params: { [key: string]: Json },
+    era: Era
+  ): void {
+    if (this.inFlight.has(key) || this.pending.has(key)) {
+      throw new RPCError(ErrorCode.invalidRequest, "A request with this id is still running");
+    }
+    const controller = new CancelSource();
+    const refusal = this.refusal;
+    const bound = this.server.limits.maxAnswerBytes;
+    const done = Promise.resolve().then(async (): Promise<void> => {
+      let result:
+        | { kind: "value"; value: { [key: string]: Json } }
+        | { kind: "error"; error: RPCError };
+      try {
+        if (refusal !== undefined) throw RPCError.invalidParams(refusal);
+        const value = await AgentConnection.contentAnswer(
+          method,
+          content,
+          params,
+          controller.signal
+        );
+        const size = utf8Length(JSON.stringify(value));
+        result =
+          size > bound
+            ? {
+                kind: "error",
+                error: RPCError.invalidParams(
+                  `The answer is ${size} bytes, over the ${bound}-byte bound, and was not sent.`
+                ),
+              }
+            : { kind: "value", value };
+      } catch (error) {
+        if (error instanceof RPCError) result = { kind: "error", error };
+        else if (error instanceof AgentToolError)
+          result = { kind: "error", error: RPCError.invalidParams(error.message) };
+        else if (error instanceof AgentCancelled)
+          result = { kind: "error", error: RPCError.invalidParams("The request was cancelled.") };
+        else
+          result = {
+            kind: "error",
+            error: new RPCError(ErrorCode.internalError, `${(error as Error).message}`),
+          };
+      }
+      this.finishContent(key, id, method, result, era);
+    });
+    this.pending.set(key, { controller, done, progressToken: undefined, lastProgress: undefined });
+  }
+
+  /** @upstream Packages/AgentKit/Sources/AgentKit/AgentConnection.swift#AgentConnection.answer */
+  private static async contentAnswer(
+    method: string,
+    content: AgentContent,
+    params: { [key: string]: Json },
+    signal: CancelSource["signal"]
+  ): Promise<{ [key: string]: Json }> {
+    switch (method) {
+      case "prompts/list":
+        return { prompts: (await content.prompts(signal)).map(promptListing) };
+      case "prompts/get": {
+        const name = params.name;
+        if (typeof name !== "string") throw RPCError.invalidParams("name is required");
+        const args: Record<string, string> = {};
+        const given = params.arguments;
+        if (given !== undefined && given !== null) {
+          if (!isObject(given)) throw RPCError.invalidParams("arguments must be an object");
+          for (const [argument, value] of Object.entries(given)) {
+            if (typeof value !== "string") {
+              throw RPCError.invalidParams("the prompt's arguments are strings");
+            }
+            args[argument] = value;
+          }
+        }
+        return promptTextJson(await content.prompt(name, args, signal));
+      }
+      case "resources/list":
+        return { resources: (await content.resources(signal)).map(resourceListing) };
+      case "resources/templates/list":
+        return { resourceTemplates: [] };
+      default: {
+        const uri = params.uri;
+        if (typeof uri !== "string") throw RPCError.invalidParams("uri is required");
+        return resourceTextJson(await content.resource(uri, signal));
+      }
+    }
+  }
+
+  /** @upstream Packages/AgentKit/Sources/AgentKit/AgentConnection.swift#AgentConnection.finishContent */
+  private finishContent(
+    key: string,
+    id: Json,
+    method: string,
+    result:
+      | { readonly kind: "value"; readonly value: { [key: string]: Json } }
+      | { readonly kind: "error"; readonly error: RPCError },
+    era: Era
+  ): void {
+    // Gone from the table means the client withdrew it, or went: nobody is waiting.
+    if (!this.pending.delete(key) || this.closed) return;
+    if (result.kind === "value") {
+      this.write(RPCMessage.result(id, this.wrap(result.value, era, method.endsWith("/list"))));
+    } else {
+      this.write(RPCMessage.error(id, result.error));
+    }
+  }
+
   // MARK: - Tool calls
 
   private startCall(id: Json, key: string, params: { [key: string]: Json }, era: Era): void {
     const name = params.name;
     if (typeof name !== "string") throw RPCError.invalidParams("name is required");
     const tool = this.server.tool(name);
-    if (tool === undefined) throw RPCError.invalidParams(`Unknown tool: ${name}`);
+    if (tool === undefined) {
+      throw RPCError.invalidParams(this.serving.leftOut(name) ?? `Unknown tool: ${name}`);
+    }
     let args: { [key: string]: Json };
     const given = params.arguments;
     if (given === undefined || given === null) args = {};
     else if (isObject(given)) args = given;
     else throw RPCError.invalidParams("arguments must be an object");
-    if (this.inFlight.has(key)) {
+    if (this.inFlight.has(key) || this.pending.has(key)) {
       throw new RPCError(ErrorCode.invalidRequest, "A request with this id is still running");
     }
 
     const controller = new CancelSource();
+    const refusal = this.refusal;
     const call = {
       tool: name,
       arguments: new AgentArguments(args, this.server.limits.maxAnswerBytes),
@@ -421,6 +626,7 @@ export class AgentConnection {
     const done = Promise.resolve().then(async (): Promise<void> => {
       let outcome: CallOutcome;
       try {
+        if (refusal !== undefined) throw new AgentToolError(refusal);
         outcome = { kind: "answer", answer: await tool.run(call) };
       } catch (error) {
         if (error instanceof AgentCancelled) outcome = { kind: "cancelled" };
@@ -549,14 +755,3 @@ type CallOutcome =
   | { readonly kind: "answer"; readonly answer: AgentAnswer }
   | { readonly kind: "toolError"; readonly message: string }
   | { readonly kind: "cancelled" };
-
-/**
- * What this server serves. The list can change: the server's own does not while it runs, but the
- * relay in front of it (`desktop/relayStandIn.cjs`) answers for it while it is away, with an empty
- * list, and says `list_changed` when it comes — the client then asks this server.
- *
- * @upstream Packages/AgentKit/Sources/AgentKit/AgentConnection.swift#AgentConnection.capabilities
- * @upstream-differs tools only: the web offers no prompts or resources (upstream's are the
- * code-analysis review kit)
- */
-const capabilities = (): Json => ({ tools: { listChanged: true } });

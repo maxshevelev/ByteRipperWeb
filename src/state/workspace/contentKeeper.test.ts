@@ -6,6 +6,7 @@ import { asArray, readAll, storageOver } from "@/core/testing/support";
 import type { KeptFile, KeptFolder } from "@/core/workspace/keptFolder";
 import {
   type KeptContent,
+  keptFiles,
   type PaneState,
   WORKSPACE_VERSION,
   type Workspace,
@@ -221,6 +222,30 @@ describe("the content a workspace keeps", () => {
     expect(folder.names()).not.toContain(fileOf(first));
     expect(folder.names()).toContain(fileOf(second));
     expect(folder.names()).toContain(second.log?.file);
+  });
+
+  // @upstream ByteRipperApp/Workspace/ContentKeeper.swift#ContentKeeper.hold
+  it("keeps the files of a document a restore could not open while they are held", async () => {
+    const folder = memoryFolder();
+    const keeper = new ContentKeeper(folder);
+    const doc = documentOf([0, 0, 0, 0]);
+    await doc.overwrite(0, new Uint8Array([1]));
+    const kept = await snapshot(keeper, paneOf(doc, true));
+    const files = keptFiles(kept);
+    expect(files.length).toBeGreaterThan(0);
+    // The next launch: no open document names them, the carried one still reads them.
+    const next = new ContentKeeper(folder);
+    next.beginSnapshot();
+    next.hold(files);
+    await next.commit(workspaceOf(kept, true), async () => undefined);
+    for (const file of files) expect(folder.names()).toContain(file);
+    // Forgotten, its content goes with the next snapshot (its log stays only while the document
+    // that writes it is open, as here).
+    next.beginSnapshot();
+    await next.commit(workspaceOf(kept, true), async () => undefined);
+    const base = kept.base.kind === "file" ? undefined : kept.base.file;
+    expect(base).toBeDefined();
+    expect(folder.names()).not.toContain(base);
   });
 
   it("keeps nothing of a clean file", async () => {

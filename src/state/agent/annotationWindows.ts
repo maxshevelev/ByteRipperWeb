@@ -21,7 +21,7 @@ import {
   restoreAnnotations,
   showAnnotationCards,
 } from "@/state/agent/agentAnnotationStore";
-import { agentService } from "@/state/agent/agentService";
+import type { AgentPlace } from "@/state/agent/agentDesk";
 import { arriveFromNotes } from "@/state/navigationStore";
 import { notesPagesChanged, setNotesCourier } from "@/state/notesNavigation";
 import { PANE_IDS, type PaneId } from "@/state/paneId";
@@ -42,6 +42,24 @@ import { paneState, workspaceStore } from "@/state/workspaceStore";
  */
 
 const CHANNEL = "byteripper-annotations";
+
+/**
+ * What the windows need of the service's annotation tools: where an annotation's document is in
+ * this page, and the way to show its place. Given by the service as it is made — it is built from
+ * modules that load this one, so this one cannot load it (G150) — and absent, as where there is no
+ * service: no place here, nothing shown.
+ */
+export interface AnnotationPlaces {
+  placeOf(annotation: AgentAnnotation): AgentPlace | undefined;
+  show(id: string, byPerson?: boolean): Promise<void>;
+}
+
+let places: AnnotationPlaces | undefined;
+
+/** Hands the windows the service's annotation tools. */
+export function setAnnotationPlaces(given: AnnotationPlaces | undefined): void {
+  places = given;
+}
 
 /** This page among the app's windows, for as long as it is open. */
 const me =
@@ -117,6 +135,7 @@ export function sharedFrom(
       relatedTo: one.relatedTo,
       site: one.site,
       author: one.author,
+      ...(one.code === undefined ? {} : { code: one.code }),
     });
   }
   const ids = new Set(items.map((one) => one.id));
@@ -261,7 +280,7 @@ function receive(message: Message): void {
     case "show":
       if (message.to !== me) return;
       desktopWindowFocus()?.();
-      void agentService.annotationTools.show(message.id, true);
+      void places?.show(message.id, true);
       return;
     case "arrive":
       // The Annotations tab's Back or Forward, to a place in this tab.
@@ -316,7 +335,7 @@ export function onWindowsChanged(listener: () => void): () => void {
 /** Whether the annotation's document is open in some window of the app. */
 export function annotationIsOpen(annotation: AgentAnnotation): boolean {
   if (ownWindowKind() !== "notes") {
-    return agentService.annotationTools.placeOf(annotation) !== undefined;
+    return places?.placeOf(annotation) !== undefined;
   }
   const file = annotation.file;
   if (file.kind === "elsewhere") return windows.has(file.window);
@@ -336,7 +355,7 @@ export function annotationIsOpen(annotation: AgentAnnotation): boolean {
  */
 export function showAnnotation(id: string): void {
   if (ownWindowKind() !== "notes") {
-    void agentService.annotationTools.show(id, true);
+    void places?.show(id, true);
     return;
   }
   const annotation = allAnnotations().find((one) => one.id === id);
@@ -386,7 +405,7 @@ export async function showHandedAnnotation(id: string): Promise<void> {
       });
     });
   }
-  await agentService.annotationTools.show(id, true);
+  await places?.show(id, true);
 }
 
 /**
@@ -437,7 +456,7 @@ export function startNotesWindow(first: unknown): () => void {
     const text = JSON.stringify(cards);
     if (text === told) return;
     told = text;
-    desktopOwnWindows()?.setState?.({ cards });
+    void desktopOwnWindows()?.setState?.({ cards });
   };
   const stopTelling = agentAnnotationStore.subscribe(tell);
   return () => {

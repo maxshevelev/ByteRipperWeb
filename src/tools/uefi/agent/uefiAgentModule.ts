@@ -154,7 +154,7 @@ const LENOVO_READERS_WAIT_MILLISECONDS = 20_000;
  *
  * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolModule.agentCatalogue
  */
-async function agentCatalogue(): Promise<GuidsCatalogue> {
+export async function agentCatalogue(): Promise<GuidsCatalogue> {
   const held = catalogueStore.getSnapshot();
   if (held.status === "ready") return held.catalogue;
   const waiting = agentGuids.source.load().catch(() => GuidsCatalogue.empty);

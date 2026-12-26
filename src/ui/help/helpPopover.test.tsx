@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import stylesheet from "@/app/app.css?raw";
-import { holdHelpPopover, placeBeside } from "@/ui/help/HelpPopover";
+import { followScroll, followSize, holdHelpPopover, placeBeside } from "@/ui/help/HelpPopover";
 import {
   HELP_POPOVER_MAX_BODY_HEIGHT,
   HELP_POPOVER_WIDTH,
@@ -19,6 +19,44 @@ function rule(selector: string): string {
   }
   throw new Error(`no rule for ${selector}`);
 }
+
+// A module's summary comes after its popover has opened: it is placed again as it grows, and a
+// text taller than the window scrolls.
+// @web-only `NSPopover` does both itself
+describe("a popover whose words come later", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("is placed again when its size changes, until it closes", () => {
+    let resized: (() => void) | undefined;
+    const seen: unknown[] = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          resized = callback;
+        }
+        observe(element: unknown) {
+          seen.push(element);
+        }
+        disconnect() {
+          resized = undefined;
+        }
+      }
+    );
+    const element = {} as Element;
+    const follow = vi.fn();
+    const settle = followSize(element, follow);
+    expect(seen).toEqual([element]);
+    resized?.();
+    expect(follow).toHaveBeenCalledTimes(1);
+    settle();
+    expect(resized).toBeUndefined();
+  });
+
+  it("scrolls what the window has no room for", () => {
+    expect(rule(".tool-panel-popover")).toMatch(/overflow-y:\s*auto/);
+  });
+});
 
 describe("HelpPopoverLayout", () => {
   // A note sits under the title, in the quiet colour and the popover's own
@@ -167,6 +205,55 @@ describe("holdHelpPopover", () => {
     vi.runAllTimers();
     events.dispatchEvent(new Event("pointerdown"));
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  // A mouse's pointerdown carries no click count: the mousedown after it is asked whether the
+  // press is one the owner keeps the popover open on — the second click of a double click.
+  // @web-only AppKit hands the popover's owner the click with its count; a browser's pointerdown
+  // has none
+  it("asks the mousedown whether a press keeps it open", () => {
+    vi.useFakeTimers();
+    const events = new EventTarget();
+    const onClose = vi.fn();
+    const press = (count: number) => {
+      const down = Object.assign(new Event("pointerdown", { cancelable: true }), {
+        pointerType: "mouse",
+      });
+      events.dispatchEvent(down);
+      // The pointerdown keeps its default, or the browser would send no mousedown.
+      expect(down.defaultPrevented).toBe(false);
+      events.dispatchEvent(Object.assign(new Event("mousedown"), { detail: count }));
+    };
+    const release = holdHelpPopover(
+      events,
+      () => false,
+      onClose,
+      (event) => (event as MouseEvent).detail >= 2
+    );
+    vi.runAllTimers();
+    press(2);
+    expect(onClose).not.toHaveBeenCalled();
+    press(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    release();
+  });
+});
+
+describe("a popover following its button", () => {
+  /** @web-only */
+  it("is placed again when what is outside it scrolls, not when its own words do", () => {
+    const events = new EventTarget();
+    const follow = vi.fn();
+    let inside = true;
+    const release = followScroll(events, () => inside, follow);
+    events.dispatchEvent(new Event("scroll"));
+    expect(follow).not.toHaveBeenCalled();
+    inside = false;
+    events.dispatchEvent(new Event("scroll"));
+    expect(follow).toHaveBeenCalledTimes(1);
+    release();
+    events.dispatchEvent(new Event("scroll"));
+    expect(follow).toHaveBeenCalledTimes(1);
   });
 });
 

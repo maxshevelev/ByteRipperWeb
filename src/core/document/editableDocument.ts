@@ -29,7 +29,8 @@ export interface EditableDocument {
   beginEditGroup(label?: string): void;
   /** Done when the step is in the history, which a view of a document in the host awaits. */
   endEditGroup(): void | Promise<void>;
-  cancelEditGroup(): Promise<void>;
+  /** Whether there was a group to cancel. */
+  cancelEditGroup(): Promise<boolean>;
   beginSeries(id: number): void;
   endSeries(): void;
   setSelection(selection: Selection): void;

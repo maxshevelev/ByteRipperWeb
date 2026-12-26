@@ -31,7 +31,7 @@ export interface ConfirmDialogProps {
    * closing a part that has bytes to put back is "put them back", "close
    * anyway" and "not yet".
    *
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.confirmClosingUnreturnedPart
+   * @upstream ByteRipperApp/Fragments/FragmentPanels+Closing.swift#FragmentPanels.confirmClosingUnreturnedPart
    */
   readonly otherLabel?: string | undefined;
   readonly onOther?: (() => void) | undefined;
@@ -53,9 +53,9 @@ export interface ConfirmDialogProps {
 }
 
 /**
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.confirmAlert
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.presentModal
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.modalResponder
+ * @upstream ByteRipperApp/Window/AppAlert.swift#AppAlert.confirm
+ * @upstream ByteRipperApp/Window/AppModal.swift#AppModal.present
+ * @upstream ByteRipperApp/Window/AppModal.swift#AppModal.responder
  * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.applySuppression
  */
 export function ConfirmDialog({

@@ -91,7 +91,7 @@ Each ends with the checks green and a commit.
   `me_tree`, `me_files_compare` with `MEFileComparison`; the ME locator.
 - [x] **A8 — Edits.** `write`, the edit switch, `uefi_fix_checksum`,
   `fit_fix_checksum`, `fit_add_microcode`, `fit_replace_microcode`,
-  `fit_remove_microcode`.
+  `fit_remove_microcode`; `me_clear` since `211ef042` (G167).
 - [x] **A9 — Byte comparison and search.** `diff`, `compare`, `reveal_diff`,
   `find_bytes` (`MaskedSearch`), `open_part`.
 - [x] **A10 — Help and release.** The help page in en, de and ru with its
@@ -104,5 +104,7 @@ Each ends with the checks green and a commit.
   the Tools page of the Agent window over `AgentService.catalogue()` with each tool's use. The
   keyboard follows the Agent window's page and the tool panel that is picked
   (`src/ui/shell/activateTool.ts`); `MaskedSearch` anchors on a byte that is neither 0x00 nor 0xFF.
-  Different here: `copy_to_other_pane` has no read-only destination to refuse, and the arrow keys
-  walk a page's rows by a handler of the window, a React table having none of its own.
+  Different here: the arrow keys walk a page's rows by a handler of the window, a React table
+  having none of its own. `copy_to_other_pane`, `write` and the module edits refuse a document open
+  read-only, as upstream's do: here that is a module opened from the analysis server's catalogue
+  (`PaneState.readOnly`, 11h).

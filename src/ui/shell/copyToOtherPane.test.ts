@@ -103,6 +103,16 @@ describe("Copy to Other Pane", () => {
     expect(heard).toEqual([{ pane: "b", edit: { kind: "overwrite", start: 16, end: 24 } }]);
   });
 
+  it("goes into the file it was asked for, not one opened there meanwhile", async () => {
+    comparison(filled(0xaa, 64), filled(0x00, 64));
+    await select("a", 16, 24);
+    const copying = copySelectionToOtherPane("a");
+    open("b", filled(0x11, 64));
+    await copying;
+    expect(await bytes("b")).toEqual([...filled(0x11, 64)]);
+    expect(workspaceStore.getSnapshot().alert).toBeDefined();
+  });
+
   // @upstream ByteRipperTests/CopyToOtherPaneTests.swift#CopyToOtherPaneTests.testItGoesFromTheActivePaneWhicheverThatIs
   it("goes from whichever pane it is asked of", async () => {
     comparison(filled(0x00, 16), filled(0xbb, 16));
@@ -205,6 +215,22 @@ describe("the menu over a selection", () => {
 
     expect((await bytes("a")).slice(6, 14)).toEqual([0, 0, 0xbb, 0xbb, 0xbb, 0xbb, 0, 0]);
     expect(nextUndo("a")?.label).toBe("Copy to Other Pane");
+  });
+
+  // @upstream ByteRipperTests/CopyToOtherPaneTests.swift#CopyToOtherPaneTests.testAReadOnlyDestinationIsRefused
+  it("writes nothing into a file open read-only, and says so", async () => {
+    comparison(filled(0xaa, 16), filled(0x00, 16));
+    workspaceStore.update((state) =>
+      state.panes.b === undefined
+        ? state
+        : { ...state, panes: { ...state.panes, b: { ...state.panes.b, readOnly: true } } }
+    );
+    await select("a", 0, 8);
+    await copySelectionToOtherPane("a");
+    const alert = workspaceStore.getSnapshot().alert;
+    expect(alert?.title).toBe("Copy to Other Pane");
+    expect(alert?.message).toBe("“b.bin” is open read-only, so nothing can be written into it.");
+    expect(await bytes("b")).toEqual([...filled(0x00, 16)]);
   });
 
   // @upstream ByteRipperTests/CopyToOtherPaneTests.swift#CopyToOtherPaneTests.testASingleFilesMenuDoesNotOfferIt

@@ -136,7 +136,7 @@ export function previewWrite(
 /**
  * "Save 2 segments?" — the confirmation's question.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.confirmSegmentWrite
+ * @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.confirmSegmentWrite
  */
 export function writeTitle(count: number): string {
   return count === 1 ? L("Save 1 segment?") : L("Save %1$@ segments?", count);

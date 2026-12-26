@@ -3,6 +3,7 @@ import { foldParts } from "@/state/workspaceStore";
 import { panelHeight } from "@/ui/fragments/fragmentPanelLayout";
 import { DRAG_THRESHOLD } from "@/ui/fragments/pullDown";
 import { beginPull, type PulledFold } from "@/ui/fragments/pullGesture";
+import { useShellPanelShadow } from "@/ui/fragments/shellPanelShadow";
 import { PaneHeaderHostContext } from "@/ui/pane/paneHeaderHost";
 import { type Box, playCardMotion, prefersReducedMotion } from "@/ui/toolPanel/cardMotion";
 
@@ -12,6 +13,46 @@ import { type Box, playCardMotion, prefersReducedMotion } from "@/ui/toolPanel/c
  *
  * @upstream ByteRipperApp/Fragments/FragmentPanelView.swift
  */
+
+/**
+ * What a raised panel's host covers: the shell's children before it — the find bar, the tool
+ * panel, the workspace, the minimap — but the toolbar, which stands over the panel, and anything
+ * already inert, which is someone else's to give back. Where a row marks the part of it the dock
+ * lies over (`data-dock-over`: the Analysis Server's tree and card, under its state line), that
+ * part alone.
+ *
+ * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.covered
+ */
+export function coveredBy(host: HTMLElement | null): HTMLElement[] {
+  const covered: HTMLElement[] = [];
+  for (let at = host?.previousElementSibling; at != null; at = at.previousElementSibling) {
+    if (at instanceof HTMLElement && !at.classList.contains("toolbar") && !at.inert) {
+      covered.push(dockAreaIn(at) ?? at);
+    }
+  }
+  return covered;
+}
+
+/**
+ * The part of a row the dock lies over, where it is not the whole row.
+ *
+ * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.install
+ */
+const dockAreaIn = (row: Element): HTMLElement | null =>
+  row.querySelector<HTMLElement>("[data-dock-over]");
+
+/**
+ * Takes the keyboard out of the panels: the one folding away, which is on the page until it is
+ * gone, keeps it otherwise, with nothing behind it to give it to.
+ *
+ * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.focusChanged
+ */
+export function releaseKeyboardFromPanels(): void {
+  const holder = document.activeElement;
+  if (holder instanceof HTMLElement && holder.closest(".fragment-panel-host") !== null) {
+    holder.blur();
+  }
+}
 
 /**
  * The area a fragment panel lies over: exactly the part of the window the panes
@@ -33,7 +74,9 @@ import { type Box, playCardMotion, prefersReducedMotion } from "@/ui/toolPanel/c
  * different words: the shell listens for the drop at the window, which is above
  * this box and hears it whatever it lands on. So the host answers the drag
  * itself and says no — the gesture stops here rather than opening a file into a
- * pane nobody can see.
+ * pane nobody can see. In the desktop shell the dock's New Tab zone stands before this one for
+ * files while a panel is up (`dockZoneTakesFiles`); this one still refuses them until a folding
+ * panel has landed, and panes throughout — and in a browser, files throughout.
  *
  * The panel's height is set here rather than in the stylesheet because the rule
  * is arithmetic with a minimum in it, and because that arithmetic is the thing
@@ -66,14 +109,46 @@ export function FragmentPanelHost({
   useLayoutEffect(() => {
     const area = host.current;
     if (area === null) return;
-    setHeight(panelHeight(area.getBoundingClientRect().height));
     const observer = new ResizeObserver((entries) => {
       const area = entries[0];
       if (area !== undefined) setHeight(panelHeight(area.contentRect.height));
     });
     observer.observe(area);
-    return () => observer.disconnect();
+    // Over part of a row, the panel's area begins where that part does.
+    let row = area.previousElementSibling;
+    while (row !== null && dockAreaIn(row) === null) row = row.previousElementSibling;
+    const over = row === null ? null : dockAreaIn(row);
+    const lie = () => {
+      if (row === null || over === null) return;
+      const above = over.getBoundingClientRect().top - row.getBoundingClientRect().top;
+      area.style.marginTop = `${above}px`;
+    };
+    const rows = new ResizeObserver(lie);
+    if (over !== null) rows.observe(over);
+    lie();
+    setHeight(panelHeight(area.getBoundingClientRect().height));
+    return () => {
+      observer.disconnect();
+      rows.disconnect();
+    };
   }, []);
+
+  // While a panel is up, what it covers does not have the keyboard (DK5): Tab would walk into
+  // the panes behind it, the page's tab order having no notion of one box lying over another.
+  // The covered are the shell's rows the host is laid over — everything before it but the
+  // toolbar. Undone in a layout effect's cleanup, so that what is uncovered as the panel folds
+  // or closes can take the keyboard back the moment the shell gives it.
+  // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.guardKeyboard
+  // @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.returnKeyboard
+  // @upstream-differs the covered views are made inert, which the browser keeps the keyboard and the pointer out of, rather than watched and the keyboard handed back from them
+  useLayoutEffect(() => {
+    if (folding) return;
+    const covered = coveredBy(host.current);
+    for (const element of covered) element.inert = true;
+    return () => {
+      for (const element of covered) element.inert = false;
+    };
+  }, [folding]);
 
   /**
    * Nothing is on offer here: the drag is answered, refused, and kept from the
@@ -92,7 +167,7 @@ export function FragmentPanelHost({
       className="fragment-panel-host"
       data-folding={folding ? "" : undefined}
       style={{ "--fragment-panel-height": `${height}px` } as React.CSSProperties}
-      // A click on the dimmed panes around the panel folds it: what is behind is what the click
+      // A click on the panes around the panel folds it: what is behind is what the click
       // asked for. A press inside the panel is the panel's.
       // @upstream ByteRipperApp/Fragments/FragmentPanelView.swift#FragmentPanelHost.mouseDown
       // @upstream ByteRipperApp/Fragments/FragmentPanelView.swift#FragmentPanelHost.onBackgroundClick
@@ -151,6 +226,8 @@ export function FragmentPanel({
   const panel = useRef<HTMLDivElement | null>(null);
   const foldedRef = useRef(onFolded);
   foldedRef.current = onFolded;
+  // In the shell, the strip of tabs carries the panel's shadow on over its tabs.
+  useShellPanelShadow(panel, folding);
 
   // Grows out of the pill when it has been brought up, once; a panel switched to from another
   // arrives where the other was, as upstream's does.
@@ -297,8 +374,7 @@ export function FragmentPanel({
           event.button !== 0 ||
           !(target instanceof Element) ||
           target.closest(PULL_HANDLES) === null ||
-          target.closest("button, input, select, textarea, a, [contenteditable], [role=menu]") !==
-            null
+          target.closest(KEYBOARD_TAKERS) !== null
         ) {
           return;
         }
@@ -312,6 +388,34 @@ export function FragmentPanel({
       }}
       // The pane's header is draggable, and the browser's drag would take the press from a
       // pull that has not been noticed yet: a drag that begins downward is the pull.
+      // A press on the header is not a press on anything that takes the keyboard: whatever had it
+      // in the panel — the code's list, the dump — keeps it, as a window's first responder
+      // stays through a click on its title bar. The browser would hand the focus to the page
+      // instead, and a selection drawn in the focused colour would go grey under the click.
+      // @web-only AppKit's title bar never takes the first responder; a page's header does
+      onMouseDownCapture={(event) => {
+        const target = event.target;
+        const kept = document.activeElement;
+        if (
+          event.button !== 0 ||
+          !(target instanceof Element) ||
+          target.closest(PULL_HANDLES) === null ||
+          target.closest(KEYBOARD_TAKERS) !== null ||
+          !(kept instanceof HTMLElement) ||
+          !event.currentTarget.contains(kept)
+        ) {
+          return;
+        }
+        // Given back as it is taken, before anything is drawn without it.
+        const giveBack = (blur: FocusEvent) => {
+          if (blur.relatedTarget === null) kept.focus({ preventScroll: true });
+        };
+        kept.addEventListener("blur", giveBack, { once: true });
+        window.addEventListener("mouseup", () => kept.removeEventListener("blur", giveBack), {
+          once: true,
+          capture: true,
+        });
+      }}
       onDragStartCapture={(event) => {
         // A pull already under way owns the press: no second gesture is begun beside it.
         if (document.body.hasAttribute("data-pulling-panel")) {
@@ -368,6 +472,8 @@ function rise(element: HTMLElement): void {
  * inside one of them is the control's, never a pull.
  */
 const PULL_HANDLES = ".fragment-panel-head, .tool-panel-head";
+/** What in a header is a control of its own: a press there is the control's, not the header's. */
+const KEYBOARD_TAKERS = "button, input, select, textarea, a, [contenteditable], [role=menu]";
 
 /**
  * Where a panel's pill is in the window, which the panel's motion starts and ends at. Nothing

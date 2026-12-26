@@ -56,8 +56,6 @@ export function canCopyToOtherPane(state: WorkspaceState, source: PaneId): boole
  * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.copyToOtherPane
  * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.copyPaneSelectionToOtherPane
  * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.copySelectionToOtherPane
- * @upstream-differs no read-only refusal: a page edits every document it holds in
- * memory, so there is no destination that cannot be written into
  */
 export async function copySelectionToOtherPane(source: PaneId): Promise<void> {
   const state = workspaceStore.getSnapshot();
@@ -68,6 +66,14 @@ export async function copySelectionToOtherPane(source: PaneId): Promise<void> {
   const into = state.panes[target];
   if (from === undefined || into === undefined) return;
   const { start, end } = from.document.selection;
+  if (into.readOnly === true) {
+    reportAlert(
+      name,
+      L("“%1$@” is open read-only, so nothing can be written into it.", into.name),
+      "problem"
+    );
+    return;
+  }
   if (end > into.document.size) {
     // The selection's last byte, and the file's size — never the first byte past either.
     reportAlert(
@@ -85,7 +91,9 @@ export async function copySelectionToOtherPane(source: PaneId): Promise<void> {
   let problem: string | undefined;
   try {
     const bytes = await from.document.read(start, end - start);
-    problem = await applyTransaction(target, { name, writes: [{ offset: start, bytes }] });
+    // Into the file it was asked for: another may have been opened there while the bytes were read.
+    const over = { document: into.document };
+    problem = await applyTransaction(target, { name, writes: [{ offset: start, bytes }] }, over);
   } catch (error) {
     problem = error instanceof Error ? error.message : String(error);
   }

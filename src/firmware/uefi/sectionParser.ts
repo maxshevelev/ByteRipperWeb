@@ -576,6 +576,27 @@ export function ucs2String(parser: Parser, range: ImageRange): string | undefine
     if (unit === 0) break;
     units.push(unit);
   }
-  const text = String.fromCharCode(...units);
+  const text = wellFormed(units);
   return text.length === 0 ? undefined : text;
+}
+
+/**
+ * UTF-16 code units as `String(decoding:as: UTF16.self)` reads them: a surrogate without its other
+ * half is U+FFFD, so a damaged name never carries half a pair into a JSON text.
+ */
+function wellFormed(units: readonly number[]): string {
+  let text = "";
+  for (let index = 0; index < units.length; index++) {
+    const unit = units[index] ?? 0;
+    if (unit >= 0xd800 && unit < 0xdc00) {
+      const next = units[index + 1] ?? 0;
+      if (next >= 0xdc00 && next < 0xe000) {
+        text += String.fromCharCode(unit, next);
+        index += 1;
+        continue;
+      }
+    }
+    text += unit >= 0xd800 && unit < 0xe000 ? "\ufffd" : String.fromCharCode(unit);
+  }
+  return text;
 }

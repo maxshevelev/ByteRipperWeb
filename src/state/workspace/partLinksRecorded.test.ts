@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { CopyPartCodec } from "@/core/parts/partCodec";
+import type { TabState } from "@/core/workspace/workspace";
 import {
   addAnnotation,
   agentAnnotationStore,
@@ -8,6 +9,7 @@ import {
 } from "@/state/agent/agentAnnotationStore";
 import { EMPTY_DOCK } from "@/state/fragmentDock";
 import { openLinkedPart } from "@/state/openLinkedPart";
+import { updateInParent } from "@/state/partUpdate";
 import { releaseSession } from "@/state/sessions/pageSessions";
 import { bringPane } from "@/state/workspace/paneTransfer";
 import {
@@ -19,7 +21,7 @@ import {
 } from "@/state/workspace/parentLinks";
 import { partCodecState } from "@/state/workspace/partCodecState";
 import { snapshotWorkspace } from "@/state/workspace/workspaceRecorder";
-import { noteRestoredForTesting } from "@/state/workspace/workspaceRestorer";
+import { noteRestoredForTesting, restoreFrom } from "@/state/workspace/workspaceRestorer";
 import {
   closePart,
   openEmptyInPane,
@@ -120,6 +122,80 @@ describe("a part's parent, as the workspace writes it", () => {
     const written = workspace.tab.panes[1]?.document;
     expect(written?.kind === "part" ? written.part.parent : undefined).toBe("w-1#a");
   });
+});
+
+describe("a part put back into its parent, written down and restored", () => {
+  /**
+   * A part put back, then the session restored: the update undone in the parent leaves the edit in
+   * the part alone.
+   *
+   * @upstream ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testAnUpdateUndoneAfterARestoreLeavesThePartWithChanges
+   * @upstream-differs the parent comes back as its file, and the bytes the undo gives back are
+   * written: its history is the session host's
+   */
+  it.each(["a panel over its parent", "a pane of its own"])(
+    "has changes again once the update is undone there: %s",
+    async (place) => {
+      const inPanel = place === "a panel over its parent";
+      vi.stubGlobal("requestAnimationFrame", (call: () => void) => setTimeout(call, 0));
+      stops.push(() => vi.unstubAllGlobals());
+      await fileInA();
+      const opened = await partOfA();
+      if (!inPanel) await bringPane(undefined, opened, "b", false);
+      const writtenPart = (tab: TabState) => (inPanel ? tab.fragments[0]?.pane : tab.panes[1]);
+      const never = await snapshotWorkspace();
+      const before = writtenPart(never.workspace.tab)?.document;
+      expect(before?.kind === "part" && "putBack" in before.part).toBe(false);
+      const edited = inPanel ? opened : "b";
+      await paneState(edited)?.document.overwrite(0, Uint8Array.from([0xde, 0xad]));
+      expect((await updateInParent(edited)).kind).toBe("updated");
+
+      const { workspace } = await snapshotWorkspace();
+      const parent = workspace.tab.panes[0];
+      const part = writtenPart(workspace.tab);
+      if (parent === undefined || part?.document.kind !== "part")
+        throw new Error("both are written");
+      expect(part.document.part.putBack).toBe(true);
+      expect(part.document.part.edits, "the parent has them").toBeUndefined();
+
+      const bytes = await paneState("a")?.document.read(0, 0x40);
+      if (bytes === undefined) throw new Error("pane A should be open");
+      if (inPanel) closePart(opened);
+      workspaceStore.update((state) => ({ ...state, panes: { a: undefined, b: undefined } }));
+      const handle = {
+        kind: "file",
+        name: "bios.bin",
+        queryPermission: async () => "granted",
+        getFile: async () => new File([bytes.slice()], "bios.bin", { lastModified: 0 }),
+      } as unknown as FileSystemFileHandle;
+      const file = { name: "bios.bin", size: 0x40, modified: 0, handle: "h" };
+      const { kept: _, ...asFile } = parent;
+      const panes = [
+        { ...asFile, document: { kind: "file" as const, file } },
+        workspace.tab.panes[1],
+      ];
+      await restoreFrom(
+        {
+          workspace: { ...workspace, tab: { ...workspace.tab, panes } },
+          leftAt: 0,
+          handles: { h: handle },
+        },
+        false,
+        undefined
+      );
+
+      const panel = workspaceStore.getSnapshot().dock.panels[0];
+      const restored = inPanel
+        ? panel === undefined
+          ? undefined
+          : paneState(`part:${panel}`)
+        : paneState("b");
+      if (restored?.origin === undefined) throw new Error("the part should be back, linked");
+      expect(await restored.origin.hasChanges(restored.document)).toBe(false);
+      await paneState("a")?.document.overwrite(0x10, Uint8Array.from([0x10, 0x11]));
+      expect(await restored.origin.hasChanges(restored.document)).toBe(true);
+    }
+  );
 });
 
 describe("a window asked for a part of one of its panes", () => {

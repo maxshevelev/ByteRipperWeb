@@ -111,6 +111,21 @@ describe("the status line", () => {
     expect(statusLine(status)).toBe("Offset 04  ·  16 B  ·  Modified");
   });
 
+  // @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneStatus.isReadOnly
+  it("says Read-Only after Modified, of a pane that is", () => {
+    const status: PaneStatus = {
+      fileSize: 16,
+      cursorOffset: 4,
+      selectionLength: 0,
+      isDirty: true,
+      isReadOnly: true,
+      segment: undefined,
+      comparison: "",
+    };
+    expect(statusLine(status)).toBe("Offset 04  ·  16 B  ·  Modified  ·  Read-Only");
+    expect(statusLine({ ...status, isDirty: false })).toBe("Offset 04  ·  16 B  ·  Read-Only");
+  });
+
   // @upstream ByteRipperTests/DiffNavigationTests.swift#DiffNavigationTests.waitForIndex
   it("carries the comparison's share as its last part", () => {
     // 12 bytes out of 2048 is 0.585…%, which rounds up to the tenth above it.

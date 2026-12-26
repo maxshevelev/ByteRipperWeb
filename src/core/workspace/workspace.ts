@@ -1,3 +1,5 @@
+import type { Bookmark } from "@/core/bookmarks/bookmarkStore";
+
 /**
  * The session as it is written down: what the tab had open and where (`Design/WORKSPACE.md`).
  *
@@ -14,6 +16,17 @@ export interface Workspace {
   readonly tab: TabState;
   /** The Annotations panel: whether it was up, and the cards chosen in it. */
   readonly notes?: NotesState | undefined;
+  /**
+   * What a restore could not open — the tab whole, or the panes and panels of it that did not come
+   * back, as they were saved — kept so the next launch tries again, until the person forgets them.
+   * A part here names its parent by an id of this list, or of a pane in `tab`. Nothing when
+   * everything opened. An added optional field: a record written before it reads without one.
+   *
+   * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#Workspace.unopened
+   * @upstream-differs the tab's own record carries what its restore could not open, where
+   *   upstream's one workspace carries it for every window
+   */
+  readonly unopened?: readonly TabState[] | undefined;
 }
 
 /**
@@ -69,6 +82,14 @@ export interface TabState {
   readonly fragments: readonly FragmentState[];
   /** @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#TabState.expandedFragment */
   readonly expandedFragment?: number | undefined;
+  /**
+   * File A as a code screen rather than a dump — a Code panel let go on it: its pane is the
+   * module's bytes, and this is the analysis read with them. An added optional field: a record
+   * written before it reads without one (the desktop shell only writes it; a browser keeps it).
+   *
+   * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#TabState.code
+   */
+  readonly code?: CodeScreenState | undefined;
 }
 
 /**
@@ -114,6 +135,13 @@ export interface PaneState {
    * what is written down
    */
   readonly undo?: PaneUndoState | undefined;
+  /**
+   * An image a join made, never saved: no file on disk holds it, though the record names the
+   * file it reads as. Nothing in a record written before it, read as "a join is kept with it".
+   *
+   * @web-only see {@link KeptJoin.wasJoined}
+   */
+  readonly joined?: boolean | undefined;
 }
 
 /**
@@ -283,6 +311,15 @@ export interface KeptJoin {
    * @upstream Packages/ByteRipperCore/Sources/ByteRipperCore/BinaryDocument.swift#BinaryDocument.KeptJoin.readOnly
    */
   readonly readOnly: boolean;
+  /**
+   * Whether the document was already an image an earlier join made, never saved since: undoing
+   * this join leaves it one. Nothing in a record written before it, read as "an earlier join is
+   * kept with it".
+   *
+   * @web-only the mark a join leaves is the pane's here (`PaneState.joined`), where upstream's
+   *   document is untitled after it
+   */
+  readonly wasJoined?: boolean | undefined;
 }
 
 /**
@@ -344,6 +381,13 @@ export interface PartOrigin {
   readonly size: number;
   /** @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#PartOrigin.edits */
   readonly edits?: UntitledStamp | undefined;
+  /**
+   * True when the part's bytes were put back into the parent: undone there, they are the part's
+   * alone again. Absent for a part never put back, and in a record an earlier build wrote.
+   *
+   * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#PartOrigin.putBack
+   */
+  readonly putBack?: boolean | undefined;
 }
 
 /**
@@ -356,6 +400,105 @@ export interface FragmentState {
   readonly pane: PaneState;
   /** @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#FragmentState.surface */
   readonly surface: SurfaceState;
+  /**
+   * The code screen the panel is, when it is one: a panel that showed a module's analysis comes
+   * back as that screen, not as a plain part of the same bytes. Absent for an ordinary part. An
+   * added optional field, so `WORKSPACE_VERSION` does not move.
+   *
+   * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#FragmentState.code
+   */
+  readonly code?: CodeScreenState | undefined;
+}
+
+/**
+ * A code screen's analysis and place, as a workspace writes it down.
+ *
+ * The manifest is JSON text because the workspace does not read the analysis model: the app
+ * decodes it and finds the artifact the manifest names. The bytes are the panel's own and come
+ * back with its pane, so they are not written twice. The place is written twice — by address
+ * (`place`), which survives an artifact numbered differently, and by index, which is what a build
+ * before `place` reads.
+ *
+ * Kept as written by a build that does not draw the code yet: what it cannot show it writes back
+ * as it read it.
+ *
+ * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState
+ * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState.init
+ */
+export interface CodeScreenState {
+  /** @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState.manifest */
+  readonly manifest: string;
+  /** @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState.selectedFunction */
+  readonly selectedFunction?: number | undefined;
+  /** @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState.selectedInstruction */
+  readonly selectedInstruction?: number | undefined;
+  /** @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState.place */
+  readonly place?: CodeScreenPlace | undefined;
+  /** @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState.showsC */
+  readonly showsC: boolean;
+  /**
+   * Where each function was left in the code, by the function's entry as hex text.
+   *
+   * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState.topLines
+   */
+  readonly topLines?: Readonly<Record<string, number>> | undefined;
+  /** @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState.search */
+  readonly search?: CodeScreenSearch | undefined;
+}
+
+/**
+ * A place in the module's code by Ghidra address, as hex text (`0x1F2C0`).
+ *
+ * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState.Place
+ * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState.Place.init
+ */
+export interface CodeScreenPlace {
+  /** @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState.Place.function */
+  readonly function?: string | undefined;
+  /** @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState.Place.instruction */
+  readonly instruction?: string | undefined;
+}
+
+/**
+ * The Search tab's search and where it looks.
+ *
+ * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState.Search
+ * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState.Search.init
+ */
+export interface CodeScreenSearch {
+  /** @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState.Search.pattern */
+  readonly pattern?: string | undefined;
+  /** @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState.Search.caseSensitive */
+  readonly caseSensitive: boolean;
+  /** @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState.Search.wholeWord */
+  readonly wholeWord: boolean;
+  /** @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState.Search.scope */
+  readonly scope: string;
+  /** @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CodeScreenState.Search.places */
+  readonly places?: readonly string[] | undefined;
+}
+
+/**
+ * A Code panel of the Analysis Server's tab, as the tab's entry keeps it (`codePanels`): the
+ * module, by the SHA-256 of its bytes, its screen, its bookmarks, and whether it was the panel up.
+ * The bytes are not kept: they are the store's, and are read from it again. Nothing here says which
+ * server that was.
+ *
+ * An added optional field of the entry, so no version is raised: a build before it passes over it.
+ *
+ * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CatalogPanelState
+ * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CatalogPanelState.init
+ * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#AppTabState.codePanels
+ */
+export interface CatalogPanelState {
+  /** @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CatalogPanelState.module */
+  readonly module: string;
+  /** @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CatalogPanelState.code */
+  readonly code: CodeScreenState;
+  /** @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CatalogPanelState.bookmarks */
+  readonly bookmarks: readonly Bookmark[];
+  /** @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#CatalogPanelState.isRaised */
+  readonly isRaised: boolean;
 }
 
 /**
@@ -373,6 +516,14 @@ export interface UntitledStamp {
   readonly size: number;
   /** @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#UntitledStamp.dirty */
   readonly dirty: boolean;
+  /**
+   * True for bytes nobody is to change — a module read from the analysis server's catalogue —
+   * which come back the same. Absent for any other document, and in a record an earlier build
+   * wrote.
+   *
+   * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#UntitledStamp.readOnly
+   */
+  readonly readOnly?: true | undefined;
 }
 
 /**
@@ -546,7 +697,41 @@ export interface FindPatternState {
 export const workspaceIsEmpty = (workspace: Workspace): boolean =>
   workspace.tab.panes.every((pane) => pane === undefined) &&
   workspace.tab.fragments.length === 0 &&
-  workspace.notes?.isUp !== true;
+  workspace.notes?.isUp !== true &&
+  (workspace.unopened ?? []).every((tab) => tabIsEmpty(tab) && tab.fragments.length === 0);
+
+/**
+ * A tab with no file in it.
+ *
+ * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#TabState.isEmpty
+ */
+export const tabIsEmpty = (tab: TabState): boolean => tab.panes.every((pane) => pane === undefined);
+
+/**
+ * Every pane the tab writes down: its own, then its panels'.
+ *
+ * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#TabState.allPanes
+ */
+export const tabAllPanes = (tab: TabState): PaneState[] => [
+  ...tab.panes.flatMap((pane) => (pane === undefined ? [] : [pane])),
+  ...tab.fragments.map((fragment) => fragment.pane),
+];
+
+/**
+ * The kept files the tab's documents are read from.
+ *
+ * @upstream Packages/Workspace/Sources/Workspace/Workspace.swift#TabState.keptFiles
+ */
+export const tabKeptFiles = (tab: TabState): string[] =>
+  tabAllPanes(tab).flatMap((pane) => {
+    const files = pane.kept === undefined ? [] : keptFiles(pane.kept);
+    const { document } = pane;
+    if (document.kind === "untitled") files.push(...keptFiles(document.untitled.content));
+    if (document.kind === "part" && document.part.edits !== undefined) {
+      files.push(...keptFiles(document.part.edits.content));
+    }
+    return files;
+  });
 
 /**
  * What of a pane's saved state applies to the document as it is now. The position always comes
@@ -654,7 +839,14 @@ export type RestoreIssue =
    *
    * @upstream Packages/Workspace/Sources/Workspace/PaneRestore.swift#RestoreIssue.historyLost
    */
-  | { readonly kind: "historyLost"; readonly name: string };
+  | { readonly kind: "historyLost"; readonly name: string }
+  /**
+   * It opened as bytes, without the code panel it was: the analysis could not be read, for
+   * `reason`. The panel stays written down for the next launch.
+   *
+   * @upstream Packages/Workspace/Sources/Workspace/PaneRestore.swift#RestoreIssue.codeNotRestored
+   */
+  | { readonly kind: "codeNotRestored"; readonly name: string; readonly reason: string };
 
 /**
  * The workspace with every kept content in it — a file's, an untitled document's, a part's, in a

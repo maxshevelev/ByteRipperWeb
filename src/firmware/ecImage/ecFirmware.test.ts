@@ -18,7 +18,7 @@ import {
   readECFirmware,
 } from "@/firmware/ecImage/ecFirmware";
 import { ECPartKind, ecFirmwareParts } from "@/firmware/ecImage/ecParts";
-import { decodeNDS32 } from "@/firmware/ecImage/nds32Decode";
+import { decodeNDS32, NDS32Constants, switchTableEnd } from "@/firmware/ecImage/nds32Decode";
 import { namedImage, syntheticECImage } from "@/firmware/testing/ecImages";
 
 /**
@@ -202,6 +202,38 @@ describe("NDS32 decoding", () => {
     expect(decodeNDS32(new Uint8Array([0x48, 0x80, 0x00, 0x00]), 0, 0x10)?.op).toEqual({
       kind: "other",
     });
+  });
+
+  // A switch's table is no code: NM-D711's at 0xFF94, whose rows read as `movi r0,0x37803`, runs
+  // to its nearest case.
+  // @upstream Packages/ECImage/Tests/ECImageTests/ECFirmwareTests.swift#ECFirmwareTests.testASwitchTableEndsAtItsNearestCase
+  it("ends a switch's table at its nearest case", () => {
+    const table = (rows: number[]) =>
+      Uint8Array.from(rows.flatMap((row) => [row & 0xff, row >> 8]));
+    expect(switchTableEnd(table([8, 0x344, 0x378, 0x4a2, 0x9200]), 0)).toBe(8);
+    expect(
+      switchTableEnd(table([8, 0x345, 0x378, 0x4a2]), 0),
+      "code starts at even addresses"
+    ).toBeUndefined();
+    expect(switchTableEnd(table([8, 2, 4]), 0), "a case inside the table").toBeUndefined();
+    expect(switchTableEnd(table([0x344, 0x378]), 0), "no end in the bytes").toBeUndefined();
+  });
+
+  // The forms 1f12efd7 decodes: a register move, and a jump through a register.
+  // @upstream Packages/ECImage/Sources/ECImage/NDS32Decode.swift#NDS32.decode16
+  it("decodes mov55, jr5 and jr, and a move carries a constant", () => {
+    expect(decodeNDS32(Uint8Array.of(0x80, 0x22), 0)?.op).toEqual({ kind: "move", rt: 1, ra: 2 });
+    expect(decodeNDS32(Uint8Array.of(0xdd, 0x0f), 0)?.op).toEqual({ kind: "jumpRegister", rb: 15 });
+    expect(decodeNDS32(Uint8Array.of(0x4a, 0x00, 0x3c, 0x00), 0)?.op).toEqual({
+      kind: "jumpRegister",
+      rb: 15,
+    });
+    const constants = new NDS32Constants();
+    constants.step({ kind: "constant", rt: 2, value: 0x80324 });
+    constants.step({ kind: "move", rt: 1, ra: 2 });
+    expect(constants.get(1)).toBe(0x80324);
+    expect(constants.holds(0x80324)).toBe(true);
+    expect(constants.holds(0x80325)).toBe(false);
   });
 });
 

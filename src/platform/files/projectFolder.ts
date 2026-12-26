@@ -1,6 +1,7 @@
 import type { OverlayEdits, OverlayRun } from "@/core/storage/editOverlayStorage";
 import type { KeptFile, KeptFolder } from "@/core/workspace/keptFolder";
 import type { Workspace } from "@/core/workspace/workspace";
+import type { ShellProject } from "@/platform/desktop/desktopWindows";
 
 /**
  * The open project's folder as a window's page reaches it: through the desktop shell, which keeps
@@ -22,23 +23,55 @@ export class ProjectFolder {
 
   readonly name: string;
   private readonly bridge: ProjectBridge;
+  /**
+   * The project's folder as the shell names it, sent with every request: the shell takes what is
+   * meant for this project only while it is the one open (G147).
+   */
+  private readonly path: string;
+  /** Hears which project the shell has open when it refuses a record meant for this one. */
+  private readonly notOpen: ((open: ShellProject | null) => void) | undefined;
 
-  constructor(name: string, bridge: ProjectBridge) {
+  constructor(
+    name: string,
+    bridge: ProjectBridge,
+    path = name,
+    notOpen?: (open: ShellProject | null) => void
+  ) {
     this.name = name;
     this.bridge = bridge;
+    this.path = path;
+    this.notOpen = notOpen;
   }
 
   /**
    * Records this window's `workspace` into the project unless it is what was recorded last.
-   * Answers whether anything was sent; one that fails throws.
+   * Answers whether anything was sent; one that fails throws — as one the shell refuses, the
+   * project no longer being the one open, whose answer names the one that is when no command is
+   * moving the app between them.
    *
    * @upstream Packages/Workspace/Sources/Workspace/WorkspaceFolder.swift#WorkspaceFolder.write
    */
   async write(workspace: Workspace): Promise<boolean> {
     const text = JSON.stringify(workspace);
     if (text === this.lastWritten) return false;
-    await this.bridge.record(workspace);
+    const answer = await this.bridge.record(workspace, this.path);
+    if (this.isRefused(answer)) throw new Error("That project is not open.");
     this.lastWritten = text;
+    return true;
+  }
+
+  /**
+   * Asks the shell whether this project is still the one open, for a window whose snapshot never
+   * came to its record — its kept files refused, which name no reason: one that is not is told as
+   * a refused record is (G147).
+   */
+  async askWhetherOpen(): Promise<void> {
+    this.isRefused(await this.bridge.standing(this.path));
+  }
+
+  private isRefused(answer: ProjectStanding | undefined): boolean {
+    if (answer?.notOpen !== true) return false;
+    if (answer.open !== undefined) this.notOpen?.(answer.open);
     return true;
   }
 
@@ -49,13 +82,13 @@ export class ProjectFolder {
    * @upstream-differs the shell's main process holds the files; the page names them
    */
   get kept(): KeptFolder {
-    const bridge = this.bridge;
+    const { bridge, path } = this;
     return {
       id: `project:${this.name}`,
-      file: (name) => new ProjectKeptFile(bridge, name),
+      file: (name) => new ProjectKeptFile(bridge, name, path),
       // The shell removes what no window of the project names, once every window has said.
       removeExcept: async (names) => {
-        await bridge.keeps([...names]);
+        await bridge.keeps([...names], path);
       },
     };
   }
@@ -71,44 +104,67 @@ export class ProjectFolder {
 export class ProjectKeptFile implements KeptFile {
   private readonly bridge: ProjectBridge;
   private readonly name: string;
+  /** The project's folder the file is under, which the shell writes only while it is open. */
+  private readonly project: string | undefined;
 
-  constructor(bridge: ProjectBridge, name: string) {
+  constructor(bridge: ProjectBridge, name: string, project?: string) {
     this.bridge = bridge;
     this.name = name;
+    this.project = project;
   }
 
   async write(at: number, bytes: Uint8Array): Promise<void> {
-    await this.bridge.kept({ op: "write", name: this.name, at, bytes });
+    await this.bridge.kept({ op: "write", name: this.name, at, bytes }, this.project);
   }
 
   async read(at: number, count: number): Promise<Uint8Array> {
-    return (await this.bridge.kept({ op: "read", name: this.name, at, count })) as Uint8Array;
+    return (await this.bridge.kept(
+      { op: "read", name: this.name, at, count },
+      this.project
+    )) as Uint8Array;
   }
 
   /** @upstream Packages/ByteRipperCore/Sources/ByteRipperCore/UndoJournal.swift#UndoJournal.init */
   async truncate(length: number): Promise<void> {
-    await this.bridge.kept({ op: "truncate", name: this.name, at: length });
+    await this.bridge.kept({ op: "truncate", name: this.name, at: length }, this.project);
   }
 
   /** @upstream Packages/ByteRipperCore/Sources/ByteRipperCore/UndoJournal.swift#UndoJournal.synchronize */
   async synchronize(): Promise<void> {
-    await this.bridge.kept({ op: "sync", name: this.name });
+    await this.bridge.kept({ op: "sync", name: this.name }, this.project);
   }
 
   async size(): Promise<number | undefined> {
-    return (await this.bridge.kept({ op: "size", name: this.name })) as number | undefined;
+    return (await this.bridge.kept({ op: "size", name: this.name }, this.project)) as
+      | number
+      | undefined;
   }
 
   /** The file stays: the project keeps it until no window names it. */
   close(): void {}
 }
 
+/**
+ * What the shell says of a project that is not the one open, with `open`, the one that is, when no
+ * command is moving the app between them.
+ */
+export interface ProjectStanding {
+  readonly notOpen?: boolean;
+  readonly open?: ShellProject | null;
+}
+
 /** The shell's half of a project, as its preload script exposes it. */
 export interface ProjectBridge {
-  record(workspace: Workspace): Promise<void>;
-  /** The names of the files this window keeps under `Kept/`; the shell removes the rest. */
-  keeps(names: readonly string[]): Promise<void>;
-  /** A kept file under `Kept/`, by its name. */
+  /** Records the window's workspace into project `into`: refused once it is not the one open. */
+  record(workspace: Workspace, into?: string): Promise<ProjectStanding | undefined>;
+  /** Whether project `into` is the one open: nothing said while it is. */
+  standing(into: string): Promise<ProjectStanding | undefined>;
+  /**
+   * The names of the files this window keeps under project `into`'s `Kept/`; the shell removes
+   * the rest — while it is the one open.
+   */
+  keeps(names: readonly string[], into?: string): Promise<void>;
+  /** A kept file under `Kept/` of project `into`, by its name; refused once it is not open. */
   kept(
     request:
       | {
@@ -119,7 +175,8 @@ export interface ProjectBridge {
         }
       | { readonly op: "read"; readonly name: string; readonly at: number; readonly count: number }
       | { readonly op: "truncate"; readonly name: string; readonly at: number }
-      | { readonly op: "sync" | "size"; readonly name: string }
+      | { readonly op: "sync" | "size"; readonly name: string },
+    into?: string
   ): Promise<Uint8Array | number | undefined>;
 }
 

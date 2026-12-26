@@ -13,6 +13,7 @@ import { sectionsOf } from "@/core/agent/agentToolCatalogue";
 import { TOPIC, topicLink } from "@/core/help/helpIds";
 import { L } from "@/core/localization/localization";
 import { agentService } from "@/state/agent/agentService";
+import { codeAnalysisStore } from "@/state/codeAnalysisStore";
 import { closeLargeDetail, toggleLargeDetail } from "@/state/largeDetailStore";
 import { useStore } from "@/state/useStore";
 import { EMPTY_DETAIL, field, type NodeDetail } from "@/tools/toolDetail";
@@ -73,6 +74,8 @@ export function AgentWindow({
   readonly inTab?: boolean;
 }) {
   const state = useStore(agentService.store);
+  // The account's level on the analysis server says which tools are listed (`listed`).
+  useStore(codeAnalysisStore);
   const [selected, setSelected] = useState<number | undefined>(undefined);
   const [page, setPage] = useState<AgentPageName>("log");
   const [chosenTool, setChosenTool] = useState<string | undefined>(undefined);
@@ -127,7 +130,7 @@ export function AgentWindow({
       ? state.log.map((one) => String(one.id))
       : // The Tools page's sections gather the tools by group, which is not the order the
         // catalogue lists them in.
-        sectionsOf(agentService.catalogue()).flatMap((section) =>
+        sectionsOf(agentService.listed()).flatMap((section) =>
           section.entries.map((one) => one.tool.name)
         );
 
@@ -241,7 +244,7 @@ export function AgentWindow({
       </div>
       {page === "tools" ? (
         <AgentToolsPage
-          entries={agentService.catalogue()}
+          entries={agentService.listed()}
           stats={state.toolStats}
           chosen={chosenTool}
           onChoose={setChosenTool}

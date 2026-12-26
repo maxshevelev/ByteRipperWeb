@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import { shiftWarning } from "@/core/text/shiftWarning";
 
 describe("the warning before a shifting edit", () => {
-  // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.flipInsertMode
+  // @upstream ByteRipperApp/Window/SurfaceCommands.swift#PaneViewModel.flipInsertMode
   it("names the offset a keystroke inserts at", () => {
     expect(shiftWarning({ kind: "insert", at: 0x2e6, count: 1 })).toEqual({
       title: "Insert?",
@@ -20,7 +20,7 @@ describe("the warning before a shifting edit", () => {
     });
   });
 
-  // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.pasteInsert
+  // @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.pasteInsert
   it("counts the bytes a paste puts in", () => {
     expect(shiftWarning({ kind: "paste", at: 0, count: 16 })).toEqual({
       title: "Paste Insert?",
@@ -29,7 +29,7 @@ describe("the warning before a shifting edit", () => {
     });
   });
 
-  // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.deleteSelectionOrCaret
+  // @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.deleteSelectionOrCaret
   it("counts the bytes a delete takes out", () => {
     expect(shiftWarning({ kind: "delete", at: 0x8, count: 4 })).toEqual({
       title: "Delete 4 byte(s)?",

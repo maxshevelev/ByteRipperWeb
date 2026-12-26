@@ -25,6 +25,20 @@ export function CopyDocumentShapes() {
   );
 }
 
+/**
+ * `eraser`: what Clear ME's confirmation wears.
+ *
+ * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAToolViewController.cleanGlyph
+ */
+export function EraserShapes() {
+  return (
+    <>
+      <path d="M6.2 13.5 2.1 9.4a1.3 1.3 0 0 1 0-1.8l5.5-5.5a1.3 1.3 0 0 1 1.8 0l4 4a1.3 1.3 0 0 1 0 1.8L7.8 13.5z" />
+      <path d="M4.9 4.8l5.8 5.8M5.5 13.5h8.5" />
+    </>
+  );
+}
+
 /** `camera`. */
 export function CameraShapes() {
   return (

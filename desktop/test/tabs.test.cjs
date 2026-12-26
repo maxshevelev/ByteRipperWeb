@@ -120,9 +120,12 @@ function fakeElectron() {
         return;
       }
       if (options?.waitForBeforeUnload === true && this.asks) {
-        this.emit("will-prevent-unload");
-        return;
+        let leaves = false;
+        this.emit("will-prevent-unload", { preventDefault: () => (leaves = true) });
+        if (!leaves) return;
       }
+      // Told of as Electron tells it: a plain close says nothing to the page.
+      this.pagehide = options?.waitForBeforeUnload === true;
       this.destroyed = true;
       this.emit("destroyed");
     }
@@ -243,11 +246,15 @@ function setUp(more = {}) {
     newTab: () => undefined,
     quit: () => quits++,
     tabsChanged: (frame) => changed.push(frame),
+    mayClose: (one) => one.mayClose,
   });
   const page = (frame, after) => {
     const view = new electron.WebContentsView();
     // The page's own handler, as main.cjs's: a page that asks hears the reader stay.
-    view.webContents.on("will-prevent-unload", () => frames.stayed(view.webContents));
+    view.webContents.on("will-prevent-unload", (event) => {
+      if (frames.agreed(view.webContents)) event.preventDefault();
+      else frames.stayed(view.webContents);
+    });
     return frames.attach(frame, view, after);
   };
   const counted = () => quits;
@@ -268,6 +275,23 @@ test("a new tab goes after the one it is made beside, and is selected", () => {
   assert.equal(frame.selected, between);
   // Only the selected tab's view is in the frame, under the strip.
   assert.deepEqual(frame.window.children, [between.view, frame.strip]);
+});
+
+// The strip's `+`, and New Tab on a tab's menu, ask for the tab beside the tab they were pressed
+// in front of, in their own window — not another window's.
+// @upstream ByteRipperTests/MultiWindowTests.swift#MultiWindowTests.testTheTabBarsPlusButtonReachesTheWindowController
+test("the strip's + asks its own window for a tab, beside the one selected there", () => {
+  const { electron, frames, page } = setUp();
+  const asked = [];
+  frames.connect({ newTab: (beside) => asked.push(beside), quit: () => undefined });
+  const one = frames.newFrame();
+  const first = page(one);
+  const other = frames.newFrame();
+  const elsewhere = page(other);
+  electron.handlers.get("strip:new")({ sender: one.strip.webContents });
+  assert.deepEqual(asked, [first]);
+  electron.handlers.get("strip:tabcommand")({ sender: other.strip.webContents }, elsewhere.id, "new");
+  assert.deepEqual(asked, [first, elsewhere]);
 });
 
 test("a window's focus heard after it has lost the front does not take the front back", () => {
@@ -314,6 +338,84 @@ test("a tab whose reader stays is kept, and so is its frame, until it is closed 
   assert.equal(frame.window.isDestroyed(), true);
 });
 
+// Upstream: PanelDockTab.mayClose, asked in the page (windows.cjs).
+test("a tab the app has asked goes without its page asking again, or stays", async () => {
+  const { frames, page } = setUp();
+  const frame = frames.newFrame();
+  const kept = page(frame);
+  // `beforeunload` would let it go, were it asked.
+  kept.mayClose = Promise.resolve(false);
+  assert.equal(await kept.close(), false);
+  assert.equal(kept.isDestroyed(), false);
+  // And here it would not.
+  kept.webContents.asks = true;
+  kept.mayClose = Promise.resolve(true);
+  assert.equal(await kept.close(), true);
+  assert.equal(kept.webContents.isDestroyed(), true);
+  assert.equal(frame.window.isDestroyed(), true);
+});
+
+test("a tab the app has asked goes once its page has heard that it goes, and is gone", async () => {
+  const { frames, page } = setUp();
+  const frame = frames.newFrame();
+  page(frame);
+  const one = page(frame);
+  one.mayClose = Promise.resolve(true);
+  let closed;
+  one.on("closed", () => {
+    closed = one.webContents.isDestroyed();
+  });
+  assert.equal(await one.close(), true);
+  assert.equal(closed, true);
+  assert.equal(one.webContents.pagehide, true, "what it holds back until it goes is written");
+});
+
+test("a tab let go hears that it goes, asks nothing, and is waited for", async () => {
+  const { frames, page } = setUp();
+  const frame = frames.newFrame();
+  const one = page(frame);
+  one.webContents.asks = true;
+  one.webContents.later = true;
+  const gone = one.leave();
+  assert.equal(one.isDestroyed(), false);
+  await gone;
+  assert.equal(one.webContents.pagehide, true);
+  assert.equal(frame.window.isDestroyed(), true);
+  await one.leave();
+});
+
+test("a tab whose question fails stays, and holds up no other close", async (t) => {
+  t.mock.method(console, "error", () => undefined);
+  const { frames, page } = setUp();
+  const frame = frames.newFrame();
+  const one = page(frame);
+  const other = page(frame);
+  one.mayClose = Promise.reject(new Error("no answer"));
+  assert.equal(await one.close(), false);
+  assert.equal(one.isDestroyed(), false);
+  assert.equal(await other.close(), true);
+  one.mayClose = Promise.resolve(true);
+  assert.equal(await one.close(), true);
+});
+
+test("a tab gone while the app was asking it is not closed again", async () => {
+  const { frames, page } = setUp();
+  const one = page(frames.newFrame());
+  let answer;
+  one.mayClose = new Promise((resolve) => {
+    answer = resolve;
+  });
+  const closing = one.close();
+  await new Promise((resolve) => setImmediate(resolve));
+  one.destroy();
+  const again = [];
+  one.webContents.close = (options) => again.push(options);
+  answer(undefined);
+  assert.equal(await closing, true);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(again, []);
+});
+
 test("closing a frame closes its tabs in turn and stops at the first whose reader stays", async () => {
   const { frames, page } = setUp();
   const other = frames.newFrame();
@@ -340,19 +442,39 @@ test("closing the last frame is the quit", async () => {
   assert.equal(frame.window.isDestroyed(), false);
 });
 
-test("closing the last frame of dumps is the quit, though a frame of the app's own tabs stays", async () => {
+// With an app tab open in another window, the last dump's window closes tab by tab, each asking
+// about its own work, and the app runs on with the app tab; that window closed then is the quit.
+// @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.quitsInsteadOfClosing
+// @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabWindow.shouldClose
+test("the last frame of dumps closes tab by tab while a frame of an app tab stays", async () => {
   const { frames, page, quits, electron } = setUp();
   // The annotations moved to a window of their own: no dump in it.
   const notesFrame = frames.newFrame();
   frames.attach(notesFrame, new electron.WebContentsView(), undefined, "notes");
   const frame = frames.newFrame();
   const dump = page(frame);
+  dump.mayClose = Promise.resolve(true);
+  frame.window.close();
+  for (let turn = 0; turn < 5; turn++) await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(quits(), 0, "not the quit: the app tab keeps the app running");
+  assert.equal(dump.isDestroyed(), true, "asked, and gone");
+  assert.equal(notesFrame.window.isDestroyed(), false);
+  // The app tab's window is the last of all now: closing it is the quit, which keeps it.
+  notesFrame.window.close();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(quits(), 1);
+  assert.equal(notesFrame.window.isDestroyed(), false);
+});
+
+test("a frame of a dump and an app tab, the last of all, is the quit that keeps both", async () => {
+  const { frames, page, quits, electron } = setUp();
+  const frame = frames.newFrame();
+  const dump = page(frame);
+  frames.attach(frame, new electron.WebContentsView(), dump, "agent");
   frame.window.close();
   await new Promise((resolve) => setImmediate(resolve));
-  // The workspace's last window: kept whole, every tab of it, rather than closed tab by tab.
   assert.equal(quits(), 1);
   assert.equal(dump.isDestroyed(), false);
-  assert.equal(frame.window.isDestroyed(), false);
 });
 
 test("two frames closed together: the second's close is the quit once the first has gone", async () => {
@@ -421,6 +543,37 @@ test("a frame of the app's own tabs closes alone while a frame of dumps stays", 
   assert.equal(notesFrame.window.isDestroyed(), true);
 });
 
+// File ▸ Close Window over a tab that holds no dump — the Agent, Intel CPUID Lookup, the Analysis
+// Server, the Annotations — is the shell's own command over every tab (`runAppCommand`): the
+// window and every tab beside it, each asked in the ordinary way.
+// @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabWindow.closeEveryTab
+// @upstream ByteRipperTests/AppTabDropZoneTests.swift#AppTabDropZoneTests.testCloseAndCloseWindowWorkOverEachTab
+test("Close Window over an app tab closes every tab beside it, each asked", async () => {
+  const { frames, page, quits, electron } = setUp();
+  page(frames.newFrame());
+  for (const kind of ["agent", "cpuid", "analysisServer", "notes"]) {
+    const frame = frames.newFrame();
+    const own = frames.attach(frame, new electron.WebContentsView(), undefined, kind);
+    const dump = page(frame);
+    dump.mayClose = Promise.resolve(true);
+    frames.closeFrameOf(own);
+    for (let turn = 0; turn < 5; turn++) await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(own.isDestroyed(), true, kind);
+    assert.equal(dump.isDestroyed(), true, `${kind}: the dump beside it, asked`);
+    assert.equal(frame.window.isDestroyed(), true, kind);
+  }
+  // A tab whose reader stays keeps the window, as a dump's Close Window does.
+  const frame = frames.newFrame();
+  const own = frames.attach(frame, new electron.WebContentsView(), undefined, "agent");
+  const dump = page(frame);
+  dump.webContents.asks = true;
+  frames.closeFrameOf(own);
+  for (let turn = 0; turn < 5; turn++) await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(dump.isDestroyed(), false);
+  assert.equal(frame.window.isDestroyed(), false);
+  assert.equal(quits(), 0);
+});
+
 test("a tab's close asks first whether the app goes with it", async () => {
   const { frames, page } = setUp();
   const frame = frames.newFrame();
@@ -443,6 +596,25 @@ test("the strip hears the frame's tabs and which is selected", () => {
   );
   assert.equal(state.selected, second.id);
   assert.equal(frame.window.title, `Tab ${second.id}`);
+});
+
+// A tab is labelled by its page's title — the name of its files — whether or not it is the one
+// shown, and anew when the page names itself again; the window takes the title of the one shown.
+// @upstream ByteRipperTests/MultiWindowTests.swift#MultiWindowTests.testATabIsLabelledByItsWindowsTitle
+test("a tab is labelled by its page's title, shown or not", () => {
+  const { frames, page } = setUp();
+  const frame = frames.newFrame();
+  const behind = page(frame);
+  const shown = page(frame);
+  behind.webContents.getTitle = () => "bios.bin";
+  behind.webContents.emit("page-title-updated");
+  const [, state] = frame.strip.webContents.sent.at(-1);
+  assert.deepEqual(
+    state.tabs.map((one) => one.title),
+    ["bios.bin", `Tab ${shown.id}`]
+  );
+  assert.equal(frame.window.title, `Tab ${shown.id}`, "the window's title is the shown tab's");
+  assert.equal(frame.tabs.length, 2);
 });
 
 test("the strip's choice selects a tab of its own frame only", () => {
@@ -501,6 +673,20 @@ test("the strip takes a page's theme colours only as plain CSS colours, all of t
   assert.equal(stripColors(null), undefined);
 });
 
+test("the strip takes a raised panel's edges only as numbers, its right past its left", () => {
+  const { panelShadow } = require("../tabs.cjs");
+  assert.deepEqual(panelShadow({ left: 16.4, right: 900, top: 31.6 }), {
+    left: 16,
+    right: 900,
+    top: 32,
+  });
+  assert.equal(panelShadow(null), undefined);
+  assert.equal(panelShadow({ left: 0, right: 10 }), undefined);
+  assert.equal(panelShadow({ left: 10, right: 10, top: 0 }), undefined);
+  assert.equal(panelShadow({ left: "0", right: 10, top: 0 }), undefined);
+  assert.equal(panelShadow({ left: 0, right: Number.POSITIVE_INFINITY, top: 0 }), undefined);
+});
+
 // Design/DESKTOP_TABS.md, T3: tabs between frames and along the strip.
 test("Move Tab to New Window carries the tab, alive, into a frame of its own", () => {
   const { frames, page } = setUp();
@@ -552,6 +738,11 @@ test("an app tab taken out into a window takes the size its own window last had"
   // Standing alone, resized by hand: that is its own size from now on.
   agent.frame.window.emit("resized");
   assert.deepEqual(keeps, [["agent", 1000, 740]]);
+  // Moved, it keeps the place with the size that is its own, not the window's of the moment; a
+  // window of several tabs moved keeps nothing.
+  agent.frame.window.emit("moved");
+  frame.window.emit("moved");
+  assert.deepEqual(keeps.slice(1), [["agent", 720, 600]]);
 
   // A dump's tab taken out keeps the window's size.
   const second = page(frame);
@@ -617,6 +808,16 @@ test("a merge leaves alone a frame whose tab is asking, and closing it never clo
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(other.isDestroyed(), false);
   assert.equal(other.frame, front);
+});
+
+test("a page gone with its dialog up holds the strip no more", () => {
+  const { frames, page } = setUp();
+  const frame = frames.newFrame();
+  const one = page(frame);
+  frames.setModal(one, true);
+  one.webContents.emit("render-process-gone");
+  assert.equal(frames.held(one), false);
+  assert.equal(frame.strip.webContents.sent.at(-1)[1].modal, false);
 });
 
 test("a dialog up in the selected tab holds the strip, the tab keys and the tab commands", () => {
@@ -1089,6 +1290,25 @@ test("a dialog up in the selected tab holds the toolbar under its shade, and let
   assert.deepEqual(frame.bar.webContents.sent.at(-1), ["bar:state", { ...state, modal: true }]);
   frames.setModal(a, false);
   assert.deepEqual(frame.bar.webContents.sent.at(-1), ["bar:state", state]);
+});
+
+test("a panel raised in the selected tab casts its shadow on the strip and the toolbar, each from its own top", () => {
+  const { frames, page } = setUp({ toolbar: TOOLBAR });
+  const frame = frames.newFrame();
+  const a = page(frame);
+  const shadowOf = (view, channel) =>
+    view.webContents.sent.filter(([sent]) => sent === channel).at(-1)?.[1];
+  frames.setShadow(a, { left: 16, right: 900, top: 30 });
+  // The page stands under the toolbar (43) and the strip (36): the panel's top is that far below
+  // each view's own.
+  assert.deepEqual(shadowOf(frame.strip, "strip:shadow"), { left: 16, right: 900, top: 66 });
+  assert.deepEqual(shadowOf(frame.bar, "bar:shadow"), { left: 16, right: 900, top: 109 });
+  // Another tab chosen, with no panel up: the shadow goes.
+  page(frame);
+  assert.equal(shadowOf(frame.strip, "strip:shadow"), null);
+  assert.equal(shadowOf(frame.bar, "bar:shadow"), null);
+  a.show();
+  assert.deepEqual(shadowOf(frame.strip, "strip:shadow"), { left: 16, right: 900, top: 66 });
 });
 
 test("the toolbar is one height at its zoom, whatever its page says", () => {

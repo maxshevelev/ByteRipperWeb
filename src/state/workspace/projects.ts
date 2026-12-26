@@ -5,16 +5,24 @@ import {
   type ShellProject,
 } from "@/platform/desktop/desktopWindows";
 import { ProjectFolder } from "@/platform/files/projectFolder";
-import { askConfirm, closingUnsaved } from "@/state/confirmStore";
 import { PANE_IDS } from "@/state/paneId";
 import { createStore } from "@/state/store";
-import { leaveWithoutAsking, unsavedPanes } from "@/state/unsavedWork";
+import { leaveWithoutAsking } from "@/state/unsavedWork";
 import {
   currentProject,
   loadRecentProjects,
   projectsStore,
 } from "@/state/workspace/projectRecords";
-import { discardSession, recordInto, recordWorkspace } from "@/state/workspace/workspaceRecorder";
+import {
+  discardSession,
+  letGoForGood,
+  recordInto,
+  recordWorkspace,
+  takeWaitingLack,
+  type WaitingLack,
+  waitingSaved,
+  workspaceRecorderPaused,
+} from "@/state/workspace/workspaceRecorder";
 import { notesPanelIsUp, paneState, reportAlert, workspaceStore } from "@/state/workspaceStore";
 
 /**
@@ -53,7 +61,20 @@ function report(refusal: ProjectRefusal): void {
   const name = refusal.name ?? "";
   if (refusal.error === "unreadable")
     reportAlert(L("The project could not be read."), name, "problem");
-  if (refusal.error === "unwritable")
+  // @upstream ByteRipperApp/Workspace/AppDelegate+Projects.swift#AppDelegate.saveSession
+  // @upstream-differs a tab waiting for its click whose kept content is gone is named, with the
+  //   file (G147): upstream's restore never waits
+  if (refusal.error === "unwritable" && refusal.lacks !== undefined) {
+    reportAlert(
+      L("The project could not be written."),
+      L(
+        "The unsaved content of “%2$@” is missing. It belongs to the tab not yet reopened: %1$@.",
+        refusal.lacks.tab.join(", "),
+        refusal.lacks.file
+      ),
+      "problem"
+    );
+  } else if (refusal.error === "unwritable")
     reportAlert(L("The project could not be written."), name, "problem");
   // @upstream ByteRipperApp/Workspace/AppDelegate+Projects.swift#AppDelegate.openProject
   if (refusal.error === "newer") {
@@ -116,7 +137,7 @@ export async function openRecentProject(path: string): Promise<void> {
  */
 // help: menu.file.close-project
 export async function closeProject(): Promise<void> {
-  if (currentProject() === undefined) return;
+  if (projectsStore.getSnapshot().current === undefined) return;
   await desktopProject()?.close();
 }
 
@@ -135,17 +156,13 @@ export async function askToSaveSession(): Promise<"save" | "discard" | "cancel">
 }
 
 /**
- * Don't Save: each document with unsaved changes in this window asked about, one by one. Answers
- * whether every one may go.
+ * Nobody waits for the answer any more — a quit cancelled the command that asked: the question
+ * comes off the screen, as Cancel (G147).
  *
- * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.askToClose
+ * @web-only the shell's commands run in another process, which may give up on a page's answer
  */
-export async function confirmDiscardingSession(): Promise<boolean> {
-  for (const one of unsavedPanes()) {
-    const lose = await askConfirm(closingUnsaved(one.name));
-    if (!lose) return false;
-  }
-  return true;
+export function stopAskingToSaveSession(): void {
+  projectQuestionStore.getSnapshot().ask?.("cancel");
 }
 
 /** The session this window kept, discarded for a project; the window goes without asking again. */
@@ -171,29 +188,76 @@ export function sessionHoldsAnything(): boolean {
 
 /**
  * Records this window into `project` from now on — or, nothing, into its session — as the shell
- * says the app's project changed: saved as a new one. The session the window kept before is
- * discarded once the project holds it.
+ * says the app's project changed: saved as a new one, or `back` to where it was when the new one
+ * could not be written. The session the window kept before is discarded only once the shell says
+ * the project holds it (`projectSaved`), as upstream discards it after the project is on disk.
+ * Answers whether the window was recorded there; a tab waiting for its click that could not be,
+ * its kept content gone, answers which tab and which file (G147).
  *
  * @upstream ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.switchTo
  * @upstream ByteRipperApp/Workspace/AppDelegate+Projects.swift#AppDelegate.saveSession
  */
 export async function followProject(
   project: ShellProject | null | undefined,
-  fromSession: boolean
-): Promise<boolean> {
-  enterProject(project ?? undefined);
-  const wrote = await recordWorkspace(true);
-  if (project && fromSession && wrote) await discardSession();
+  fromSession: boolean,
+  back = false
+): Promise<boolean | { readonly lacks: WaitingLack }> {
+  takeWaitingLack();
+  enterProject(project ?? undefined, back);
+  let wrote = await recordWorkspace(true);
+  // A pane taken over from another window holds the recorder still for a moment: the window is
+  // recorded once it is through, rather than answering that it could not be. One held longer — a
+  // restore the person's click began — is a window that could not record.
+  for (let waited = 0; !wrote && !back && workspaceRecorderPaused() && waited < PAUSE_WAIT_MS; ) {
+    await new Promise((resolve) => setTimeout(resolve, PAUSE_STEP_MS));
+    waited += PAUSE_STEP_MS;
+    wrote = await recordWorkspace(true);
+  }
+  sessionLeftFor = project && fromSession && wrote ? project.path : undefined;
   await loadRecentProjects();
-  return wrote;
+  const lacks = wrote ? undefined : takeWaitingLack();
+  return lacks === undefined ? wrote : { lacks };
 }
 
-/** This window, one of `project`'s — or of none — from now on. */
-export function enterProject(project: ShellProject | undefined): void {
+/** How long a switch waits for the recorder held still, and how often it looks. */
+const PAUSE_WAIT_MS = 5000;
+const PAUSE_STEP_MS = 50;
+
+/** The project this window's session was recorded into, to be discarded once it is written. */
+let sessionLeftFor: string | undefined;
+
+/**
+ * The shell wrote the project the window was saved into: the session it kept before is that
+ * project now, and goes; and what the switch let go stays gone.
+ *
+ * @upstream ByteRipperApp/Workspace/AppDelegate+Projects.swift#AppDelegate.saveSession
+ */
+export async function projectSaved(): Promise<void> {
+  letGoForGood();
+  waitingSaved();
+  const left = sessionLeftFor;
+  sessionLeftFor = undefined;
+  if (left !== undefined && currentProject()?.id === left) await discardSession();
+}
+
+/**
+ * This window, one of `project`'s — or of none — from now on; `back` to where it was before a
+ * switch that did not hold, with what that switch let go.
+ */
+export function enterProject(project: ShellProject | undefined, back = false): void {
   const bridge = desktopProject();
   if (project === undefined || bridge === undefined) {
-    recordInto(undefined);
+    recordInto(undefined, back);
     return;
   }
-  recordInto({ id: project.path, folder: new ProjectFolder(project.name, bridge) });
+  // A record the shell refuses, the project no longer the one open, finds the window still in it
+  // only when it missed the way back — a page that hung through the switch and the step back —
+  // and the window follows the shell then (G147).
+  const notOpen = (open: ShellProject | null) => {
+    if (currentProject()?.id === project.path) void followProject(open, false, true);
+  };
+  recordInto(
+    { id: project.path, folder: new ProjectFolder(project.name, bridge, project.path, notOpen) },
+    back
+  );
 }

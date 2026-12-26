@@ -117,7 +117,7 @@ describe("the catalogue", () => {
    * One English word is two words elsewhere, and without the context the two
    * uses fight over one entry.
    */
-  // @upstream Packages/Localization/Sources/Localization/Localization.swift#L
+  // @upstream Packages/LocalizedText/Sources/LocalizedText/LocalizedText.swift#L
   it("takes the context's entry, and falls back to the plain key without one", () => {
     installCatalogue({
       language: "ru",
@@ -181,12 +181,43 @@ describe("words asked for in a language", () => {
   });
 });
 
+/**
+ * A sentence with no catalogue installed, and with somebody's words.
+ *
+ * @upstream Packages/LocalizedText/Tests/LocalizedTextTests/LocalizedTextTests.swift#LocalizedTextTests
+ */
+describe("a sentence, with nobody's words and with somebody's", () => {
+  // @upstream Packages/LocalizedText/Tests/LocalizedTextTests/LocalizedTextTests.swift#LocalizedTextTests.testWithNobodysWordsASentenceIsItsEnglishKey
+  it("is its English key with nobody's words", () => {
+    expect(appLanguage()).toBe("en");
+    expect(L("Edit")).toBe("Edit");
+    expect(LIn("Edit", "de", { context: "menu" })).toBe("Edit");
+    expect(LIn("%1$@ in %2$@", "ru", "a", 2)).toBe("a in 2");
+  });
+
+  // @upstream Packages/LocalizedText/Tests/LocalizedTextTests/LocalizedTextTests.swift#LocalizedTextTests.testTheWordsOfASourceAreSaidInTheLanguageAskedFor
+  it("is said in the language asked for with somebody's", () => {
+    installCatalogue({
+      language: "de",
+      entries: { Edit: "BEARBEITEN", "menu|Edit": "MENÜ", "%1$@ in %2$@": "%2$@: %1$@" },
+    });
+    const sentence = LocalizedText.of("%1$@ in %2$@", LocalizedText.of("Edit"), "x");
+    expect(sentence.text, "the app's language").toBe("x: BEARBEITEN");
+    expect(sentence.textIn("en")).toBe("Edit in x");
+    expect(LIn("Edit", "de", { context: "menu" })).toBe("MENÜ");
+    expect(LIn("Edit", "de", { context: "button" }), "no such context: the plain word").toBe(
+      "BEARBEITEN"
+    );
+    expect(LIn("Nobody's", "de")).toBe("Nobody's");
+  });
+});
+
 describe("the placeholders a sentence is poured into", () => {
   /**
    * A translation must be free to reorder what is put into it, which is what
    * the positional placeholders are for.
    */
-  // @upstream Packages/Localization/Tests/LocalizationTests/LocalizationTests.swift#CatalogueTests.testArgumentsCanBeReorderedByATranslation
+  // @upstream Packages/LocalizedText/Tests/LocalizedTextTests/LocalizedTextTests.swift#LocalizedTextTests.testArgumentsCanBeReorderedByATranslation
   it("lets a translation reorder them", () => {
     expect(formatMessage("%1$@ into %2$@", ["S1", "S0"])).toBe("S1 into S0");
     expect(formatMessage("%2$@ enthält %1$@", ["S1", "S0"])).toBe("S0 enthält S1");
@@ -197,14 +228,14 @@ describe("the placeholders a sentence is poured into", () => {
    * offset, a name. Interpolation is what this replaces, so it behaves the way
    * interpolation did.
    */
-  // @upstream Packages/Localization/Tests/LocalizationTests/LocalizationTests.swift#CatalogueTests.testAnyArgumentIsPutInTheWayInterpolationWouldHave
+  // @upstream Packages/LocalizedText/Tests/LocalizedTextTests/LocalizedTextTests.swift#LocalizedTextTests.testAnyArgumentIsPutInTheWayInterpolationWouldHave
   it("puts an argument in the way interpolation would have", () => {
     expect(formatMessage("%1$@ bytes", [4096])).toBe("4096 bytes");
     expect(formatMessage("at %1$@", ["0x1000"])).toBe("at 0x1000");
   });
 
   /** A language may need to say the same thing twice, and may need none of it. */
-  // @upstream Packages/Localization/Tests/LocalizationTests/LocalizationTests.swift#CatalogueTests.testAPlaceholderMayRepeatOrBeLeftOut
+  // @upstream Packages/LocalizedText/Tests/LocalizedTextTests/LocalizedTextTests.swift#LocalizedTextTests.testAPlaceholderMayRepeatOrBeLeftOut
   it("repeats one, and leaves out what the sentence does not want", () => {
     expect(formatMessage("%1$@ and %1$@", ["it"])).toBe("it and it");
     expect(formatMessage("nothing here", ["unused"])).toBe("nothing here");
@@ -215,12 +246,12 @@ describe("the placeholders a sentence is poured into", () => {
    * mistake that can be seen is one that gets fixed; a silently swallowed one
    * is a sentence missing a word in one language only.
    */
-  // @upstream Packages/Localization/Tests/LocalizationTests/LocalizationTests.swift#CatalogueTests.testAPlaceholderWithNoArgumentIsLeftAsWritten
+  // @upstream Packages/LocalizedText/Tests/LocalizedTextTests/LocalizedTextTests.swift#LocalizedTextTests.testAPlaceholderWithNoArgumentIsLeftAsWritten
   it("leaves a placeholder with no argument as written", () => {
     expect(formatMessage("%1$@ then %3$@", ["a", "b"])).toBe("a then %3$@");
   });
 
-  // @upstream Packages/Localization/Tests/LocalizationTests/LocalizationTests.swift#CatalogueTests.testADoubledPercentIsALiteralOne
+  // @upstream Packages/LocalizedText/Tests/LocalizedTextTests/LocalizedTextTests.swift#LocalizedTextTests.testADoubledPercentIsALiteralOne
   it("reads a doubled percent as a literal one", () => {
     expect(formatMessage("100%% of %1$@", ["it"])).toBe("100% of it");
   });
@@ -271,5 +302,20 @@ describe("the bundled catalogues", () => {
   it("without a file for the language give the English keys, not a failure", async () => {
     const none = await loadCatalogue("xx" as AppLanguage);
     expect(catalogueString(none, "Some sentence")).toBe("Some sentence");
+  });
+
+  // `L` fills `%1$@` alone: a `%1$d` stays on screen as it is written (the catalogue card's counts
+  // did). No key or translation may hold one.
+  // @upstream Packages/Localization/Tests/LocalizationTests/LocalizationTests.swift#CatalogueTests.testEveryPlaceholderIsTheOneLFills
+  it("hold only the placeholder L fills", async () => {
+    const printf = /%[0-9]+\$[^@]/;
+    for (const language of ["ru", "de", "uk"] as const) {
+      const catalogue = await loadCatalogue(language);
+      for (const key of catalogueKeys(catalogue)) {
+        for (const text of [key, catalogueString(catalogue, key)]) {
+          expect(printf.test(text), `${language}: ${text}`).toBe(false);
+        }
+      }
+    }
   });
 });

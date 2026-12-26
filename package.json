@@ -1,7 +1,7 @@
 {
   "name": "byteripperweb",
   "description": "Compare and edit two binary firmware dumps in the browser.",
-  "version": "0.12.2-1",
+  "version": "0.12.3-1",
   "private": true,
   "type": "module",
   "engines": {
@@ -11,7 +11,7 @@
     "dev": "vite",
     "build": "npm run typecheck && vite build",
     "build:single": "npm run typecheck && vite build --mode single",
-    "build:agent": "vite build -c vite.agent.config.ts",
+    "build:agent": "vite build -c vite.agent.config.ts && vite build -c vite.codeAnalysis.config.ts",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.core.json && tsc -p tsconfig.node.json",
     "lint": "biome check",

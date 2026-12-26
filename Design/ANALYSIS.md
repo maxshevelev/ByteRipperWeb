@@ -34,6 +34,7 @@ cannot engineer around.
 | Offline | **Plain web page, no service worker for now** | The shop has network. A PWA is a later decision, and the one feature it would unlock (file-type association) is noted where it belongs. |
 | Workspace | **One workspace per browser tab. No in-app tabs, no window management.** | The desktop app's tabs and multi-window handling are its single most expensive UI subsystem. The browser already has tabs; a second comparison is a second browser tab. Dragging a pane by its header is ported, but only within the workspace the tab holds. A pane or a fragment panel can be sent to a new tab, by **Open in New Tab** in its menu, where the tabs share the session host (2026-10-23, `Design/FILE_SESSIONS.md`): the document goes on there, the tab it left keeps the rest. |
 | MVP scope | **Core plus all three firmware tools** | Parity with the desktop, including UEFI, FIT and ME Analyzer. Longest path, chosen deliberately. |
+| Code analysis | **A client of upstream's analysis server: the Code panel and the Analysis Server tab — in the desktop shell only** (the owner's decision, 2026-12-17) | The server, its store and its Ghidra host stay upstream; the shell's main process reads the server and keeps a mirror, the page shows the code and the server's catalogue. A browser would need the server to answer CORS preflights over HTTPS and would hold the token in a page, so the browser edition has none of it. `Design/CODE_ANALYSIS_CLIENT.md`. |
 
 ## Feature inventory
 
@@ -133,7 +134,7 @@ How every part of the desktop app lands here. Four verdicts:
 
 | Feature | Verdict | Notes |
 | --- | --- | --- |
-| In-app tabs (⌘T), each a whole comparison | Dropped in a browser | A second comparison is a second browser tab. The desktop shell's tabs are issue #1 (`DESKTOP_WINDOWS.md`). |
+| In-app tabs (⌘T), each a whole comparison | Dropped in a browser | A second comparison is a second browser tab. The desktop shell's windows hold tabs, as upstream's do (issue #1, `DESKTOP_TABS.md`). |
 | Multiple windows, dragging a tab out | Dropped in a browser; **the desktop shell has several windows** | One process, several windows, one workspace, as upstream's (`DESKTOP_WINDOWS.md`, the owner's decision of 2026-10-22). |
 | ⌘W stepping down pane → tab → window | Dropped in a browser | Replaced by an explicit Close Pane control. The shell steps down from the pane to the window. |
 | "This file is already open" arbitration, moving a pane between tabs | Dropped, but for Open in New Tab | A pane goes on in a new tab by **Open in New Tab** (row above); no arbitration — a page cannot bring another tab to the front, so there is nothing for Show in Its Window to do. Two browser tabs holding the same dump are two independent workspaces, and the app cannot know. **This is a real loss** — the desktop guarantees a file is open in one place at a time, and we cannot make that guarantee. |
@@ -148,7 +149,7 @@ How every part of the desktop app lands here. Four verdicts:
 | A row picked in a tool takes the dump to those bytes and draws the extent in the minimap | Same | |
 | Everything a tool writes goes through the editor's undo stack | Same | |
 | **UEFI Structure**: descriptor, regions, volumes, FFS files, sections, NVRAM, microcode, padding | Same | Port of `UEFIImage` (10.4k lines). |
-| An ITE EC image's parts, and a chip read's run-time data on the boards whose layout is known | Same | Port of `ECImage` and `ECRuntimeData` (upstream `03870f1b`). What of `ECImage` only the analysis server reads — the vectors' and the interrupt dispatch's layout for Ghidra (`ECLayout`), the flash references past the image — is dropped: the web edition has no analysis server, and the app never shows it. |
+| An ITE EC image's parts, and a chip read's run-time data on the boards whose layout is known | Same | Port of `ECImage` and `ECRuntimeData` (upstream `03870f1b`). What of `ECImage` only the analysis server reads — the vectors' and the interrupt dispatch's layout for Ghidra (`ECLayout`), the flash references past the image — is dropped: it is read on the server, for a review in Ghidra, and the app never shows it. |
 | Lazy tree reading, one tree shared by all three tools | Same | The reason a 32 MB image opens instantly; ports directly. |
 | Checksum verification during the build, Fix Checksum as an undoable edit | Same | |
 | CPU-visible addresses anchored at the reset vector | Same | |
@@ -162,6 +163,7 @@ How every part of the desktop app lands here. Four verdicts:
 | Copy summary as rich text | Adapted | Clipboard API writes `text/html` plus `text/plain`. The `text/plain` spelling cannot carry a weight at all, and the `text/html` one is a bare table with no styling of its own, so a status-toned value's bold does not travel with the copy as upstream's RTF carries it — the panel and its picture have it, the clipboard does not. |
 | Screenshot the summary as a picture | Same | Rendered to a canvas and downloaded, which is what a forum post needs anyway. |
 | `MEA.dat` / `Huffman.dat` databases, live-fetched as upstream publishes | Same | Same policy as the desktop: lazy, single-flight, no cache. See [Third-party data](#third-party-data). |
+| **Code panel**: a module's code beside its bytes, read from upstream's analysis server — the code badge on a TE/PE32 image, **Open with Code**, functions, listing, C, the agent's `code_*` and `ghidra_*` tools; and the **Analysis Server** tab, the server's catalogue of boards, firmware and modules | Dropped in a browser; **the desktop shell has it** | Built in stages (`Design/CODE_ANALYSIS_CLIENT.md`; what is left is in `GAPS.md` §1.11). The app never writes the store itself: a project keeps no analyses (upstream `934236ca`), and a review the agent publishes is the server writing on its behalf. The browser edition offers **Open Body** for an image, as today. |
 | The Agent window's tables drawn as the tool panels' (`AgentTableStyle`) | Adapted | Their font, row height and widths are the panels' at the default size — 13 px, upstream's 11-point widths scaled once — rather than following the zoom: the web's zoom is the browser's, and the hex font size, which a tool panel's text does follow, would push the window's fixed-width columns out of step. |
 
 ### Files, settings, system integration
@@ -281,8 +283,8 @@ yesterday's databases.
 - Fresher than a day: used straight from what is held; no request is made at all.
 - Older: re-checked. A body that has not changed costs one request and no bytes
   where the host allows the question (below); a new one replaces the body, and a
-  check that failed keeps the old body and the tool's header states its date —
-  `MEA.dat · 10 Sep` — so yesterday's data cannot be mistaken for today's.
+  check that failed keeps the old body. The body's date is not shown, as upstream
+  shows none (the owner's decision, 2026-12-26).
 - Marking a body stale by hand, for the bench that knows an update landed this
   morning: `markStale` — `Freshened.markStale`, and the same on the three
   repositories that hold them, `LongSoftGuidsRepository`, `CPUMicrocodes`

@@ -1,8 +1,9 @@
 import type { AgentArguments } from "@/core/agent/agentArguments";
 import { AgentPage } from "@/core/agent/agentPage";
 import { AgentToolError, jsonAnswer } from "@/core/agent/agentTool";
-import { withEnglish } from "@/core/localization/localization";
+import { LocalizedText, withEnglish } from "@/core/localization/localization";
 import type { FirmwareAnalysis } from "@/firmware/me/models/firmwareAnalysis";
+import { planPaneMeCleaning } from "@/state/firmwareStore";
 import { type MeAgentReading, meAgentReading } from "@/state/meAgentReading";
 import {
   ME_SUMMARY,
@@ -12,10 +13,12 @@ import {
 } from "@/tools/me/agent/meAgentAnswers";
 import { filesAnswer, ME_FILES_COMPARE, volumeArgument } from "@/tools/me/agent/meAgentFiles";
 import { areasIn, locateRanges, placeOf } from "@/tools/me/agent/meAgentLocator";
+import { cleaningExplanation, cleaningReport } from "@/tools/me/meaCleaning";
 import { type MEANode, presentMEA } from "@/tools/meaTree";
 import { compareMEFiles, type MEFileReader } from "@/tools/meFileComparison";
 import type {
   ToolAgentComparison,
+  ToolAgentEdit,
   ToolAgentLocator,
   ToolAgentQuery,
   ToolReadHost,
@@ -137,6 +140,60 @@ export const meAgentComparisons: readonly ToolAgentComparison[] = [
           filesAnswer(comparison, volume, name, withExtents, limit, paging, args.answerBound)
         )
       );
+    },
+  },
+];
+
+/**
+ * The change the ME Analyzer works out for an agent: the panel's Clear ME, by the same code. The
+ * module only computes the writes; the app applies them, if the person's edit switch allows it.
+ *
+ * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolModule.swift#MEAToolModule.agentEdits
+ * @upstream Modules/MEATool/Sources/MEATool/MEAAgentEdits.swift#MEAAgentEdits
+ * @upstream Modules/MEATool/Sources/MEATool/MEAAgentEdits.swift#MEAAgentEdits.all
+ * @upstream Modules/MEATool/Sources/MEATool/MEAAgentEdits.swift#MEAAgentEdits.clear
+ */
+export const meAgentEdits: readonly ToolAgentEdit[] = [
+  {
+    name: "me_clear",
+    title: "Clear the ME region",
+    description:
+      "Returns an initialized ME region to its factory state from the dump alone, as the ME " +
+      "Analyzer's Clear ME does, as one undo step: the data the engine wrote for one PCH is " +
+      "removed, the firmware and the OEM settings are kept, and the engine creates its data again " +
+      "on the first boot. For CSME 11 to 16, 18 and 19. Use it only when the person asked for a " +
+      "clean ME region, for a board whose PCH was replaced for example. The answer names the " +
+      "`areas` that changed and `warnings`: tell the person every one of them before the chip is " +
+      "programmed, and that the original dump has to be kept. On CSME 11 to 14 files 6 and 7 of " +
+      "the MFS stay, as in a factory image. Refused, with the reason and nothing written, when the " +
+      "region is already clean, when the OEM settings are no longer in it, when `intel.cfg` is " +
+      "another version's, for other generations, and without the person's permission to edit.",
+    undoName: LocalizedText.of("Clear ME"),
+    run: async (host) => {
+      const { analysis } = await meAgentReading(host.pane);
+      if (analysis.family !== "csme") {
+        throw new AgentToolError(
+          "The firmware here is not a CSME; Clear ME is for CSME 11 to 16, 18 and 19."
+        );
+      }
+      const plan = await planPaneMeCleaning(host.pane, analysis.version.major, () => {}, true);
+      if (plan === undefined) {
+        throw new AgentToolError(
+          "The file changed while the change was being worked out. Nothing was written."
+        );
+      }
+      const { refusal, outcome } = plan;
+      if (refusal !== undefined) {
+        const reason = withEnglish(() => cleaningExplanation(refusal));
+        throw new AgentToolError(`${reason} Nothing was written.`);
+      }
+      if (outcome === undefined) {
+        throw new AgentToolError(plan.problem ?? "This document has no ME region to read.");
+      }
+      return {
+        transaction: { name: "Clear ME", writes: outcome.writes },
+        report: withEnglish(() => cleaningReport(outcome, analysis.manufacturingState)),
+      };
     },
   },
 ];

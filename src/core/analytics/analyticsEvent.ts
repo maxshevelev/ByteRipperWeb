@@ -106,8 +106,6 @@ export type ToolRoute = "menu" | "key" | "toolbar";
  * Search, or text in the code panel.
  *
  * @upstream Packages/Analytics/Sources/Analytics/AnalyticsEvent.swift#AnalyticsEvent.FindKind
- * @upstream-differs `code` stays in the list though the web has no code panel yet, so the two
- * editions' values stay one set
  */
 export type FindKind = "pattern" | "smart" | "code";
 
@@ -360,8 +358,9 @@ export function countBucket(count: number): string {
  * @upstream Packages/Analytics/Sources/Analytics/AnalyticsEvent.swift#SettingsState
  * @upstream Packages/Analytics/Sources/Analytics/AnalyticsEvent.swift#SettingsState.init
  * @upstream-differs a setting this edition does not have is left out rather than sent with a
- * made-up value: the browser has no session to restore, no agent and no project, and no edition
- * has the code panel's display yet (`settingsStateFor`, `src/state/usageStatistics.ts`)
+ * made-up value: the browser has no session to restore, no agent, no project and no Code panel's
+ * New marks, and the readiness circle's switch is not sent yet (`settingsStateNow`,
+ * `src/state/usageReports.ts`)
  */
 export interface SettingsState {
   readonly languageExplicit: boolean;

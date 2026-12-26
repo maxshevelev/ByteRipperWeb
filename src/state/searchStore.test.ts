@@ -86,6 +86,7 @@ const {
   hideSearchResults,
   noteSearchEdit,
   openSearch,
+  plateMatch,
   resultsFor,
   searchAnchor,
   searchStore,
@@ -623,4 +624,14 @@ test("a hole in a hex pattern matches any byte", async () => {
   stepSearch("forward");
   await settle();
   expect(paneResults().current).toEqual({ start: 20, end: 24 });
+});
+
+// The bytes a name in the C stands for wear the plate while they are the selection.
+test("the plate stands on the bytes pointed at until the selection moves, then on the match", () => {
+  const pointed = { start: 0x78, end: 0x7a };
+  const match = { start: 0x10, end: 0x14 };
+  expect(plateMatch(pointed, { start: 0x78, end: 0x7a }, match)).toBe(pointed);
+  expect(plateMatch(pointed, { start: 0x78, end: 0x78 }, match)).toBe(match);
+  expect(plateMatch(pointed, { start: 0, end: 0 }, undefined)).toBeUndefined();
+  expect(plateMatch(undefined, { start: 0x10, end: 0x14 }, match)).toBe(match);
 });

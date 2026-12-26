@@ -224,3 +224,49 @@ export function AgentGlyph({ connected }: { readonly connected: boolean }) {
     </Glyph>
   );
 }
+
+/** The cloud the analysis server's glyphs share, its base on the line under it. */
+const CLOUD = "M4.5 12.5 A2.5 2.5 0 0 1 4.2 7.52 A4 4 0 0 1 11.8 6.62 A3 3 0 0 1 12 12.5 Z";
+
+/**
+ * The analysis server's state: `icloud` while it answers, `exclamationmark.icloud` in heavier
+ * lines while its heartbeat is late, `xmark.icloud.fill` once it is lost or refuses the token.
+ *
+ * @upstream ByteRipperApp/Pane/CodeServerIndicator.swift#CodeServerIndicator.symbolName
+ * @upstream-differs the three SF Symbols drawn as inline SVG
+ */
+export function CloudGlyph({
+  symbol,
+}: {
+  readonly symbol: "icloud" | "exclamationmark.icloud" | "xmark.icloud.fill";
+}) {
+  if (symbol === "xmark.icloud.fill") {
+    return (
+      <Glyph>
+        <path d={CLOUD} fill="currentColor" stroke="currentColor" strokeWidth={1.4} />
+        <path
+          d="M6.5 8.2 9.5 11.2M9.5 8.2 6.5 11.2"
+          fill="none"
+          style={knockout}
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        />
+      </Glyph>
+    );
+  }
+  if (symbol === "exclamationmark.icloud") {
+    // The warning's lines are heavier: a thin mark on a thin cloud reads as the ordinary one.
+    return (
+      <Glyph>
+        <path d={CLOUD} {...stroke} strokeWidth={2} />
+        <path d="M8 7.4 V9.4" {...stroke} strokeWidth={2} />
+        <circle cx="8" cy="11" r="0.9" fill="currentColor" />
+      </Glyph>
+    );
+  }
+  return (
+    <Glyph>
+      <path d={CLOUD} {...stroke} />
+    </Glyph>
+  );
+}

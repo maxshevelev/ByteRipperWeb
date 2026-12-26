@@ -136,7 +136,9 @@ export class AgentDesk {
 
   /**
    * The document the reader is in: the pane in front — a part's panel when one is up, as every
-   * command aimed at "the active pane" takes it.
+   * command aimed at "the active pane" takes it. The Analysis Server's tab with no panel up has no
+   * document to be in — its panes are never shown, and hold none — and the service passes it over
+   * for the window behind it (`Runner.holdsReader`).
    *
    * @upstream ByteRipperApp/Agent/AgentDesk.swift#AgentDesk.focused
    */
@@ -149,6 +151,9 @@ export class AgentDesk {
    * The document an agent named, or the focused one when it named none.
    *
    * @upstream ByteRipperApp/Agent/AgentDesk.swift#AgentDesk.place
+   * @upstream ByteRipperApp/Agent/AgentDesk.swift#AgentDesk.resolve
+   * @upstream-differs one function for both: it refuses with the agent's error itself, where
+   * upstream's `resolve` turns `place`'s into one for the tools of `AgentDocuments`
    */
   placeNamed(id: string | undefined): AgentPlace {
     if (id !== undefined) {

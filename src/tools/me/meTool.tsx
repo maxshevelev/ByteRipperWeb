@@ -8,10 +8,14 @@ import { writeImage, writeRichText } from "@/platform/clipboard/richClipboard";
 import { downloadBlob } from "@/platform/files/download";
 import { fileTableStore, loadFileTable } from "@/state/fileTableStore";
 import {
+  applyPaneMeCleaning,
   checksumPaneMe,
   ensurePaneFirmware,
   fileNamesPaneMe,
   firmwareStore,
+  isPaneMeClean,
+  type MeCleaningPlan,
+  planPaneMeCleaning,
   readPaneMe,
 } from "@/state/firmwareStore";
 import {
@@ -33,7 +37,14 @@ import { useStore } from "@/state/useStore";
 import { clearZones, publishZones } from "@/state/zoneStore";
 import { ConfigRecordPaths } from "@/tools/configRecordPaths";
 import { EFSFileNames } from "@/tools/efsFileNames";
-import { meAgentComparisons, meAgentLocator, meAgentQueries } from "@/tools/me/agent/meAgentModule";
+import {
+  meAgentComparisons,
+  meAgentEdits,
+  meAgentLocator,
+  meAgentQueries,
+} from "@/tools/me/agent/meAgentModule";
+import { type CleaningDialogState, MeaCleaningDialog } from "@/tools/me/MeaCleaningDialog";
+import { cleaningConfirmation, cleaningExplanation, cleaningSteps } from "@/tools/me/meaCleaning";
 import {
   buildConfiguration,
   configurationRowDiffers,
@@ -81,6 +92,7 @@ import { DisclosureChevron } from "@/ui/toolPanel/DisclosureChevron";
 import { detailSplitProps, useFocusLeavesFold } from "@/ui/toolPanel/detailFold";
 import { RowMarksIcons, rowMarkTitle, rowPaintAttrs } from "@/ui/toolPanel/RowMarks";
 import { roomTarget, rowTopIn, useRoomBeforeOpening } from "@/ui/toolPanel/roomBeforeOpening";
+import { ToolBadge } from "@/ui/toolPanel/ToolBadge";
 import {
   DetailFields,
   detailSelectionHandlers,
@@ -211,7 +223,7 @@ interface TreeRow {
 const INDENT = 16;
 
 /** One row's height, which the rows' motion moves them by. */
-const ROW_HEIGHT = 22;
+const ROW_HEIGHT = 21;
 
 /** A row's key, which the rows' motion follows it by. */
 const rowKeyOf = (row: TreeRow): string => row.key;
@@ -836,6 +848,100 @@ function MeToolView({ context }: { readonly context: ToolContext }) {
     }, "image/png");
   }, [blocks, showNotice]);
 
+  /**
+   * Whether the region on screen is clean already; undefined until it is known, and again when the
+   * bytes are others.
+   *
+   * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolModule.swift#MEAToolSession.regionIsClean
+   */
+  const [regionIsClean, setRegionIsClean] = useState<boolean | undefined>(undefined);
+  /** @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolModule.swift#MEAToolSession.canBeCleaned */
+  const canBeCleaned =
+    analysis !== undefined && analysis.family === "csme" && analysis.version.major >= 11;
+  /**
+   * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolModule.swift#MEAToolSession.checkWhetherClean
+   * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolModule.swift#MEAToolSession.forgetWhetherClean
+   * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolModule.swift#MEAToolSession.cleanCheck
+   */
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `roots` is what says the bytes are others
+  useEffect(() => {
+    setRegionIsClean(undefined);
+    if (!canBeCleaned) return;
+    let cancelled = false;
+    void isPaneMeClean(pane).then((isClean) => {
+      if (!cancelled) setRegionIsClean(isClean);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [canBeCleaned, roots, pane]);
+
+  /**
+   * A cleaning being worked out or confirmed.
+   *
+   * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolModule.swift#MEAToolSession.isCleaning
+   * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolModule.swift#MEAToolSession.cleaningTask
+   */
+  const [cleaning, setCleaning] = useState<
+    | {
+        readonly major: number;
+        readonly dialog: CleaningDialogState;
+        readonly plan?: MeCleaningPlan;
+      }
+    | undefined
+  >(undefined);
+  /** Which cleaning a step or a plan belongs to: one whose dialog was closed is dropped. */
+  const cleaningJob = useRef(0);
+
+  /**
+   * Works out the region's factory state and asks, or says why it cannot be done. One dialog shows
+   * all of it.
+   *
+   * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolModule.swift#MEAToolSession.cleanRegion
+   * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAToolViewController.cleanClicked
+   * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAToolViewController.onClean
+   */
+  // help: panel.me.clean
+  const cleanRegion = async () => {
+    analytics.recordTool(ME_TOOL_ID, "clean");
+    if (cleaning !== undefined || context.isReadOnly || analysis === undefined) return;
+    const major = analysis.version.major;
+    const job = ++cleaningJob.current;
+    const show = (dialog: CleaningDialogState, plan?: MeCleaningPlan) => {
+      if (job !== cleaningJob.current) return;
+      setCleaning({ major, dialog, ...(plan === undefined ? {} : { plan }) });
+    };
+    const plan = await planPaneMeCleaning(pane, major, (step) => show({ kind: "working", step }));
+    if (plan === undefined) {
+      show({ kind: "refused", reason: L("The file was changed in the meantime. Try again.") });
+    } else if (plan.refusal !== undefined) {
+      show({ kind: "refused", reason: cleaningExplanation(plan.refusal) });
+    } else if (plan.outcome === undefined) {
+      const problem = plan.problem ?? "";
+      show({ kind: "refused", reason: L("Could not read the file: %1$@", problem) });
+    } else {
+      const { outcome, over } = plan;
+      const lines = cleaningConfirmation(outcome, analysis.manufacturingState);
+      show({ kind: "asking", lines }, { writes: outcome.writes, over });
+    }
+  };
+
+  /**
+   * The dialog was answered: the plan written as one step to undo.
+   *
+   * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolModule.swift#MEAToolSession.finishCleaning
+   */
+  const finishCleaning = async (agreed: boolean) => {
+    const plan = agreed ? cleaning?.plan : undefined;
+    cleaningJob.current += 1;
+    setCleaning(undefined);
+    if (plan === undefined) return;
+    const problem = await applyPaneMeCleaning(pane, plan);
+    if (problem !== undefined) {
+      context.reportResult(L("The ME region was not changed"), problem, true);
+    } else showNotice("cleaned", [L("ME Region Cleaned"), L("Undo takes it back.")]);
+  };
+
   const hasContent = analysis !== undefined;
   const databaseProblem = meDatabaseMessage(database);
   const huffmanProblem = wantsDictionaries ? huffmanDictionaryMessage(huffman) : undefined;
@@ -860,33 +966,63 @@ function MeToolView({ context }: { readonly context: ToolContext }) {
             {L("Full Info")}
           </TabButton>
         </div>
-        {tab === "summary" && hasContent ? (
-          <div className="me-actions">
+        <div className="me-actions">
+          {/* Returns the region to its factory state. In the same row, before the two copies, and
+              on every tab; not there on a firmware it is not for. */}
+          {/* @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAToolViewController.cleanButton */}
+          {/* @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAToolViewController.showClean */}
+          {/* @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolModule.swift#MEAToolSession.showClean */}
+          {canBeCleaned ? (
             <button
               type="button"
-              className="me-action"
-              title={L("Copy Summary")}
-              aria-label={L("Copy Summary")}
-              onClick={copySummary}
+              className="me-clean"
+              title={
+                regionIsClean === true
+                  ? L("The region is already clean: it holds no data of a board.")
+                  : L("Return the ME region to its factory state")
+              }
+              aria-label={L("Clear ME")}
+              disabled={regionIsClean !== false || context.isReadOnly || cleaning !== undefined}
+              onClick={() => void cleanRegion()}
             >
-              <svg viewBox="0 0 16 16" aria-hidden="true">
-                <CopyDocumentShapes />
-              </svg>
+              <ToolBadge title={L("Clear ME")} />
             </button>
-            <button
-              type="button"
-              className="me-action"
-              title={L("Copy Screenshot")}
-              aria-label={L("Copy Screenshot")}
-              onClick={copyScreenshot}
-            >
-              <svg viewBox="0 0 16 16" aria-hidden="true">
-                <CameraShapes />
-              </svg>
-            </button>
-          </div>
-        ) : null}
+          ) : null}
+          {tab === "summary" && hasContent ? (
+            <>
+              <button
+                type="button"
+                className="me-action"
+                title={L("Copy Summary")}
+                aria-label={L("Copy Summary")}
+                onClick={copySummary}
+              >
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                  <CopyDocumentShapes />
+                </svg>
+              </button>
+              <button
+                type="button"
+                className="me-action"
+                title={L("Copy Screenshot")}
+                aria-label={L("Copy Screenshot")}
+                onClick={copyScreenshot}
+              >
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                  <CameraShapes />
+                </svg>
+              </button>
+            </>
+          ) : null}
+        </div>
       </div>
+      {cleaning === undefined ? null : (
+        <MeaCleaningDialog
+          steps={cleaningSteps(cleaning.major)}
+          state={cleaning.dialog}
+          onAnswer={(agreed) => void finishCleaning(agreed)}
+        />
+      )}
 
       <div
         className="me-content"
@@ -946,10 +1082,8 @@ function MeToolView({ context }: { readonly context: ToolContext }) {
             <Placeholder
               symbol="list"
               title={L("No configuration read")}
-              // @upstream-differs upstream's caption still says CSME 13 to 16, the generations
-              // it read when the sentence was written; the maps now read 11 to 18
               detail={L(
-                "The settings are read on CSME 11 to 18, from the configuration files the image carries."
+                "The settings are read on CSME 11 to 16 and 18, from the configuration files the image carries."
               )}
             />
           )
@@ -1450,6 +1584,7 @@ export function ConfigurationView({
  * @upstream Modules/MEATool/Sources/MEAToolUI/MEASettingHelpPopover.swift#MEASettingHelpPopover.show
  * @upstream Modules/MEATool/Sources/MEAToolUI/MEASettingHelpPopover.swift#MEASettingHelpPopover.makeContent
  */
+// help: panel.me.configuration
 function SettingHelpPopover({
   help,
   anchor,
@@ -1751,5 +1886,6 @@ export const meTool: ToolModule = {
   restoredState: decodedParked,
   agentQueries: meAgentQueries,
   agentComparisons: meAgentComparisons,
+  agentEdits: meAgentEdits,
   agentLocator: meAgentLocator,
 };

@@ -1,0 +1,16 @@
+{
+  "swift": "ByteRipperApp/Fragments/FragmentPanels+ChipRead",
+  "web": [
+    "src/ui/code"
+  ],
+  "status": "ported",
+  "note": [
+    "A chip read's run-time data in the Code panel's Data tab (G141 8f3). Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md). The parent dump's bytes from the module's start are read from the parent's session when the pane is made (chipReadAfterModule in codeScreenWiring.ts), asynchronously, and handed to the pane (CodePaneController.readChipRead)."
+  ],
+  "files": {
+    "ByteRipperApp/Fragments/FragmentPanels+ChipRead.swift": [
+      "src/ui/code/codePaneController.ts",
+      "src/ui/code/codeScreenWiring.ts"
+    ]
+  }
+}

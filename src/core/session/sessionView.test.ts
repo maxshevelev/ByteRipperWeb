@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { BinaryDocument, JoinEmpty } from "@/core/document/binaryDocument";
+import { BinaryDocument, ContentChanged, JoinEmpty } from "@/core/document/binaryDocument";
 import { selection } from "@/core/document/selectionModel";
+import { TypingController } from "@/core/edit/typingController";
 import { SessionHost } from "@/core/session/sessionHost";
 import type { SessionContentChange } from "@/core/session/sessionView";
 import { SessionClient } from "@/core/session/sessionView";
@@ -176,6 +177,100 @@ describe("what crosses and what fails", () => {
     expect(serial).toBe(a.lastCommittedSerial);
     expect(await content(host, "s")).toEqual([1, 2, 3]);
     expect(a.undoLabel).toBe("Append File");
+  });
+
+  it("keeps what is typed meanwhile out of a step of several writes", async () => {
+    const { host, window } = hostWith({ s: [0, 0, 0, 0] });
+    const a = await window().show("s");
+    const b = await window().show("s");
+    const bytes = Uint8Array.of(1);
+    const all = a.overwriteAll(
+      [
+        { at: 0, bytes },
+        { at: 2, bytes },
+      ],
+      "Clear ME"
+    );
+    const typed = b.overwrite(3, Uint8Array.of(7));
+    await Promise.all([all, typed]);
+    expect(bytes.length, "the caller's bytes are its own still").toBe(1);
+    expect(await content(host, "s")).toEqual([1, 0, 1, 7]);
+    await a.undo();
+    expect(await content(host, "s")).toEqual([1, 0, 1, 0]);
+    expect(a.undoLabel).toBe("Clear ME");
+    await a.undo();
+    expect(await content(host, "s")).toEqual([0, 0, 0, 0]);
+    expect(a.canUndo).toBe(false);
+  });
+
+  describe("a tool's step from one window while a byte is half typed in another", () => {
+    const halfTyped = async (insert: boolean) => {
+      const { host, window } = hostWith({ s: [0x11, 0x22, 0x33] });
+      const a = await window().show("s");
+      const b = await window().show("s");
+      const edits: unknown[] = [];
+      const typing = new TypingController(b, { onEdit: (edit) => edits.push(edit) });
+      if (insert) await typing.setInsertMode(true);
+      await typing.typeHexDigit(0xa);
+      edits.length = 0;
+      await a.overwriteAll([{ at: 2, bytes: Uint8Array.of(9) }], "Clear ME");
+      return { host, a, typing, edits, now: () => content(host, "s") };
+    };
+
+    it("stands between the byte's two halves, each a step", async () => {
+      const { a, typing, now } = await halfTyped(false);
+      expect(a.undoLabel).toBe("Clear ME");
+      await typing.typeHexDigit(0xb);
+      expect(await now()).toEqual([0xab, 0x22, 9]);
+      await a.undo();
+      expect(await now()).toEqual([0xa1, 0x22, 9]);
+      expect(a.undoLabel).toBe("Clear ME");
+      await a.undo();
+      expect(await now()).toEqual([0xa1, 0x22, 0x33]);
+      await a.undo();
+      expect(await now()).toEqual([0x11, 0x22, 0x33]);
+      expect(a.canUndo).toBe(false);
+    });
+
+    it("leaves the next byte's halves one step, whatever closes late", async () => {
+      const { a, typing, now } = await halfTyped(false);
+      // The window closes the group it still thinks open.
+      await typing.breakRun();
+      await typing.moveCaretTo(1);
+      await typing.typeHexDigit(0xc);
+      await typing.typeHexDigit(0xd);
+      expect(await now()).toEqual([0xa1, 0xcd, 9]);
+      await a.undo();
+      expect(await now()).toEqual([0xa1, 0x22, 9]);
+      expect(a.undoLabel).toBe("Clear ME");
+    });
+
+    it("is not taken back by that window's Backspace over the half byte", async () => {
+      const { a, typing, edits, now } = await halfTyped(true);
+      expect(await now()).toEqual([0xa0, 0x11, 9, 0x33]);
+      await typing.deleteBackward();
+      expect(await now()).toEqual([0xa0, 0x11, 9, 0x33]);
+      expect(edits, "nothing moved, and nothing is told to have").toEqual([]);
+      expect(a.undoLabel).toBe("Clear ME");
+      await a.undo();
+      await a.undo();
+      expect(await now()).toEqual([0x11, 0x22, 0x33]);
+      expect(a.canUndo).toBe(false);
+    });
+
+    it("is refused inside an operation still changing the file", async () => {
+      const { host, window } = hostWith({ s: [1, 2, 3] });
+      const a = await window().show("s");
+      const b = await window().show("s");
+      a.beginEditGroup("Replace S1");
+      await a.overwrite(0, Uint8Array.of(7));
+      await expect(
+        b.overwriteAll([{ at: 2, bytes: Uint8Array.of(9) }], "Clear ME")
+      ).rejects.toBeInstanceOf(ContentChanged);
+      expect(await a.cancelEditGroup()).toBe(true);
+      expect(await content(host, "s")).toEqual([1, 2, 3]);
+      expect(a.canUndo).toBe(false);
+    });
   });
 
   it("throws what the document threw", async () => {

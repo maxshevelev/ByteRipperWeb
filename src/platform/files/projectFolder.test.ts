@@ -43,6 +43,7 @@ function memoryBridge(): { bridge: ProjectBridge; files: Map<string, Uint8Array>
   const files = new Map<string, Uint8Array>();
   const bridge: ProjectBridge = {
     record: async () => undefined,
+    standing: async () => undefined,
     keeps: async () => undefined,
     kept: async (request) => {
       const file = files.get(request.name) ?? new Uint8Array(0);

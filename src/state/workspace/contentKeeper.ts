@@ -427,6 +427,16 @@ export class ContentKeeper {
   }
 
   /**
+   * Kept files the snapshot names though no open document does: what the last restore could not
+   * open still reads them.
+   *
+   * @upstream ByteRipperApp/Workspace/ContentKeeper.swift#ContentKeeper.hold
+   */
+  hold(files: Iterable<string>): void {
+    for (const file of files) this.named.add(file);
+  }
+
+  /**
    * The snapshot is taken: hands it to the writer, which writes what it decided, then the
    * workspace through `record`, then removes the kept files it no longer names.
    *

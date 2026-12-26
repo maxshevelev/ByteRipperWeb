@@ -179,6 +179,14 @@ the renderer's chunk cache as it is.
   its state, and an event reaches the window that caused it before its answer.
   Left for S2: a port says nothing when its page goes, so a window will hold a
   Web Lock the host waits on, and hand its sessions back when it is released.
+  Added with Clear ME: `overwriteAll`, what a tool writes — every stretch in one
+  request, one undo step or none, so an edit made meanwhile stays out of the
+  step and a failed write leaves nothing. It may name the content generation the
+  writes were worked out for; the host compares it in the session's turn, since
+  a window's mirror does not yet count an edit on its way.
+  A byte half typed in any window is closed before it as a step of its own; that
+  window's late end or cancel of the group finds none and does nothing. Inside a
+  named group — a segment's replacement, many requests long — it is refused.
 - [x] **S2 — the panes show sessions, the host still in the page.** A
   `SessionHost` runs in the window itself, over a `MessageChannel`, and every
   pane holds a `SessionView` where it held a `BinaryDocument`: opening a file

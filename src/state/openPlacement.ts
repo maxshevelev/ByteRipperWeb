@@ -178,3 +178,33 @@ export function planHandedFiles(
   if (fileCount === 1 && alreadyOpen) return "bringForward";
   return emptyWindowAtHand ? "windowAtHand" : "newWindow";
 }
+
+/**
+ * Files opened together into an empty tab: the first two side by side, the rest not opened, with a
+ * word why. The one way in, whatever brought them — a drop on the empty tab, on a New Tab zone or
+ * on the app's icon, the files the system hands over, the Open panel (§4.1 rule 1, §4.3).
+ *
+ * A file that does not open — it is open elsewhere and stays there, or cannot be read — does not
+ * keep the other from opening. `open` opens one into a slot and answers whether it did; `ignored`
+ * says how many were left out; `activate` makes File A the active pane once one has opened.
+ *
+ * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.openTogether
+ * @upstream-differs the tab's opening, its word and its active pane are handed in, so the order
+ *   is testable without a page
+ */
+export async function openTogether<File>(
+  files: readonly File[],
+  tab: {
+    readonly open: (slot: SlotId, file: File) => Promise<boolean>;
+    readonly ignored: (count: number) => Promise<void> | void;
+    readonly activate: (slot: SlotId) => void;
+  }
+): Promise<void> {
+  let opened = 0;
+  for (const file of files.slice(0, 2)) {
+    if (await tab.open(opened === 0 ? "a" : "b", file)) opened += 1;
+  }
+  if (files.length > 2) await tab.ignored(files.length - 2);
+  if (opened === 0) return;
+  tab.activate("a");
+}

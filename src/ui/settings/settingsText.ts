@@ -1,5 +1,5 @@
 import { L } from "@/core/localization/localization";
-import { ROW_HEIGHT_SCALE_RANGE } from "@/state/settingsStore";
+import { CODE_LINE_SPACING_RANGE, ROW_HEIGHT_SCALE_RANGE } from "@/state/settingsStore";
 
 /**
  * The words the Settings tabs put beside their controls, kept out of the
@@ -29,6 +29,43 @@ export function formatFontSize(size: number): string {
 export function snapRowHeightScale(value: number): number {
   const snapped = Math.round(value / 0.05) * 0.05;
   return Math.min(ROW_HEIGHT_SCALE_RANGE.upper, Math.max(ROW_HEIGHT_SCALE_RANGE.lower, snapped));
+}
+
+/**
+ * The code's line spacing as the slider's label reads it: "1.3×", "1.25×" — two decimals where the
+ * step needs them, one where not.
+ *
+ * @upstream ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.formatSpacing
+ */
+export function formatSpacing(spacing: number): string {
+  let text = spacing.toFixed(2);
+  while (text.endsWith("0")) text = text.slice(0, -1);
+  if (text.endsWith(".")) text += "0";
+  return `${text}×`;
+}
+
+/**
+ * The slider's spacing on the 0.05 grid and inside its range.
+ *
+ * @upstream ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.codeSpacingChanged
+ */
+export function snapCodeLineSpacing(value: number): number {
+  const snapped = Math.round(value / 0.05) * 0.05;
+  return Math.min(
+    CODE_LINE_SPACING_RANGE.upper,
+    Math.max(CODE_LINE_SPACING_RANGE.lower, Number(snapped.toFixed(2)))
+  );
+}
+
+/**
+ * "−1 pt from the code" against the code's size; "same size as the code" at 0.
+ *
+ * @upstream ByteRipperApp/Settings/SettingsWindowController.swift#AppearanceSettingsViewController.formatSizeOffset
+ */
+export function formatSizeOffset(offset: number): string {
+  if (offset === 0) return L("same size as the code");
+  const number = offset < 0 ? `−${-offset}` : `+${offset}`;
+  return L("%1$@ pt from the code", number);
 }
 
 /**

@@ -169,6 +169,7 @@ one command (`module_map.py` is `python3 Skills/port-from-byteripper/scripts/mod
 module_map.py where ByteRipperApp/Hex/HexView.swift # its module, web, status, whether claimed
 module_map.py show Modules/FITTool --note           # a module's fields; --files, --unported
 module_map.py claim <upstream-file> <web-file>…     # ported whole: add it to the module's files
+module_map.py unclaim <upstream-file> <web-file>…   # its port moved: take the web file off
 module_map.py unported add '<path>#<pattern>' 'later — …' # left out on purpose, with the reason
 module_map.py unported remove '<path>#<pattern>'…   # ported after all, or the reason went
 module_map.py unported get '<path>#<pattern>'       # one entry's reason

@@ -572,8 +572,21 @@ export class HexGridRenderer {
    * @upstream ByteRipperApp/Hex/HexView.swift#HexView.reloadMatches
    */
   setMatches(matches: MatchLookup | undefined, current: HexGridSelection | undefined): void {
-    this.matches = matches;
+    const was = this.currentMatch;
     this.currentMatch = current;
+    if (matches === this.matches) {
+      // Only the plate moved — a step to another match, or bytes the code pointed at: the rows it
+      // was on and the rows it is on now, no more of the dump.
+      // @upstream ByteRipperApp/Hex/HexView.swift#HexView.redrawFindIndicatorRows
+      if (was?.start === current?.start && was?.end === current?.end) return;
+      for (const plate of [was, current]) {
+        if (plate === undefined) continue;
+        const rows = contourRowSpan(plate.start, plate.end);
+        this.dirty.invalidate(rows.first, rows.end);
+      }
+      return;
+    }
+    this.matches = matches;
     this.invalidateAll();
   }
 

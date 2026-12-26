@@ -22,6 +22,8 @@ import type { PaneLayout } from "@/state/workspaceStore";
  * @upstream ByteRipperApp/App/MainWindowController.swift#NSToolbarItem.Identifier.filesIdentical
  * @upstream ByteRipperApp/App/MainWindowController.swift#NSToolbarItem.Identifier.paneLayout
  * @upstream ByteRipperApp/App/MainWindowController.swift#NSToolbarItem.Identifier.toggleMinimap
+ * @upstream ByteRipperApp/Pane/CodeServerIndicator.swift#NSToolbarItem.Identifier
+ * @upstream ByteRipperApp/Pane/CodeServerIndicator.swift#NSToolbarItem.Identifier.analysisServer
  */
 export type ToolbarItemId =
   | "tools"
@@ -34,6 +36,7 @@ export type ToolbarItemId =
   | "diffNavigation"
   | "filesIdentical"
   | "help"
+  | "analysisServer"
   | "agentWindow"
   | "paneLayout"
   | "toggleMinimap"
@@ -74,13 +77,17 @@ export const TOOLBAR_DEFAULT_ITEMS: readonly ToolbarItemId[] = [
   "toggleMinimap",
 ];
 
+/** The items sent to the panel in front, in a tab with a dock. */
+const OF_A_PANE: readonly ToolbarItemId[] = ["goTo", "find", "segments", "tools"];
+
 /**
- * The toolbar of a tab of the app's own — the Annotations, the Agent, Intel CPUID Lookup — in the
- * desktop shell: the dumps' items, so the bar keeps its shape whichever tab is in front, with what
+ * The toolbar of a tab of the app's own — the Annotations, the Agent, Intel CPUID Lookup, the
+ * Analysis Server — in the desktop shell: the dumps' items, so the bar keeps its shape whichever tab is in front, with what
  * acts on a dump disabled — and without the difference arrows, the pane arrangement and the
  * minimap's switch, which have nothing to stand for there (upstream's 72be2c0e). The Annotations button, the help book and the Agent
  * button (while the service is on) work, and Back and Forward in the Annotations' tab, through its
- * own stops (`notesNavigation`); in a tab with no history they stay disabled.
+ * own stops (`notesNavigation`); in a tab with no history they stay disabled. In a tab with a dock
+ * — `pane` given — Tools, Go To, Find and Segments act on the panel in front.
  *
  * @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabToolbar
  * @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabToolbar.toolbarDefaultItemIdentifiers
@@ -91,19 +98,27 @@ export const TOOLBAR_DEFAULT_ITEMS: readonly ToolbarItemId[] = [
  */
 export function appTabToolbarItems(
   agent = false,
-  history = false
+  history = false,
+  server = false,
+  pane?: ToolbarContext
 ): { readonly id: ToolbarItemId; readonly enabled: boolean }[] {
   const working: readonly ToolbarItemId[] = [
     "notes",
     "help",
+    "analysisServer",
     "agentWindow",
     ...(history ? (["historyNavigation"] as const) : []),
   ];
   const left: readonly ToolbarItemId[] = ["diffNavigation", "paneLayout", "toggleMinimap"];
-  const ids = toolbarItems(false, false, agent, true).filter((id) => !left.includes(id));
+  const ids = toolbarItems(false, false, agent, true, server).filter((id) => !left.includes(id));
   // A space with nothing after it, where the dropped items stood, goes with them.
   while (ids.at(-1) === "space") ids.pop();
-  return ids.map((id) => ({ id, enabled: working.includes(id) }));
+  return ids.map((id) => ({
+    id,
+    enabled:
+      working.includes(id) ||
+      (pane !== undefined && OF_A_PANE.includes(id) && toolbarItemEnabled(id, pane)),
+  }));
 }
 
 /**
@@ -119,7 +134,8 @@ export function toolbarItems(
   comparison: boolean,
   identical: boolean,
   agent = false,
-  notes = false
+  notes = false,
+  server = false
 ): ToolbarItemId[] {
   return TOOLBAR_DEFAULT_ITEMS.flatMap((id): ToolbarItemId[] => {
     // The Annotations button, right after Segments, where the annotations are a window of their
@@ -131,7 +147,22 @@ export function toolbarItems(
     // service that is not there would open onto "Switched off." and nothing else.
     // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.syncAgentToolbarItem
     // @upstream ByteRipperApp/App/MainWindowController.swift#NSToolbarItem.Identifier.agentWindow
-    if (id === "help") return agent ? ["help", "space", "agentWindow"] : ["help"];
+    //
+    // The analysis server's cloud stands right after the help book, with a space of its own,
+    // while a server is chosen in the desktop shell; the Agent button's space then follows it.
+    // @upstream ByteRipperApp/Pane/CodeServerIndicator.swift#NSToolbar
+    // @upstream ByteRipperApp/Pane/CodeServerIndicator.swift#NSToolbar.syncAnalysisServerItem
+    // @upstream ByteRipperApp/Pane/CodeServerIndicator.swift#NSToolbar.agentItemIndex
+    // @upstream ByteRipperApp/App/MainWindowController.swift#MainWindowController.analysisServerItem
+    // @upstream-differs worked out with the rest of the items on each change, where upstream
+    // inserts the item into a toolbar that is there and takes it out again
+    if (id === "help") {
+      return [
+        "help",
+        ...(server ? (["space", "analysisServer"] as const) : []),
+        ...(agent ? (["space", "agentWindow"] as const) : []),
+      ];
+    }
     if (id !== "diffNavigation") return [id];
     if (!comparison) return [];
     return [identical ? "filesIdentical" : "diffNavigation"];
@@ -175,12 +206,23 @@ export function paneLayoutOffer(layout: PaneLayout): {
 }
 
 export interface ToolbarContext {
-  /** A file is open in the active pane. */
+  /** A file is open in the pane in front: the part of the panel that is up, or the active pane. */
   readonly activeOpen: boolean;
   /** Both panes are open. */
   readonly comparison: boolean;
-  /** A file is open in either pane: the window is not the empty one. */
-  readonly windowOpen: boolean;
+  /**
+   * The surface in front may show a map: not a code screen, which is functions and code.
+   *
+   * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.minimapAllowed
+   */
+  readonly minimapAllowed: boolean;
+  /**
+   * The surface in front may have a tool-module: not a code screen, whose function list is its
+   * structure.
+   *
+   * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.toolSelectionAllowed
+   */
+  readonly toolsAllowed: boolean;
   /** Where difference navigation has somewhere to go from the caret. */
   readonly navigation: { readonly previousDifference: boolean; readonly nextDifference: boolean };
   /** Whether Back and Forward have somewhere to go (§10.6). */
@@ -191,10 +233,12 @@ export interface ToolbarContext {
  * Whether an item can act. The document commands and Tools need a dump in the
  * active pane; the arrows need a change in their direction; the arrangement
  * needs two panes; the word size is a view setting, live on an empty window, and
- * the minimap is not — with no file open there is no map to draw, and the toggle
- * has nothing to switch.
+ * the minimap is not — with no file in front there is no map to draw, and the
+ * toggle has nothing to switch. A panel up over a window with no file has its
+ * own map, which the toggle shows and hides.
  *
  * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.validateToolbarItem
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.validateToolbarItem
  * @upstream ByteRipperApp/App/MainWindowController.swift#ControlToolbarItem
  * @upstream ByteRipperApp/App/MainWindowController.swift#ControlToolbarItem.validate
  */
@@ -204,6 +248,8 @@ export function toolbarItemEnabled(
 ): boolean {
   switch (id) {
     case "tools":
+      // Over a code screen there is no choice of a tool: the screen is the tool.
+      return context.activeOpen && context.toolsAllowed;
     case "goTo":
     case "find":
     case "segments":
@@ -221,7 +267,7 @@ export function toolbarItemEnabled(
     case "paneLayout":
       return context.comparison;
     case "toggleMinimap":
-      return context.windowOpen;
+      return context.activeOpen && context.minimapAllowed;
     default:
       return true;
   }

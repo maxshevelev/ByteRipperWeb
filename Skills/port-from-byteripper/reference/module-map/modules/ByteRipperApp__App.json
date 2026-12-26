@@ -13,7 +13,10 @@
     "MainMenu.swift is the one to watch: a web page has no menu bar, so its File, Edit and View submenus are one popup behind a button at the head of the toolbar, in the same sections and the same order — a command added upstream belongs there. What does not port: New Window and New Tab (a window manager this application does not have, D11) and Enter Full Screen (the browser's own key). Two commands also keep a toolbar button, as the minimap does upstream: Go To and the minimap toggle. The right-click menus are the same entries through the same renderer (src/ui/shell/menuModel.ts and MenuItems.tsx): one popup host, src/ui/shell/ContextMenu.tsx, opened with the entries a caller builds at the moment of the click. Upstream's popUpContextMenu blocks for the menu's lifetime and nothing in a browser does, so whatever it does around that call — placing the caret at the right-clicked byte — the caller does before opening."
   ],
   "files": {
-    "MainMenu.swift": "src/ui/shell/Toolbar.tsx",
+    "MainMenu.swift": [
+      "src/ui/shell/Toolbar.tsx",
+      "src/ui/shell/appMenuRows.ts"
+    ],
     "ByteRipperApp/App/AboutCredits.swift": "src/ui/shell/AboutDialog.tsx",
     "ByteRipperApp/App/AppDefaults.swift": "",
     "ByteRipperApp/App/AppDelegate.swift": "",
@@ -49,7 +52,6 @@
     "ByteRipperApp/App/MainWindowController.swift#MainWindowController.frameAutosaveName": "n/a — NSWindowController and NSToolbar items; the port's toolbar is its own markup",
     "ByteRipperApp/App/MainWindowController.swift#MainWindowController.init": "n/a — NSWindowController and NSToolbar items; the port's toolbar is its own markup",
     "ByteRipperApp/App/AppDelegate.swift#AppDelegate.newWindowForTab": "n/a — the desktop shell's main process (desktop/tabs.cjs, windows.cjs `makeTab`), outside src/, which the anchor check reads; tested in desktop/test/tabs.test.cjs",
-    "ByteRipperApp/App/MainWindowController.swift#MainWindowController.newWindowForTab": "later — window tabs in the desktop shell (G105, maxshevelev/ByteRipperWeb#1)",
     "ByteRipperApp/App/MainWindowController.swift#MainWindowController.launchWidth": "n/a — NSWindowController and NSToolbar items; the port's toolbar is its own markup",
     "ByteRipperApp/App/MainWindowController.swift#MainWindowController.showWindow": "n/a — NSWindowController and NSToolbar items; the port's toolbar is its own markup",
     "ByteRipperApp/App/AppDelegate.swift#AppDelegate.increaseHexFontSize": "n/a — no zoom of the app's own: the browser's page zoom (Ctrl/Cmd + / −) is the zoom (ANALYSIS.md)",
@@ -69,6 +71,8 @@
     "ByteRipperApp/App/MainWindowController.swift#MainWindowController.windowsFrontToBack": "n/a — a test seam over AppKit's window order (beddef98); the desktop shell's windows keep their own order (`order` in desktop/windows.cjs), which its tests set directly",
     "ByteRipperApp/App/AppDelegate.swift#AppDelegate.openAppTabWindows": "n/a — the desktop shell's main process (desktop/windows.cjs `ownTabs`, anchored there), outside src/, which the anchor check reads; tested in desktop/test/windows.test.cjs",
     "ByteRipperApp/App/AppDelegate.swift#AppDelegate.agentWindowIfMade": "n/a — the desktop shell's main process (desktop/windows.cjs `ownTabs`, anchored there), outside src/, which the anchor check reads; tested in desktop/test/windows.test.cjs",
-    "ByteRipperApp/App/AppDelegate.swift#AppDelegate.cpuidLookupWindowIfMade": "n/a — the desktop shell's main process (desktop/windows.cjs `ownTabs`, anchored there), outside src/, which the anchor check reads; tested in desktop/test/windows.test.cjs"
+    "ByteRipperApp/App/AppDelegate.swift#AppDelegate.cpuidLookupWindowIfMade": "n/a — the desktop shell's main process (desktop/windows.cjs `ownTabs`, anchored there), outside src/, which the anchor check reads; tested in desktop/test/windows.test.cjs",
+    "ByteRipperApp/App/AppDelegate.swift#AppDelegate.analysisServerWindowIfMade": "n/a — the desktop shell's main process (desktop/windows.cjs `ownTabs`), outside src/, which the anchor check reads",
+    "ByteRipperApp/App/MainWindowController.swift#MainWindowController.newWindowForTab": "n/a — the desktop shell's main process: the strip's + (desktop/tabs.cjs, strip:new), outside src/, which the anchor check reads; tested in desktop/test/tabs.test.cjs"
   }
 }

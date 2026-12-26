@@ -25,6 +25,8 @@ export type NDS32Op =
   | { readonly kind: "or"; readonly rt: number; readonly ra: number; readonly imm: number }
   /** rt = ra + imm (addi, addi333). */
   | { readonly kind: "add"; readonly rt: number; readonly ra: number; readonly imm: number }
+  /** rt = ra (mov55). */
+  | { readonly kind: "move"; readonly rt: number; readonly ra: number }
   /** A load or a store of `size` bytes at [ra + imm]. */
   | {
       readonly kind: "load" | "store";
@@ -44,6 +46,8 @@ export type NDS32Op =
   | { readonly kind: "call"; readonly target: number }
   /** A call through a register (jral, jral5). */
   | { readonly kind: "callRegister"; readonly rb: number }
+  /** A jump through a register (jr, jr5): a switch, or a tail call. No return. */
+  | { readonly kind: "jumpRegister"; readonly rb: number }
   | { readonly kind: "jump"; readonly target: number }
   /** beqz/bnez on rt. */
   | { readonly kind: "branchZero"; readonly rt: number; readonly ifZero: boolean }
@@ -140,8 +144,10 @@ function decode32(w: number, address: number): NDS32Op {
         ? { kind: "call", target: reach }
         : { kind: "jump", target: reach };
     }
-    case 0x25: // jral
-      return (w & 0x1f) === 0x01 ? { kind: "callRegister", rb: (w >>> 10) & 0x1f } : OTHER;
+    case 0x25:
+      if ((w & 0x1f) === 0x01) return { kind: "callRegister", rb: (w >>> 10) & 0x1f }; // jral
+      if ((w & 0x3f) === 0x00) return { kind: "jumpRegister", rb: (w >>> 10) & 0x1f }; // jr, not ret
+      return OTHER;
     case 0x27: {
       const sub = (w >>> 16) & 0xf;
       if (sub === 0x2) return { kind: "branchZero", rt, ifZero: true }; // beqz
@@ -177,6 +183,10 @@ function decode16(w: number, address: number): NDS32Op {
     default:
       break;
   }
+  if (((w >>> 10) & 0x1f) === 0x00) {
+    // mov55
+    return { kind: "move", rt: (w >>> 5) & 0x1f, ra: w & 0x1f };
+  }
   if (((w >>> 10) & 0x1f) === 0x01) {
     // movi55
     return { kind: "constant", rt: (w >>> 5) & 0x1f, value: signed(w & 0x1f, 5) >>> 0 };
@@ -195,11 +205,32 @@ function decode16(w: number, address: number): NDS32Op {
   if (((w >>> 11) & 0xf) === 0x8) return { kind: "branchZero", rt: (w >>> 8) & 0x7, ifZero: true }; // beqz38
   if (((w >>> 11) & 0xf) === 0x9) return { kind: "branchZero", rt: (w >>> 8) & 0x7, ifZero: false }; // bnez38
   if (w >>> 5 === 0x6e9) return { kind: "callRegister", rb: w & 0x1f }; // jral5
+  if (w >>> 5 === 0x6e8) return { kind: "jumpRegister", rb: w & 0x1f }; // jr5
   if (((w >>> 8) & 0x7f) === 0x55) {
     // j8
     return { kind: "jump", target: address + signed(w & 0xff, 8) * 2 };
   }
   return OTHER;
+}
+
+/**
+ * Where the code goes on after a switch's table at `table`, which holds halfword distances from
+ * the table itself (`movi r15,table; lh r0,[r15+(r0<<1)]; add r15,r0,r15; jr5 r15`): the nearest
+ * case follows the last row. Nothing when the bytes are no such table.
+ *
+ * @upstream Packages/ECImage/Sources/ECImage/NDS32Decode.swift#NDS32.switchTableEnd
+ */
+export function switchTableEnd(bytes: Uint8Array, table: number): number | undefined {
+  let end = Number.POSITIVE_INFINITY;
+  let row = table;
+  while (row < end) {
+    if (row + 2 > bytes.length) return undefined;
+    const distance = (bytes[row] ?? 0) | ((bytes[row + 1] ?? 0) << 8);
+    if ((distance & 1) !== 0 || !(distance > row - table)) return undefined;
+    end = Math.min(end, table + distance);
+    row += 2;
+  }
+  return end;
 }
 
 /**
@@ -232,6 +263,9 @@ export class NDS32Constants {
       case "add":
         this.put(op.rt, this.get(op.ra), (value) => (value + op.imm) >>> 0);
         break;
+      case "move":
+        this.put(op.rt, this.get(op.ra), (value) => value);
+        break;
       case "load":
       case "loadIndexed":
         this.values.delete(op.rt);
@@ -248,6 +282,16 @@ export class NDS32Constants {
    */
   get(register: number): number | undefined {
     return this.values.get(register);
+  }
+
+  /**
+   * Whether some register holds `value`.
+   *
+   * @upstream Packages/ECImage/Sources/ECImage/NDS32Decode.swift#NDS32.Constants.holds
+   */
+  holds(value: number): boolean {
+    for (const held of this.values.values()) if (held === value) return true;
+    return false;
   }
 
   private put(register: number, from: number | undefined, map: (value: number) => number): void {

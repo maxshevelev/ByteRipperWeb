@@ -1,5 +1,6 @@
 import {
   type AgentAnnotation,
+  AnnotationCode,
   type AnnotationDecoded,
   type AnnotationFile,
   type AnnotationSite,
@@ -19,6 +20,13 @@ import {
   READ_ONLY,
 } from "@/core/agent/agentTool";
 import { isObject, type Json } from "@/core/agent/json";
+import { type CodeAddress, CodeFunction } from "@/core/codeAnalysis/codeArtifact";
+import {
+  artifactIndices,
+  type CodeLocation,
+  functionContaining,
+} from "@/core/codeAnalysis/codeLocation";
+import type { CodeModel } from "@/core/codeAnalysis/codeModel";
 import { halfOpenHexText, hexNumber } from "@/core/hexText/hexText";
 import { L } from "@/core/localization/localization";
 import { LenovoDMIBlockCodec } from "@/firmware/lenovoDmi/lenovoDmiValue";
@@ -27,8 +35,10 @@ import {
   allAnnotations,
   claimAnnotationId,
   fileIdentityOf,
+  refreshCodeNames,
   removeAnnotations,
 } from "@/state/agent/agentAnnotationStore";
+import type { AgentCodeTools } from "@/state/agent/agentCodeTools";
 import {
   type AgentDesk,
   type AgentPlace,
@@ -38,6 +48,9 @@ import {
 import type { AgentDumpTools } from "@/state/agent/agentDumpTools";
 import { rangeJson } from "@/state/agent/agentHostTools";
 import { agentShell } from "@/state/agent/agentShell";
+import { pathOfText, siteFrom, withSitesNamed } from "@/state/agent/annotationSites";
+import type { CodeReadingsSource } from "@/state/agent/codeReadings";
+import { codeScreenPane, showsCode } from "@/state/codeScreen";
 import { type Reopened, reopenFile } from "@/state/fileReopen";
 import { readyFirmware } from "@/state/firmwareReady";
 import {
@@ -45,16 +58,27 @@ import {
   firmwareFor,
   firmwareNodeAt,
   reachFirmwarePaths,
+  readCodeImageNode,
+  readSpaceBytes,
 } from "@/state/firmwareStore";
 import { recordJump, recordStepFromNotes } from "@/state/navigationStore";
 import { showNotice } from "@/state/noticeStore";
+import { openCodePart } from "@/state/openLinkedPart";
 import { surfaceOf } from "@/state/paneId";
 import { activate, selectPane, sessionOn, toolController } from "@/state/toolController";
 import { beginBlockingWork } from "@/state/toolWork";
 import { uefiPanelLink } from "@/state/uefiPanelLinks";
 import { UEFIPartCodec } from "@/state/uefiPartCodec";
 import { notesPanelIsUp, type PaneId, paneState, workspaceStore } from "@/state/workspaceStore";
+import { codeAnalyses } from "@/tools/codeAnalysisSource";
 import { decodedFromWire, type WireDecoded } from "@/tools/uefi/agent/uefiAgentAnnotations";
+import {
+  codeImageModule,
+  codeOpeningCodec,
+  failureText,
+  prepareCodeOpening,
+  UEFICodeOpeningError,
+} from "@/tools/uefi/uefiCodeOpening";
 import type { WireContentMatch } from "@/workers/protocol";
 
 /** The UEFI Structure tool's id, which an annotation's place is shown in. */
@@ -83,10 +107,16 @@ export const MAX_NOTE = 600;
 export class AgentAnnotationTools {
   readonly desk: AgentDesk;
   private readonly dumpTools: AgentDumpTools;
+  /**
+   * A module's stored code, which `annotate`'s code form reads through; none in the browser, which
+   * reads no code analyses.
+   */
+  private readonly codeTools: AgentCodeTools | undefined;
 
-  constructor(desk: AgentDesk, dumpTools: AgentDumpTools) {
+  constructor(desk: AgentDesk, dumpTools: AgentDumpTools, codeTools?: AgentCodeTools) {
     this.desk = desk;
     this.dumpTools = dumpTools;
+    this.codeTools = codeTools;
   }
 
   tools(): AgentTool[] {
@@ -140,6 +170,186 @@ export class AgentAnnotationTools {
     return true;
   }
 
+  /**
+   * The person's note on a place in the code of the Code panel `pane` — its right-click ▸ Add
+   * Annotation… on a function, an instruction or a record: a function or an instruction placed as
+   * the agent's `function`/`address` form places one, a record by its key and `name`, in the dump
+   * the panel was opened over. The new annotation's id.
+   *
+   * @upstream ByteRipperApp/Agent/AgentAnnotationTools.swift#AgentAnnotationTools.addNote
+   */
+  // help: panel.code.annotate
+  async addCodeNote(
+    title: string,
+    note: string,
+    location: CodeLocation,
+    pane: PaneId,
+    name = ""
+  ): Promise<string> {
+    const place = this.desk.placeOf(pane);
+    if (place === undefined) throw new AgentToolError("The document is not open.");
+    const values: { [key: string]: Json } = { title, note, document: place.id };
+    if (location.function !== undefined) values.function = location.function.description;
+    if (location.address !== undefined) values.address = location.address.description;
+    const record = location.record;
+    const answer =
+      record !== undefined
+        ? await this.annotateCode(new AgentArguments(values), title, note, [], "person", {
+            key: record,
+            name,
+          })
+        : await this.annotate(new AgentArguments(values), "person");
+    return isObject(answer) && typeof answer.id === "string" ? answer.id : "";
+  }
+
+  /**
+   * `annotate` with `function` or `address`: a note on a place in a module's code. It belongs to
+   * the dump the module is in — kept with it, drawn over the function's bytes when they are the
+   * file's own — and is opened as the person reads code: in the Code panel, at the place.
+   *
+   * `record` is the person's note on a type, a table, a group of variables or a peripheral, by its
+   * key and the name it is shown by.
+   *
+   * @upstream ByteRipperApp/Agent/AgentAnnotationTools.swift#AgentAnnotationTools.annotateCode
+   * @upstream-differs an instruction's function's code is taken from the Code panel's pane when it
+   * has read it (`withPaneCode`), else read for it alone (`CodeReadings.withCode`), and a function
+   * is placed by the index, where upstream's source holds the whole artifact; the module's image is
+   * looked for in the dump's tree in the worker that holds it
+   */
+  private async annotateCode(
+    args: AgentArguments,
+    title: string,
+    note: string,
+    related: readonly string[],
+    author: "agent" | "person",
+    record?: { readonly key: string; readonly name: string }
+  ): Promise<Json> {
+    const code = this.codeTools;
+    // The browser reads no code analyses, and its `annotate` takes no place in code.
+    if (code === undefined) throw new Error("annotate's code form needs the code tools");
+    const named = this.desk.placeNamed(args.optionalString("document"));
+    // The dump: the one named, or the one a Code panel was opened over.
+    const namedPane = named.onScreenOrBackground();
+    let dump = namedPane;
+    for (let origin = paneState(dump)?.origin; origin?.parent !== undefined; ) {
+      dump = origin.parent;
+      origin = paneState(dump)?.origin;
+    }
+    const place = this.desk.placeOf(dump);
+    const held = paneState(dump);
+    if (place === undefined || held === undefined || held.origin !== undefined) {
+      throw new AgentToolError(`The dump ${named.named} was opened from is no longer open.`);
+    }
+    let source = await code.source(args);
+    let inFunction: { readonly function: number; readonly line: number | undefined } | undefined;
+    let model: CodeModel | undefined;
+    let noted: AnnotationCode;
+    const { manifest } = source;
+    if (record !== undefined) {
+      noted = {
+        module: manifest.module.sha256.hex,
+        moduleName: manifest.module.name,
+        function: "",
+        functionName: record.name,
+        record: record.key,
+      };
+    } else {
+      const location = code.location(args, source.artifact);
+      if (location === undefined) throw new AgentToolError("Give `function` or `address`.");
+      // An instruction's line needs its function's code: an analysis read as its index holds the
+      // functions' places and sizes, not their code, and the function is read from the store only
+      // where the Code panel's pane has not read it. A function needs none — its entry, name and
+      // size are in the index.
+      const holder =
+        location.address === undefined
+          ? undefined
+          : functionContaining(source.artifact, location.address)?.entry;
+      if (holder !== undefined) {
+        // The instruction's function as the pane drawing this reading has read it: its
+        // instructions' addresses and sizes are the analysis's, whatever the registry names.
+        source = withPaneCode(source, namedPane, holder);
+        source = await code.readings.withCode(source, [holder]);
+      }
+      model = code.readings.model(source);
+      const found = artifactIndices(model.artifact, location);
+      const index = found.function;
+      const fn = index === undefined ? undefined : model.functions[index];
+      if (index === undefined || fn === undefined) {
+        throw new AgentToolError("That place is in no function.");
+      }
+      inFunction = { function: index, line: found.line };
+      noted = {
+        module: manifest.module.sha256.hex,
+        moduleName: manifest.module.name,
+        function: fn.entry.description,
+        functionName: fn.name,
+        ...(location.address === undefined ? {} : { address: location.address.description }),
+      };
+    }
+
+    // The module's node in the dump, and where its bytes are there.
+    let nodeText: string;
+    if (source.node !== undefined && dump === namedPane) {
+      nodeText = source.node;
+    } else {
+      const found = await readCodeImageNode(dump, codeImageModule(manifest), held.file.name);
+      if (found === undefined) {
+        throw new AgentToolError(
+          `The module of ${named.named} was not found in ${place.named}'s tree.`
+        );
+      }
+      nodeText = found.join(".");
+    }
+    const nodeId = pathOfText(nodeText);
+    let range: readonly [number, number] | undefined;
+    if (inFunction !== undefined && model !== undefined && nodeId !== undefined) {
+      await reachFirmwarePaths(dump, [nodeId]);
+      const roots = firmwareFor(dump)?.roots;
+      const node = roots === undefined ? undefined : firmwareNodeAt(roots, nodeId);
+      if (node !== undefined && node.space.length === 0) {
+        const inModule =
+          (inFunction.line === undefined ? undefined : model.moduleRangeOfLine(inFunction.line)) ??
+          model.moduleRangeOfFunction(inFunction.function);
+        if (inModule !== undefined) {
+          range = [node.body[0] + inModule.start, node.body[0] + inModule.end];
+        }
+      }
+    }
+
+    let file: AnnotationFile;
+    if (held.untitled) {
+      file = { kind: "document", document: new WeakRef(held.document), name: held.name };
+    } else {
+      const identity = fileIdentityOf(dump) as FileIdentity;
+      const entry = this.desk.background.entryOf(dump);
+      file = {
+        kind: "disk",
+        identity: entry === undefined ? identity : { ...identity, path: entry.path },
+      };
+    }
+    const site =
+      file.kind === "disk"
+        ? await this.ask(place, { ask: "site", node: nodeText }).then(siteFrom, () => undefined)
+        : undefined;
+    const annotation: AgentAnnotation = {
+      id: claimAnnotationId(),
+      file,
+      range,
+      node: nodeText,
+      title,
+      note,
+      decoded: undefined,
+      relatedTo: related,
+      site,
+      author,
+      code: noted,
+    };
+    addAnnotation(annotation, notesPanelIsUp(workspaceStore.getSnapshot()));
+    refreshCodeNames();
+    if (args.bool("reveal", false)) await this.show(annotation.id);
+    return this.describe(annotation);
+  }
+
   // MARK: - annotate
 
   private annotateTool(): AgentTool {
@@ -166,8 +376,15 @@ export class AgentAnnotationTools {
         "given as a node there or as a part of them — is kept there: the annotation answers `decoded` " +
         "(the section or block, the range in its bytes, the `codecs`), the person's double-click opens " +
         "those bytes in a fragment panel at the place, and the card shows the codecs as badges, so the " +
-        "title need not name them. Annotations go with `remove_annotations` or when the person clears " +
-        "them.",
+        "title need not name them. " +
+        (this.codeTools === undefined
+          ? ""
+          : "A place in a module's code — a `function`, or an instruction `address`, in a Code " +
+            "panel given as `document` or in a module's image `node` of a dump with a stored " +
+            "analysis — is a code annotation: the person's double-click opens the module's Code " +
+            "panel at that function or instruction, the panel shows the note beside it, and the " +
+            "answer has `code`. ") +
+        "Annotations go with `remove_annotations` or when the person clears them.",
       inputSchema: AgentSchema.object(
         {
           title: AgentSchema.string(
@@ -190,6 +407,17 @@ export class AgentAnnotationTools {
               "whenever there is such an annotation."
           ),
           reveal: AgentSchema.boolean("Also bring the place on screen. Default false."),
+          ...(this.codeTools === undefined
+            ? {}
+            : {
+                function: AgentSchema.string(
+                  "A function of a module's code, by name or Ghidra entry address: annotate it in the Code panel " +
+                    "`document`, or in the module at image `node` of the dump `document`."
+                ),
+                address: AgentSchema.string(
+                  "Or an instruction's Ghidra address in that code — the place is the instruction."
+                ),
+              }),
         },
         ["title"]
       ),
@@ -218,6 +446,9 @@ export class AgentAnnotationTools {
       throw new AgentToolError(
         `No annotation ${missing}. Call \`annotations\` for the ones there are.`
       );
+    }
+    if (args.has("function") || args.has("address")) {
+      return this.annotateCode(args, title, note, related, author);
     }
     const offset = args.optionalOffset("offset");
     const length = args.optionalOffset("length") ?? 1;
@@ -473,7 +704,7 @@ export class AgentAnnotationTools {
       contentVersion: place.document.contentGeneration,
     });
     if (response.error !== undefined) throw new AgentToolError(response.error);
-    return response.answer as Json;
+    return withSitesNamed(pane, values, response.answer as Json);
   }
 
   /**
@@ -710,6 +941,10 @@ export class AgentAnnotationTools {
     if (annotation.range !== undefined && annotation.range[1] > place.document.size) return;
     if (fromNotes) recordStepFromNotes();
     else recordJump(pane);
+    if (annotation.code !== undefined) {
+      await this.openCode(annotation, pane);
+      return;
+    }
     const match = matchOf(annotation);
     // A file just opened has its tree still to read, and whether the place is a node — and how to
     // open it — is the tree's to say; the block or the section the place is in may sit in
@@ -758,6 +993,78 @@ export class AgentAnnotationTools {
     const range = annotation.range;
     if (range === undefined) return;
     await agentShell.reveal?.(pane, range[0], range[1], range[1] > range[0]);
+  }
+
+  /**
+   * Opens a code annotation's place: the module's Code panel over its dump, at the function or
+   * instruction — what a double-click on its card does. The tree is read first; a module in a
+   * compressed volume may need its branch opened, and the window says so in a modal that can be
+   * cancelled.
+   *
+   * @upstream ByteRipperApp/Agent/AgentAnnotationTools.swift#AgentAnnotationTools.openCode
+   * @upstream-differs the module's bytes are read through the firmware worker and its analysis from
+   * the app's index, as the UEFI panel's Open with Code reads them (`prepareCodeOpening`)
+   */
+  private async openCode(annotation: AgentAnnotation, pane: PaneId): Promise<void> {
+    const code = annotation.code;
+    const id = pathOfText(annotation.node);
+    if (code === undefined || id === undefined) return;
+    let cancelled = false;
+    const work = beginBlockingWork(L("Opening the code…"), () => {
+      cancelled = true;
+    });
+    try {
+      try {
+        await readyFirmware(pane);
+        if (cancelled) return;
+        await reachFirmwarePaths(pane, [id]);
+      } catch {
+        return;
+      }
+      const roots = firmwareFor(pane)?.roots;
+      const node = roots === undefined ? undefined : firmwareNodeAt(roots, id);
+      if (cancelled || roots === undefined || node === undefined) return;
+      const analyses = codeAnalyses();
+      let opening: Awaited<ReturnType<typeof prepareCodeOpening>>;
+      try {
+        opening = await prepareCodeOpening({
+          node,
+          roots,
+          read: (space, range) => readSpaceBytes(pane, space, range),
+          index: analyses.index,
+          artifact: analyses.artifact,
+        });
+      } catch (error) {
+        showNotice("warning", [
+          error instanceof UEFICodeOpeningError
+            ? failureText(error.failure).text
+            : error instanceof Error
+              ? error.message
+              : String(error),
+        ]);
+        return;
+      }
+      if (cancelled) return;
+      if (opening.manifest.module.sha256.hex !== code.module) {
+        showNotice("warning", [
+          failureText("changed").text,
+          L("The note was made on other bytes of this module."),
+        ]);
+        return;
+      }
+      await openCodePart({
+        parent: pane,
+        name: opening.partName,
+        source: opening.source,
+        manifest: opening.manifest,
+        artifact: opening.artifact,
+        codec: codeOpeningCodec(opening),
+        dependencies: opening.dependencies,
+        location: AnnotationCode.location(code),
+      });
+    } finally {
+      work.finish();
+    }
   }
 
   // MARK: - annotations
@@ -850,12 +1157,58 @@ export class AgentAnnotationTools {
         codecs: [...annotation.decoded.codecs],
       };
     }
-    if (annotation.site !== undefined) entry.label = annotation.site.label;
+    if (annotation.site !== undefined) {
+      entry.label = annotation.site.agentLabel ?? annotation.site.label;
+    }
+    const code = annotation.code;
+    if (code !== undefined) {
+      const described: { [key: string]: Json } = { module: code.moduleName, sha256: code.module };
+      if (code.record !== undefined) {
+        described.record = code.functionName;
+      } else {
+        described.function = code.functionName;
+        described.entry = code.function;
+      }
+      if (code.address !== undefined) described.address = code.address;
+      entry.code = described;
+    }
     if (annotation.note !== "") entry.note = annotation.note;
     if (annotation.author === "person") entry.author = "person";
     if (annotation.relatedTo.length > 0) entry.related_to = [...annotation.relatedTo];
     return entry;
   }
+}
+
+/**
+ * `source` with function `entry`'s code as the pane drawing the Code panel's screen has read it,
+ * while that pane shows the same reading; `source` as it is otherwise. For the place of an
+ * instruction only: its addresses and sizes do not change with the registry, its text may.
+ */
+function withPaneCode(
+  source: CodeReadingsSource,
+  panel: PaneId,
+  entry: CodeAddress
+): CodeReadingsSource {
+  const code = paneState(panel)?.code;
+  if (!showsCode(code)) return source;
+  const drawn = codeScreenPane(code.screen);
+  if (
+    drawn === undefined ||
+    drawn.isDisposed ||
+    drawn.manifest.artifact.sha256.hex !== source.manifest.artifact.sha256.hex
+  ) {
+    return source;
+  }
+  const index = drawn.model.functionAt(entry);
+  const read = index === undefined ? undefined : drawn.model.functions[index];
+  if (read === undefined || CodeFunction.codeIsPending(read)) return source;
+  return {
+    ...source,
+    artifact: {
+      ...source.artifact,
+      functions: source.artifact.functions.map((fn) => (fn.entry.equals(entry) ? read : fn)),
+    },
+  };
 }
 
 /** A decoded place from the worker, its codec words filled in where the tree had none. */
@@ -875,17 +1228,6 @@ const wireOf = (decoded: AnnotationDecoded): Json => ({
   codecs: [...decoded.codecs],
   xorKey: decoded.xorKey ?? null,
 });
-
-const siteFrom = (json: Json): AnnotationSite | undefined => {
-  if (json === null || typeof json !== "object" || Array.isArray(json)) return undefined;
-  const value = json as { [key: string]: Json };
-  return typeof value.label === "string" && typeof value.node === "string"
-    ? { label: value.label, node: value.node }
-    : undefined;
-};
-
-const pathOfText = (text: string | undefined): readonly number[] | undefined =>
-  text === undefined || !/^[0-9]+(\.[0-9]+)*$/.test(text) ? undefined : text.split(".").map(Number);
 
 /**
  * The annotation's place as a Contents search match, for UEFI Structure to go to; nothing for a

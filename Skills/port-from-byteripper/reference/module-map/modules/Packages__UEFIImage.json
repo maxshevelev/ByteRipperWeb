@@ -191,8 +191,8 @@
     ]
   },
   "unported": {
-    "Packages/UEFIImage/Tests/UEFIImageTests/LazyUEFITreeTests.swift#LazyUEFITreeTests.testMaterializingANodePathOpensOnlyItsAncestors": "code-analysis service, not ported (the owner's decision, 2026-12-10) — the overload that opens a node's path serves only the code badge",
-    "Packages/UEFIImage/Tests/UEFIImageTests/LazyUEFITreeTests.swift#LazyUEFITreeTests.testMaterializingAnImpossiblePathAnswersNil": "code-analysis service, not ported (the owner's decision, 2026-12-10) — the overload that opens a node's path serves only the code badge",
+    "Packages/UEFIImage/Tests/UEFIImageTests/LazyUEFITreeTests.swift#LazyUEFITreeTests.testMaterializingANodePathOpensOnlyItsAncestors": "later — the code-analysis client, desktop shell only (G135–G144): the overload that opens a node's path serves only the code badge",
+    "Packages/UEFIImage/Tests/UEFIImageTests/LazyUEFITreeTests.swift#LazyUEFITreeTests.testMaterializingAnImpossiblePathAnswersNil": "later — the code-analysis client, desktop shell only (G135–G144): the overload that opens a node's path serves only the code badge",
     "Packages/UEFIImage/Sources/UEFIImage/UEFINode.swift#NodeID.init": "n/a — an object literal; there is nothing to construct",
     "Packages/UEFIImage/Tests/UEFIImageTests/AcerDMIStoreTests.swift#AcerDMIStoreTests.testTheTreeFindsTheStoreWhereverItLies": "later — a LazyUEFITree over the real tree: the worker's DMI-store resolution is covered for no vendor yet",
     "Packages/UEFIImage/Tests/UEFIImageTests/AcerDMIStoreTests.swift#AcerDMIStoreTests.size": "n/a — test scaffolding",

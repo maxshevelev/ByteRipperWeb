@@ -43,6 +43,7 @@
     "ByteRipperApp/CPUIDLookup/CPUIDLookupWindowController.swift#CPUIDLookupWindowController.ownSizeKey": "n/a — the desktop shell's main process (desktop/windows.cjs `ownSizeOf`), outside src/, which the anchor check reads; tested in desktop/test/tabs.test.cjs",
     "ByteRipperApp/CPUIDLookup/CPUIDLookupWindowController.swift#CPUIDLookupWindowController.tabSymbol": "n/a — the desktop shell's main process (desktop/tabs.cjs, the tab's glyph), outside src/, which the anchor check reads; the tab strip draws it",
     "ByteRipperApp/CPUIDLookup/CPUIDLookupWindowController.swift#CPUIDLookupWindowController.windowDidBecomeKey": "n/a — AppKit dresses a window's tab when it becomes key; the shell's tab strip (desktop/tabs.cjs) draws every tab's glyph and title itself",
-    "ByteRipperApp/CPUIDLookup/CPUIDLookupWindowController.swift#CPUIDLookupWindowController.windowShouldClose": "n/a — the desktop shell's main process (desktop/windows.cjs, an own tab's close), outside src/, which the anchor check reads; tested in desktop/test/windows.test.cjs"
+    "ByteRipperApp/CPUIDLookup/CPUIDLookupWindowController.swift#CPUIDLookupWindowController.windowShouldClose": "n/a — the desktop shell's main process (desktop/windows.cjs, an own tab's close), outside src/, which the anchor check reads; tested in desktop/test/windows.test.cjs",
+    "ByteRipperApp/CPUIDLookup/CPUIDLookupWindowController.swift#CPUIDLookupWindowController.closeWindow": "n/a — File ▸ Close Window is the shell's own command over every tab (desktop/main.cjs `runAppCommand` → desktop/tabs.cjs `closeFrameOf`), outside src/, which the anchor check reads; tested in desktop/test/tabs.test.cjs"
   }
 }

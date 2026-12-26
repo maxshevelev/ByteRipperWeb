@@ -29,6 +29,7 @@ export function DockPanelControls({
   onClose,
   onCollapse,
   onOpenInTab,
+  accessory,
 }: {
   /** What the ✕ closes, for the tooltip and a screen reader. */
   readonly closeLabel: string;
@@ -43,12 +44,24 @@ export function DockPanelControls({
    * @upstream ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.onOpenInTab
    */
   readonly onOpenInTab?: (() => void) | undefined;
+  /**
+   * What stands before the panel's own buttons — a code screen's help — or nothing.
+   *
+   * @upstream ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.headerAccessory
+   * @upstream ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.headerAccessoryGap
+   * @upstream-differs the header's own gap stands between it and the buttons, where upstream sets
+   * one of eight points only while there is something there
+   */
+  readonly accessory?: ReactNode;
 }) {
   return (
     <>
       {/* The chrome's marks sit at the trailing edge; what the header says stays at the
           leading one. */}
       <span className="pane-header-gap" aria-hidden="true" />
+      {accessory === undefined || accessory === null ? null : (
+        <span className="pane-header-accessory">{accessory}</span>
+      )}
       {onOpenInTab === undefined ? null : (
         /*
          * A window whose top third is filled: the panel goes on as a tab of its own.

@@ -65,18 +65,44 @@
   Window, New Tab, Close Window, Exit, the zoom, Move Tab to New Window, Merge
   All Windows — are run by the shell and can always be chosen. The menus' make
   is the app's definition (`Toolbar.tsx` → `desktopMenu.ts`, `shapeOf`): the
-  pages that build it hand it over when the language or the shortcut profile
-  changes it, the shell keeps one for the whole app and on disk
-  (`menu-shape.json`), and the first start before any page has spoken shows
-  the shell's own commands. The annotations' tab runs what applies to it —
-  Close, Settings…, Undo and Redo of a removal, Select All, the Window and Help
-  menus — and greys the rest.
+  page of every tab builds the same one (`Toolbar`, and `AppMenus` over the
+  app's own tabs) and hands it over when the language, the shortcut profile, the
+  recent files or the recent projects change it, the shell keeps one for the
+  whole app and on disk (`menu-shape.json`), and the first start before any page
+  has spoken shows the shell's own commands. The annotations' tab runs what
+  applies to it — Close, Settings…, Undo and Redo of a removal, Select All, the
+  projects' commands, the Window and Help menus — and greys the rest.
+- **The app's commands over the app's tabs** (2026-12-26, G164). What upstream's
+  `AppDelegate` answers whatever window is in front is answered over the
+  Annotations, the Agent, Intel CPUID Lookup and the Analysis Server too: Open
+  Project…, Open Recent Project with its Clear Menu, Save as Project…, Close
+  Project (greyed with no project open), About ByteRipper and Check for
+  Update…. The rows are one list, a dump's menu and an app tab's alike
+  (`src/ui/shell/appMenuRows.ts`), and so are the dialogs they put up
+  (`AppDialogs.tsx`). Open Recent opens its file in a new tab beside it, as a
+  file dropped on the tab does (upstream's `AppDelegate.openRecentFile`,
+  `7f25ae06`; `src/ui/shell/appTabRecent.ts`), and its Clear Menu clears the
+  list; a row the shell gave no path is greyed. An app tab hands over the whole menus as a dump's does (G166), so
+  they follow the language and the recent projects with app tabs alone open; it
+  learns the open project from the main process
+  (`project:current`) and that it changed by `project:changed`. A session of
+  app tabs alone is saved, opened and closed as a project, and the question
+  whether to save it is asked in the tab the command was given in.
+- **The scheduled check for a newer version** (2026-12-26, G166) runs in every tab,
+  a dump's and the app's own, as upstream's one updater runs whatever tabs there
+  are. The tabs ask in turn, under one lock, and share the day, so one question is
+  asked for all of them; what one finds, the tab in front offers
+  (`updateStore.ts`, `inTurnInApp`).
 - It takes **Ctrl+Tab** and **Ctrl+Shift+Tab**, and Windows' **Ctrl+Page Down**
   and **Ctrl+Page Up**, in `before-input-event`, before the page sees them.
   **Ctrl+1…9 do not choose a tab:** they are the tools' (Tools ▸ …) in every
   profile, as upstream's ⌘1…⌘9 are.
-- On closing a tab with unsaved work, it asks the same question a window's close
-  asks today, scoped to that tab's sessions.
+- A tab with unsaved work is asked about it before it closes, in its own page:
+  panel by panel, a part offered Update in Parent, then its files, as upstream's
+  `mayClose` does (`windows.cjs`, `mayClose`; `src/state/closingWindow.ts`). A page
+  that hangs or has gone is asked about by the shell's own question over it.
+  The Analysis Server's tab, whose panels hold documents too, is asked likewise,
+  after the dumps' tabs (`tabsWithPanels`).
 - The workspace structure it writes gains tabs (below).
 
 ## The workspace
@@ -146,9 +172,12 @@ driven through what the phase changed.
   `tabEntry`, `groupedWindows`, `makeAll`), and a launch, a project opened and
   a project closed make them again in one window, in strip order, the shown one
   shown. Tested in `desktop/test/windows.test.cjs`. The app's tabs — the
-  Annotations, the Agent, Intel CPUID Lookup — are entries of the same list,
+  Annotations, the Agent, Intel CPUID Lookup, the Analysis Server (since
+  2026-12-25, G145) — are entries of the same list,
   with their kind (`own`) in place of an id and, for the Annotations, the cards
-  selected (`cards`); a launch makes them again at their places
+  selected (`cards`), for the Analysis Server its Code panels (`codePanels`,
+  since 2026-12-26; `desktop/ownState.cjs` says what is taken of either); a
+  launch makes them again at their places
   (`restoreOwnTab`), and a window that held only app tabs comes back as a window
   of them. A build before them passes over an entry with no id.
 - [x] **T3 — tabs between windows from the menu.** Window ▸ Move Tab to New
@@ -190,7 +219,62 @@ driven through what the phase changed.
   `NotesWindowController` is: one for the app, opened in the window of the tab it was asked
   from or raised where it is, closed as a tab; its picture before its name on the
   strip, and a toolbar in the dumps' place (Back and Forward, the help, the Agent
-  button), which T8 makes data like the dumps'. The rest is G130.
+  button), which T8 makes data like the dumps'. Asked for with no window of the workspace
+  open, an app tab — the Annotations, the Agent, Intel CPUID Lookup, the Analysis Server — joins
+  the app tab open, or else stands alone in a window of its own, where it last stood, which the
+  next one joins (upstream's `AppDelegate.appTabAnchor`; G130, closed 2026-12-25).
+- **An app tab keeps the app running** (upstream's `quitsInsteadOfClosing` and
+  `AppTabWindow.shouldClose`, 2026-12-26). With an app tab open, the last dump's tab closed — by
+  its ✕, Close Window, the window's ✕ — asks about its own work and goes; the app runs on with the
+  app tab, whose panels, if it is the Analysis Server's, are not asked about. The last tab of all
+  closing is the quit, as the last window's was: it asks every tab and keeps them, the app tab
+  among them, for the next launch, which brings back the app tabs alone, with no empty window
+  beside them (`restoreOwnTab`, `launch`); a project of app tabs alone opens so too. The help is a
+  window apart and keeps nothing running. With no dump's tab open: New Tab and New Window work from
+  the menu, the dumps' commands are greyed as over any app tab; a file from the system opens in a
+  window of its own (upstream's `openHandedFiles`); the Dock icon and a second launch bring the app
+  tab forward; the record of the last dump's tab is forgotten, or emptied and kept for what it
+  carries, by the app tab's page (`startShellAppTab`). An agent's `documents` lists nothing, and a
+  call that needs an open document is told "No file is open in ByteRipper." at once, as upstream's;
+  only the tools that do something with no file open (`TOOLS_WITHOUT_A_FILE`: `open_dump`,
+  `survey`, the annotations' tools, the code store's and catalogues' reading tools that run in a
+  page) run in a dump's tab made beside the app tab for them (`windowForAgent`, upstream's
+  `openInNewTab`) — behind the tab selected, which keeps the selection and the keyboard; `show`
+  brings forward the tab it shows the file in. That tab goes again once a call leaves it empty and
+  no other call runs there or waits — a failed call, or a `show` that put the file in a tab of its
+  own (`closeMadeForAgent`); a call coming as it closes has a tab made afresh; one that comes after
+  its call gave up goes too; the person's first action in it — selecting it, files given to it —
+  makes it theirs, and it stays. While a dump's tab is open whose page has not said itself yet (a
+  launch, a restore, a reload), a call waits for it (`RunnerTransport.coming`), and past that is
+  refused as with no window. Upstream's `open_dump` needs no tab; here the documents are a page's,
+  and a page is a tab. Tested in `desktop/test/windows.test.cjs`,
+  `tabs.test.cjs`, `agent.test.cjs`, `src/state/agent/agentWindows.test.ts`.
+- **An app tab takes a dropped file into a new tab** (upstream's `AppTabDropZone` and
+  `AppDelegate.openDroppedFiles`, `043865db`). While files are over the Annotations, the Agent,
+  Intel CPUID Lookup or the Analysis Server, one zone, **Open in New Tab**, covers the whole tab,
+  its panels too; a pane carried there goes past it. Let go, the files open in one new tab beside
+  it, in front, placed as a drop on an empty tab places them — the first two side by side. A tab
+  that ends with nothing in it — the file was open elsewhere and shown there, or could not be
+  read — goes again (`tab:left-empty`, `closeEmptyNewTab`), and the tab the files fell on
+  comes back to the front, unless the window the file was shown in has the keyboard now.
+  A dump's tab has the same zone while a dock panel is up over it (upstream's
+  `FragmentPanels.fileZone`, `d547fb30`): the panes under the panel are out of reach, so the
+  file opens in a new tab and this one is left as it was; with every panel folded the panes'
+  own bands have it again. In the browser a raised panel goes on refusing a file.
+  **File ▸ Close** over such a tab closes it, **File ▸ Close Window** its window with every tab
+  in it, each asked as its ✕ asks (upstream's `closeDocument`, `AppTabWindow.closeEveryTab`).
+  Tested in `src/ui/drag/appTabDrop.test.ts`, `desktop/test/windows.test.cjs`, `tabs.test.cjs`.
+- **Files opened together** (upstream's `MainViewController.openTogether` and `openInNewTab`,
+  `08a9877a`). However files reach an empty tab — a drop on it, **Open…**, the files the system
+  hands over — the first two open side by side, File A active, the rest not opened with a word
+  why; a file that stays open elsewhere, or cannot be read, does not keep the other from opening.
+  Every New Tab zone — the strip over a dump, the zone of an app tab — and the files the system
+  hands to a tab of their own place them so in one new tab, in front; a new tab in which nothing
+  opened is not left behind (`tab:left-empty`, `closeEmptyNewTab`), unless it is the only dump
+  tab. When a file is shown where it is open, at the person's answer, that tab stays in front and
+  the other file waits in the new one: the page says so as it asks the tab to go, as the tab
+  showing the file may come forward only after. Tested in `src/state/openPlacement.test.ts`,
+  `desktop/test/windows.test.cjs`.
 - **A tab springs forward under a drag** (the owner's request, 2026-12-09): a pane,
   a part's pill or files held over another tab of the strip for 0.7 s bring that
   tab forward, and the drag goes on into its page, onto its drop zones. The page
@@ -198,18 +282,23 @@ driven through what the phase changed.
   of tab — a view taken out of its window would end the drag it began. The
   Annotations tab takes no pane and does not spring.
 - **A new tab goes last** (the owner's decision, 2026-12-09): File ▸ New Tab, the
-  strip's `+` and the app's tabs (the Annotations, the Agent, the CPUID lookup)
-  each add their tab after every tab of the window, as a Mac's tab bar does.
+  strip's `+` and the app's tabs (the Annotations, the Agent, the CPUID lookup, the Analysis
+  Server) each add their tab after every tab of the window, as a Mac's tab bar does.
   **A tab made of another's content goes right after it** (the owner's decision,
   2026-12-10): Open in New Tab, Move/Duplicate to New Tab and a pane or panel
   dragged into a new tab hand something over, and their tab opens next to the
   one it came from (`createPage`, a launch with a `handover`).
-- [ ] **T6 — the rest.** These cannot wait until after the work, because every
+- [x] **T6 — the rest.** These cannot wait until after the work, because every
   phase above changes what they say:
-  - The agent lists tabs and addresses them.
-  - The help, in en, ru and de: pages with edition phrases for
+  - The agent lists tabs and addresses them: `documents` gives each document its
+    window's tab, front to back from 1, as upstream's (`agentWindows.ts`).
+  - The help, in en, ru, de and uk: `opening-files` with edition phrases for
     `menu.file.new-tab` and the Window menu, and the chords as `[[key:…]]`.
     `help_names` and `help_editions` are clean.
+  - Upstream's tab tests in `MultiWindowTests`: the tab labelled by its page's
+    title, New Tab asking the window it was chosen in, the strip's `+` reaching its
+    own window (`tabs.test.cjs`, `windows.test.cjs`). New Tab under Ctrl+T in the
+    File menu waits for the File menu's flow tests (G24).
 
 - [ ] **T7 — the menu in the title bar** (the owner's decision, 2026-12-08). On Windows
   the window's title bar is the strip's: the menu at its left, the system's minimise, maximise and close over its right end
@@ -289,8 +378,8 @@ driven through what the phase changed.
   given by the shell (`run.stands` in `appMenu.cjs`); the item heads the View
   menu, as AppKit puts it in upstream's. With the strip hidden, a
   tab let go over the window's toolbar joins it, as AppKit's title bar takes
-  one; an app tab — the Annotations, the Agent, Intel CPUID Lookup — shows its
-  picture and name in the middle of the toolbar (upstream's `AppTabToolbar.show`,
+  one; an app tab — the Annotations, the Agent, Intel CPUID Lookup, the Analysis
+  Server — shows its picture and name in the middle of the toolbar (upstream's `AppTabToolbar.show`,
   `ToolbarState.title`). Show All Tabs stays n/a. Tested in
   `desktop/test/tabs.test.cjs`; checked live on 2026-12-09.
 

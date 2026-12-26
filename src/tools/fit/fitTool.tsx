@@ -11,7 +11,9 @@ import {
   editPaneFit,
   ensurePaneFirmware,
   firmwareStore,
+  fixPaneFitChecksum,
   heldPaneFit,
+  paneFitFile,
   readPaneFit,
 } from "@/state/firmwareStore";
 import { useLargeDetailOf, useLargeDetailReturningTo } from "@/state/largeDetailStore";
@@ -25,8 +27,9 @@ import {
 } from "@/state/microcodeCatalogueStore";
 import type { ToolSessionState } from "@/state/parkedToolState";
 import { processorTablesStore, refreshProcessorTables } from "@/state/processorTablesStore";
-import { applyTransaction } from "@/state/toolEdits";
+import type { ContentStamp } from "@/state/toolEdits";
 import { useStore } from "@/state/useStore";
+import { paneState } from "@/state/workspaceStore";
 import { clearZones, publishZones } from "@/state/zoneStore";
 import { fitAgentEdits, fitAgentQueries } from "@/tools/fit/agent/fitAgentModule";
 import { FitProcessorsPopover, ProcessorsInfoMark } from "@/tools/fit/FitProcessorsPopover";
@@ -66,7 +69,6 @@ import { cpuidsText, FIT_TOOL_ID } from "@/tools/fit/fitText";
 import { MicrocodeForm, type MicrocodeFormStatus } from "@/tools/fit/MicrocodeForm";
 import { entryFileName, type MicrocodeCatalogueEntry } from "@/tools/fit/microcodeCatalogue";
 import { cpuidsOf, type MicrocodeFormMode } from "@/tools/fit/microcodeFormModel";
-import { pickMicrocode } from "@/tools/fit/pickMicrocode";
 import type { FITProcessorGroup } from "@/tools/fit/processorNames";
 import { field, type NodeDetail } from "@/tools/toolDetail";
 import type { ToolContext, ToolModule } from "@/tools/toolModule";
@@ -306,6 +308,17 @@ function FitToolView({ context }: { readonly context: ToolContext }) {
   const [showsMarkings, setShowsMarkings] = useShowsMarkings(FIT_PANEL);
   /** The microcode form, and what it was opened for — or nothing when it is shut. */
   const [form, setForm] = useState<MicrocodeFormMode | undefined>(undefined);
+  /**
+   * The file the form was opened over: a row's number is of that file, and the microcode takes a
+   * while to arrive. The document alone, since the change is planned over the file as it is then.
+   *
+   * @web-only upstream's form is a sheet on the document's window, which no other file can come into
+   */
+  const formFile = useRef<ContentStamp | undefined>(undefined);
+  const noteFormFile = useCallback(() => {
+    const document = paneState(pane)?.document;
+    formFile.current = document === undefined ? undefined : { document };
+  }, [pane]);
   /** What the form's line says about a fetch the panel is making for it. */
   const [formStatus, setFormStatus] = useState<MicrocodeFormStatus | undefined>(undefined);
   /**
@@ -489,10 +502,10 @@ function FitToolView({ context }: { readonly context: ToolContext }) {
    * what was done is said where the work was waited for.
    */
   const runEdit = useCallback(
-    async (edit: FitEdit) => {
+    async (edit: FitEdit, asked: ContentStamp | undefined) => {
       setBusy(true);
       await changeMicrocode(context, { kind: edit.kind }, (cancelled) =>
-        editPaneFit(pane, edit, cancelled)
+        editPaneFit(pane, edit, cancelled, asked)
       );
       setBusy(false);
     },
@@ -509,10 +522,11 @@ function FitToolView({ context }: { readonly context: ToolContext }) {
    * @upstream Modules/FITTool/Sources/FITToolUI/FITToolViewController.swift#FITToolViewController.onAddMicrocode
    */
   const openAdd = useCallback(() => {
+    noteFormFile();
     setFormStatus(undefined);
     setForm({ kind: "add", cpuidsInTheImage: cpuidsOf(display.rows) });
     loadMicrocodeCatalogue();
-  }, [display.rows]);
+  }, [display.rows, noteFormFile]);
 
   /**
    * The row's "Replace Microcode": the same form, named for replacing, its
@@ -524,6 +538,7 @@ function FitToolView({ context }: { readonly context: ToolContext }) {
    */
   const openReplace = useCallback(
     (index: number) => {
+      noteFormFile();
       const row = display.rows.find((one) => one.index === index && !one.isBackup);
       setFormStatus(undefined);
       setForm({
@@ -535,7 +550,7 @@ function FitToolView({ context }: { readonly context: ToolContext }) {
       });
       loadMicrocodeCatalogue();
     },
-    [display.rows]
+    [display.rows, noteFormFile]
   );
 
   /** @upstream Modules/FITTool/Sources/FITToolUI/FITAddMicrocodeViewController.swift#FITAddMicrocodeViewController.onCancel */
@@ -571,7 +586,10 @@ function FitToolView({ context }: { readonly context: ToolContext }) {
         .then((component) => {
           if (download.current !== controller) return;
           closeForm();
-          void runEdit(editFor(mode, component));
+          void runEdit(
+            editFor(mode, component, L("CPUID %1$@", entry.cpuidText)),
+            formFile.current
+          );
         })
         .catch((error: unknown) => {
           if (download.current !== controller || controller.signal.aborted) return;
@@ -591,12 +609,14 @@ function FitToolView({ context }: { readonly context: ToolContext }) {
   const chooseFileForForm = useCallback(() => {
     const mode = form;
     if (mode === undefined) return;
-    void pickMicrocode().then((component) => {
-      if (component === undefined) return;
+    // The kinds upstream offers; the header is the real check. Read whole: the editor checks
+    // the header and the checksum before anything is written, which means holding all of it.
+    void context.requestFile(["bin", "mcu", "dat"]).then((file) => {
+      if (file === undefined) return;
       closeForm();
-      void runEdit(editFor(mode, component));
+      void runEdit(editFor(mode, file.bytes, file.name), formFile.current);
     });
-  }, [form, closeForm, runEdit]);
+  }, [form, closeForm, runEdit, context]);
 
   /**
    * @upstream Modules/FITTool/Sources/FITToolUI/FITToolModule.swift#FITToolSession.goToOffset
@@ -630,8 +650,8 @@ function FitToolView({ context }: { readonly context: ToolContext }) {
         }
         case "fixChecksum": {
           const fix = display.checksumFix;
-          if (fix === undefined) return;
-          void applyTransaction(pane, fix).then((problem) => {
+          if (fix === undefined || report === undefined) return;
+          void fixPaneFitChecksum(pane, report, fix).then((problem) => {
             if (problem !== undefined) {
               say(problem, true);
               return;
@@ -653,11 +673,15 @@ function FitToolView({ context }: { readonly context: ToolContext }) {
           openReplace(command.index);
           return;
         case "removeMicrocode":
-          void runEdit({ kind: "remove", index: command.index });
+          // The row is of the file its table was read of.
+          void runEdit(
+            { kind: "remove", index: command.index },
+            report === undefined ? undefined : paneFitFile(report)
+          );
           return;
       }
     },
-    [display, context, pane, runEdit, openReplace, say]
+    [display, report, context, pane, runEdit, openReplace, say]
   );
 
   /**
@@ -971,7 +995,7 @@ function FitToolView({ context }: { readonly context: ToolContext }) {
                     selected={line.id === selectedId}
                     marksOf={marksOf}
                     showsMarkings={showsMarkings}
-                    addDisabled={busy || display.rows.length === 0}
+                    addDisabled={busy || context.isReadOnly || display.rows.length === 0}
                     onAdd={() => {
                       // @upstream Modules/FITTool/Sources/FITToolUI/FITToolViewController.swift#FITToolViewController.addMicrocodeClicked
                       analytics.recordTool(FIT_TOOL_ID, "add_microcode");
@@ -1346,7 +1370,7 @@ function FitCpuidLines({
 }
 
 /** One row's height, which a row not measured is placed by. */
-const ROW_HEIGHT = 22;
+const ROW_HEIGHT = 21;
 
 /** A CPUID line's height under a microcode, and the plate's padding (`.fit-cpuid-line`). */
 const CPUID_LINE_HEIGHT = 20;
@@ -1380,11 +1404,16 @@ function exitingMotion(index: number, top: number): LineMotion {
   };
 }
 
-/** What a microcode chosen in the form does: goes into the row, or into the table. */
-function editFor(mode: MicrocodeFormMode, component: Uint8Array): FitEdit {
+/**
+ * What a microcode chosen in the form does: goes into the row, or into the table — named in the
+ * note after it as the form named it, by the file's name or the catalogue entry's CPUID.
+ *
+ * @upstream Modules/FITTool/Sources/FITToolUI/FITToolModule.swift#FITToolSession.chooseMicrocodeFile
+ */
+function editFor(mode: MicrocodeFormMode, component: Uint8Array, describedAs: string): FitEdit {
   return mode.kind === "replace"
-    ? { kind: "replaceAt", index: mode.index, component }
-    : { kind: "addOrReplace", component };
+    ? { kind: "replaceAt", index: mode.index, component, describedAs }
+    : { kind: "addOrReplace", component, describedAs };
 }
 
 /**

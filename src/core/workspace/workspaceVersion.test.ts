@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import { fixtureBytes, fixtureExists } from "@/core/testing/fixtureFile";
 import { version2Sample } from "@/core/testing/workspaceSamples";
 import { decodeUtf8 } from "@/core/text/utf";
-import { type SurfaceState, WORKSPACE_VERSION } from "@/core/workspace/workspace";
+import {
+  type CatalogPanelState,
+  type CodeScreenState,
+  type SurfaceState,
+  WORKSPACE_VERSION,
+} from "@/core/workspace/workspace";
 import {
   loadWorkspace,
   MIGRATION_STEPS,
@@ -67,6 +72,109 @@ describe("every version kept", () => {
     expect(loadWorkspace(withRule)).toEqual({ ok: true, value: withRule });
     const none: SurfaceState = { minimapVisible: false };
     expect(JSON.stringify(none)).not.toContain("findCaseSensitive");
+  });
+
+  // The Analysis Server tab's panels are an added optional field of the tab's entry, which the
+  // shell writes: what it reads of it is in `desktop/test/projects.test.cjs`.
+  // @upstream Packages/Workspace/Tests/WorkspaceTests/WorkspaceVersionTests.swift#WorkspaceVersionTests.testTheAnalysisServerTabsPanelsAreAnOptionalField
+  it("reads the Analysis Server tab's panels as an optional field", () => {
+    const panels: CatalogPanelState[] = [
+      {
+        module: "ab".repeat(32),
+        code: {
+          manifest: "{}",
+          place: { function: "0x1F2C0", instruction: "0x1F2C8" },
+          showsC: true,
+        },
+        bookmarks: [{ row: 0x100, name: "entry" }],
+        isRaised: false,
+      },
+      {
+        module: "cd".repeat(32),
+        code: { manifest: "{}", showsC: false },
+        bookmarks: [],
+        isRaised: true,
+      },
+    ];
+    const project = JSON.parse(
+      decodeUtf8(fixtureBytes("src/core/workspace/fixtures/v2-server-panels/Project.json"))
+    );
+    expect(project.version).toBe(WORKSPACE_VERSION);
+    expect(project.windows[0].codePanels).toEqual(panels);
+  });
+
+  // A Code screen written before `place` existed reads with its indices and no place; one written
+  // now keeps both, so an earlier build still finds the indices it understands.
+  // @upstream Packages/Workspace/Tests/WorkspaceTests/WorkspaceTests.swift#WorkspaceTests.testACodeScreenPlaceIsAnAddedOptionalField
+  it("reads a Code screen's place as an added optional field", () => {
+    const old: CodeScreenState = JSON.parse(
+      '{"manifest":"{}","selectedFunction":3,"selectedInstruction":40,"showsC":true}'
+    );
+    expect(old.selectedFunction).toBe(3);
+    expect(old.selectedInstruction).toBe(40);
+    expect(old.place).toBeUndefined();
+    expect(old.topLines).toBeUndefined();
+    const now: CodeScreenState = {
+      manifest: "{}",
+      selectedFunction: 3,
+      selectedInstruction: 40,
+      place: { function: "0x1F00", instruction: "0x1F2C" },
+      showsC: true,
+      topLines: { "0x1F00": 12 },
+    };
+    const fields = JSON.parse(JSON.stringify(now));
+    expect(fields).toEqual(now);
+    expect(fields.selectedFunction).toBe(3);
+    expect(fields.topLines).toEqual({ "0x1F00": 12 });
+  });
+
+  // The Search tab is an added optional field: a screen written before it reads without one.
+  // @upstream Packages/Workspace/Tests/WorkspaceTests/WorkspaceTests.swift#WorkspaceTests.testACodeScreenSearchIsAnAddedOptionalField
+  it("reads a Code screen's search as an added optional field", () => {
+    const before: CodeScreenState = JSON.parse(
+      '{"manifest":"{}","selectedFunction":3,"showsC":true}'
+    );
+    expect(before.search).toBeUndefined();
+    const now: CodeScreenState = {
+      manifest: "{}",
+      showsC: true,
+      search: { pattern: "Status", caseSensitive: true, wholeWord: true, scope: "functions" },
+    };
+    const fields = JSON.parse(JSON.stringify(now));
+    expect(fields).toEqual(now);
+    expect(fields.search.scope).toBe("functions");
+  });
+
+  // A Code panel and a tab that was a code screen are optional fields of a fragment and a tab: the
+  // version stays, and an earlier record reads as it did (`Design/CODE_ANALYSIS_CLIENT.md`, stage 6).
+  // @web-only the done-when of stage 6: no new version for the Code panel
+  it("reads a workspace with a Code panel at the same version", () => {
+    const written = { ...version2Sample(), version: WORKSPACE_VERSION };
+    const code: CodeScreenState = { manifest: "{}", showsC: true };
+    const withCode = {
+      ...written,
+      tab: {
+        ...written.tab,
+        code,
+        fragments: written.tab.fragments.map((fragment) => ({ ...fragment, code })),
+      },
+    };
+    expect(loadWorkspace(withCode)).toEqual({ ok: true, value: withCode });
+    expect(loadWorkspace(written)).toEqual({ ok: true, value: written });
+  });
+
+  // An annotation's place in a module's code is an optional field of the annotation, which the app
+  // keeps on its own, not in a workspace or a project: what a workspace says of the annotations —
+  // the panel and the cards chosen in it — is as it was, so the version stays and a workspace or a
+  // project written before reads as it did (`Design/CODE_ANALYSIS_CLIENT.md`, stage 9).
+  // @web-only the done-when of stage 9: no new version for an annotation on code
+  it("reads a workspace written before annotations on code, at the same version", () => {
+    expect(WORKSPACE_VERSION).toBe(2);
+    const before = fixture(2);
+    const read = loadWorkspace(before);
+    expect(read).toEqual({ ok: true, value: version2Sample() });
+    if (!read.ok) return;
+    expect(read.value.notes).toEqual(version2Sample().notes);
   });
 });
 

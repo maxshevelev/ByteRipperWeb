@@ -13,7 +13,7 @@
  * A page of the help book, named once and referred to by that name everywhere
  * — a menu item, a `?` button beside a form, a link inside another page.
  *
- * @upstream Packages/HelpBook/Sources/HelpBook/HelpIDs.swift#HelpTopicID
+ * @upstream Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID
  */
 export type HelpTopicId = string & { readonly isHelpTopicId: unique symbol };
 
@@ -22,17 +22,17 @@ export type HelpTopicId = string & { readonly isHelpTopicId: unique symbol };
  * ARB SVN, a VSS store. One entry per term, keyed by a stable id so a row in a
  * panel can point at it without repeating the text.
  *
- * @upstream Packages/HelpBook/Sources/HelpBook/HelpIDs.swift#HelpTermID
+ * @upstream Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTermID
  */
 export type HelpTermId = string & { readonly isHelpTermId: unique symbol };
 
 /**
- * @upstream Packages/HelpBook/Sources/HelpBook/HelpIDs.swift#HelpTopicID.init
+ * @upstream Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID.init
  * @upstream-differs the raw-value and label forms are one function here
  */
 export const topicId = (raw: string): HelpTopicId => raw as HelpTopicId;
 /**
- * @upstream Packages/HelpBook/Sources/HelpBook/HelpIDs.swift#HelpTermID.init
+ * @upstream Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTermID.init
  * @upstream-differs the raw-value and label forms are one function here
  */
 export const termId = (raw: string): HelpTermId => raw as HelpTermId;
@@ -41,7 +41,7 @@ export const termId = (raw: string): HelpTermId => raw as HelpTermId;
  * Where a link in the help text goes. There are two destinations and no third:
  * another page, or a term's entry in the glossary.
  *
- * @upstream Packages/HelpBook/Sources/HelpBook/HelpIDs.swift#HelpLink
+ * @upstream Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpLink
  */
 export type HelpLink =
   | { readonly kind: "topic"; readonly id: HelpTopicId }
@@ -63,7 +63,7 @@ export const linkKey = (link: HelpLink): string => `${link.kind}:${link.id}`;
  * compiler knows, and a translation missing a file is a failing test rather
  * than an empty panel.
  *
- * @upstream Packages/HelpBook/Sources/HelpBook/HelpIDs.swift#HelpTopicID
+ * @upstream Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID
  */
 export const TOPIC = {
   // Getting started
@@ -71,7 +71,7 @@ export const TOPIC = {
   firstComparison: topicId("first-comparison"),
   openingFiles: topicId("opening-files"),
   largeFiles: topicId("large-files"),
-  /** @upstream Packages/HelpBook/Sources/HelpBook/HelpIDs.swift#HelpTopicID.projects */
+  /** @upstream Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID.projects */
   projects: topicId("projects"),
 
   // Reading a dump
@@ -94,18 +94,30 @@ export const TOPIC = {
   // The firmware panels
   toolsOverview: topicId("tools-overview"),
   toolUEFI: topicId("tool-uefi"),
-  /** @upstream Packages/HelpBook/Sources/HelpBook/HelpIDs.swift#HelpTopicID.peiDXE */
+  /** @upstream Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID.peiDXE */
   peiDXE: topicId("pei-dxe"),
   toolME: topicId("tool-me"),
   toolFIT: topicId("tool-fit"),
-  /** @upstream Packages/HelpBook/Sources/HelpBook/HelpIDs.swift#HelpTopicID.lenovoDMI */
+  /** @upstream Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID.lenovoDMI */
   lenovoDMI: topicId("lenovo-dmi"),
-  /** @upstream Packages/HelpBook/Sources/HelpBook/HelpIDs.swift#HelpTopicID.notes */
+  /** @upstream Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID.notes */
   notes: topicId("notes"),
-  /** @upstream Packages/HelpBook/Sources/HelpBook/HelpIDs.swift#HelpTopicID.agent */
+  /** @upstream Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID.agent */
   agent: topicId("agent"),
+  /**
+   * The desktop shell's alone (`HELP_TOPIC_EDITIONS`): the browser has no code-analysis client.
+   *
+   * @upstream Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID.codeAnalyses
+   */
+  codeAnalyses: topicId("code-analyses"),
+  /**
+   * The desktop shell's alone (`HELP_TOPIC_EDITIONS`): a browser opens no code panel.
+   *
+   * @upstream Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID.codePanel
+   */
+  codePanel: topicId("code-panel"),
   databases: topicId("databases"),
-  /** @upstream Packages/HelpBook/Sources/HelpBook/HelpIDs.swift#HelpTopicID.cpuidLookup */
+  /** @upstream Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID.cpuidLookup */
   cpuidLookup: topicId("cpuid-lookup"),
   provenance: topicId("provenance"),
 
@@ -118,10 +130,10 @@ export const TOPIC = {
 
   // Settings
   settings: topicId("settings"),
-  /** @upstream Packages/HelpBook/Sources/HelpBook/HelpIDs.swift#HelpTopicID.keyboardShortcuts */
+  /** @upstream Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID.keyboardShortcuts */
   keyboardShortcuts: topicId("keyboard-shortcuts"),
-  /** @upstream Packages/HelpBook/Sources/HelpBook/HelpIDs.swift#HelpTopicID.workspace */
+  /** @upstream Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID.workspace */
   workspace: topicId("workspace"),
-  /** @upstream Packages/HelpBook/Sources/HelpBook/HelpIDs.swift#HelpTopicID.usageStatistics */
+  /** @upstream Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID.usageStatistics */
   usageStatistics: topicId("usage-statistics"),
 } as const;

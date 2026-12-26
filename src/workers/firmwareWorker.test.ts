@@ -1,5 +1,8 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { sha256 } from "@/core/crypto/sha256";
 import { sourceOver } from "@/firmware/byteSource";
+import { lzmaCompress } from "@/firmware/compression/lzmaEncoder";
+import { ecFirmwareOf } from "@/firmware/ecImage/ecFirmware";
 import { ECRuntimeLayout, NM_D711_LOG_PUSH } from "@/firmware/ecRuntimeData/ecRuntimeData";
 import { FIT } from "@/firmware/fit/fitEntry";
 import { readFitTable } from "@/firmware/fit/fitTable";
@@ -719,5 +722,162 @@ describe("the checksum pass", () => {
     expand([0]);
     expect([...verify().badChecksums]).toEqual([["0.0", ["fileHeader"]]]);
     expect(() => verify()).toThrow("no firmwareChecksums came back");
+  });
+});
+
+/**
+ * The code scan: the image nodes whose bytes are a module a stored analysis was made from,
+ * hashed in the worker against the digests and sizes the page names (G138's done-when).
+ *
+ * @upstream Modules/UEFITool/Tests/UEFIToolTests/UEFICodeScanTests.swift#UEFICodeScanTests
+ */
+describe("the code scan", () => {
+  /** A TE image's bytes: the magic, then the body. */
+  const te = (fill: number) => Uint8Array.from([0x56, 0x5a, ...new Array<number>(30).fill(fill)]);
+  const MODULE = te(7);
+  const hex = (bytes: Uint8Array) =>
+    Array.from(sha256(bytes), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  const named = [[hex(MODULE), MODULE.length]] as const;
+
+  /** A volume of one file holding the TE section. */
+  const plain = (module: Uint8Array) =>
+    concat(
+      Test.volume({
+        length: 0x1000,
+        files: [Test.sectionedFile({ sections: [Test.section({ type: 0x12, body: module })] })],
+      }),
+      Test.volume({ length: 0x1000, files: [Test.file({ body: new Uint8Array([1, 2, 3]) })] })
+    );
+
+  const scan = (modules: readonly (readonly [string, number])[], restart = false) =>
+    ask({ kind: "firmwareCodeScan", id: ++job, modules, restart }, "firmwareCodeScan");
+
+  /** Every node of the tree as the worker holds it now, by id text. */
+  const ids = (roots: readonly WireNode[]) => all(roots).map((node) => node.id.join("."));
+
+  /** The TE section's id text: the volume, its file, the section — opened. */
+  function openToSection(bytes: Uint8Array): string {
+    open(bytes);
+    const reached = chain(0x48 + 0x18 + 4);
+    return (reached.path ?? []).join(".");
+  }
+
+  // @web-only G138's done-when: an empty mirror hashes nothing
+  it("hashes nothing for an empty index", () => {
+    openToSection(plain(MODULE));
+    const answer = scan([], true);
+    expect(answer.found).toEqual([]);
+    expect(answer.hashed).toBe(0);
+    expect(answer.done).toBe(true);
+  });
+
+  // @upstream Modules/UEFITool/Tests/UEFIToolTests/UEFICodeScanTests.swift#UEFICodeScanTests.testABodyOfAnotherLengthIsNotHashed
+  it("reads and hashes no body of a length no module has", () => {
+    openToSection(plain(MODULE));
+    const answer = scan([[hex(MODULE), MODULE.length + 1]], true);
+    expect(answer.found).toEqual([]);
+    expect(answer.hashed).toBe(0);
+  });
+
+  // @upstream Modules/UEFITool/Tests/UEFIToolTests/UEFICodeScanTests.swift#UEFICodeScanTests.testAnAnalyzedTEImageIsFound
+  it("finds an analysed TE image, once", () => {
+    const section = openToSection(plain(MODULE));
+    const answer = scan(named, true);
+    expect(answer.restart).toBe(true);
+    expect(answer.found).toEqual([[section, hex(MODULE)]]);
+    expect(answer.hashed).toBe(1);
+    // Examined once: asked again with the same modules, nothing is hashed twice.
+    const again = scan(named);
+    expect(again.found).toEqual([]);
+    expect(again.hashed).toBe(0);
+    // Other modules start it over.
+    expect(scan(named, true).found).toEqual([[section, hex(MODULE)]]);
+  });
+
+  // @upstream Modules/UEFITool/Tests/UEFIToolTests/UEFICodeScanTests.swift#UEFICodeScanTests.testAChangedBodyIsNotFound
+  // @upstream-differs through an edit of the open image: the badge goes with the changed byte
+  it("finds nothing once a byte of the module changes", () => {
+    const bytes = plain(MODULE);
+    const section = openToSection(bytes);
+    expect(scan(named, true).found).toEqual([[section, hex(MODULE)]]);
+
+    const at = 0x48 + 0x18 + 4 + MODULE.length - 1;
+    const edited = bytes.slice();
+    edited[at] = (edited[at] ?? 0) ^ 0xff;
+    invalidate(edited, [at, at + 1]);
+    chain(0x48 + 0x18 + 4);
+    // The same modules, after the edit: every candidate is examined again, and the changed one
+    // is another module.
+    const answer = scan(named);
+    expect(answer.found).toEqual([]);
+    expect(answer.hashed).toBe(1);
+  });
+
+  // @upstream Modules/UEFITool/Tests/UEFIToolTests/UEFICodeScanTests.swift#UEFICodeScanTests.testAnImageInsideACompressedSectionIsFound
+  // @upstream-differs through the worker's lazy tree: G138's done-when, the module is found once
+  // its compressed branch is read, and not before
+  it("finds a module in a compressed section once its branch is read", () => {
+    const inner = Test.section({ type: 0x12, body: MODULE });
+    const stream = lzmaCompress(inner, { dictionarySize: 1 << 16 });
+    if (!stream.ok) throw new Error("the stream did not encode");
+    const compressed = Test.compressionSection(0x02, stream.bytes, inner.length);
+    open(
+      concat(
+        Test.volume({ length: 0x1000, files: [Test.sectionedFile({ sections: [compressed] })] }),
+        Test.volume({ length: 0x1000, files: [Test.file({ body: new Uint8Array([1, 2, 3]) })] })
+      )
+    );
+    const reached = chain(0x70);
+    const path = reached.path ?? [];
+    expect(scan(named, true).found).toEqual([]);
+
+    const children = expand(path);
+    expect(children).toHaveLength(1);
+    const child = [...path, 0].join(".");
+    expect(ids(look(0x2000))).toContain(child);
+    expect(scan(named).found).toEqual([[child, hex(MODULE)]]);
+  });
+
+  // @web-only an edit reads the image again and shuts its branches: the module inside the
+  // compressed one, unchanged, is found again once the branch the analysis names is reached again
+  it("finds an unchanged module in a compressed section again after an edit that shuts it", () => {
+    const inner = Test.section({ type: 0x12, body: MODULE });
+    const stream = lzmaCompress(inner, { dictionarySize: 1 << 16 });
+    if (!stream.ok) throw new Error("the stream did not encode");
+    const compressed = Test.compressionSection(0x02, stream.bytes, inner.length);
+    const bytes = concat(
+      Test.volume({ length: 0x1000, files: [Test.sectionedFile({ sections: [compressed] })] }),
+      Test.volume({ length: 0x1000, files: [Test.file({ body: new Uint8Array([1, 2, 3]) })] })
+    );
+    open(bytes);
+    const path = chain(0x70).path ?? [];
+    const child = [...path, 0];
+    ask({ kind: "firmwareReach", id: ++job, paths: [child] }, "firmwareReach");
+    expect(scan(named, true).found).toEqual([[child.join("."), hex(MODULE)]]);
+
+    // A byte of the volume's free space changes: the volume is read again, its branches shut.
+    const at = 0xf00;
+    const edited = bytes.slice();
+    edited[at] = (edited[at] ?? 0) ^ 0xff;
+    invalidate(edited, [at, at + 1]);
+    expect(ids(look(0x2000))).not.toContain(child.join("."));
+    expect(scan(named).found).toEqual([]);
+
+    ask({ kind: "firmwareReach", id: ++job, paths: [child] }, "firmwareReach");
+    expect(scan(named).found).toEqual([[child.join("."), hex(MODULE)]]);
+  });
+
+  // @upstream Modules/UEFITool/Tests/UEFIToolTests/UEFICodeScanTests.swift#UEFICodeScanTests.testAnAnalyzedECImageIsFoundByItsModuleIdentity
+  // @upstream-differs through the worker, over the EC image the tests share: its node's length is
+  // no reason to skip it, and the digest is the module's identity, not the node's bytes'
+  it("finds an EC image by its module's identity", () => {
+    const ec = syntheticECImage();
+    const firmware = ecFirmwareOf(ec);
+    if (firmware === undefined) throw new Error("the EC image did not read");
+    const roots = open(ec);
+    const node = all(roots).find((one) => one.children[0]?.kind === "ecImagePart");
+    expect(node).toBeDefined();
+    const answer = scan([[firmware.sha256, firmware.extent]], true);
+    expect(answer.found).toEqual([[node?.id.join("."), firmware.sha256]]);
   });
 });

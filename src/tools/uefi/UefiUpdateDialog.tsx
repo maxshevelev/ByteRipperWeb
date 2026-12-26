@@ -21,13 +21,14 @@ import { Dialog } from "@/ui/dialogs/Dialog";
  * user changes.
  *
  * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIUpdateViewController.swift#UEFIUpdateViewController
- * @upstream-differs a modal `<dialog>` where upstream is a sheet; and no read-only state of a file, which the
- * browser has none of, so Write is always offered where there is something ticked
+ * @upstream-differs a modal `<dialog>` where upstream is a sheet
  */
 export interface UefiUpdateDialogProps {
   readonly comparison: UEFIUpdateComparison;
   readonly fileName: string;
   readonly blockCount: number;
+  /** Whether the file can be written: with one open read-only nothing is ticked, or can be. */
+  readonly canWrite: boolean;
   /** @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIUpdateViewController.swift#UEFIUpdateViewController.onWrite */
   readonly onWrite: (chosen: ReadonlySet<number>) => void;
   /** @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIUpdateViewController.swift#UEFIUpdateViewController.onCancel */
@@ -45,13 +46,17 @@ export function UefiUpdateDialog({
   comparison,
   fileName,
   blockCount,
+  canWrite,
   onWrite,
   onCancel,
   onSelectRow,
 }: UefiUpdateDialogProps) {
   /** The rows Write will write. */
   const [chosen, setChosen] = useState<ReadonlySet<number>>(
-    () => new Set(comparison.rows.flatMap((row, index) => (writesByDefault(row) ? [index] : [])))
+    () =>
+      new Set(
+        comparison.rows.flatMap((row, index) => (canWrite && writesByDefault(row) ? [index] : []))
+      )
   );
   const [selected, setSelected] = useState<number | undefined>(undefined);
 
@@ -66,7 +71,7 @@ export function UefiUpdateDialog({
    */
   const setRow = (index: number, on: boolean) => {
     const row = comparison.rows[index];
-    if (row === undefined || isIdentical(row)) return;
+    if (row === undefined || isIdentical(row) || !canWrite) return;
     const next = new Set(chosen);
     if (on) next.add(index);
     else next.delete(index);
@@ -121,6 +126,7 @@ export function UefiUpdateDialog({
                       <input
                         type="checkbox"
                         checked={chosen.has(index)}
+                        disabled={!canWrite}
                         title={L("Write this part from the update file")}
                         aria-label={L("Write this part from the update file")}
                         onChange={(event) => setRow(index, event.target.checked)}
@@ -140,7 +146,10 @@ export function UefiUpdateDialog({
             </tbody>
           </table>
         </div>
-        <p className="update-note update-summary">{summary(comparison, chosen)}</p>
+        <p className="update-note update-summary">
+          {summary(comparison, chosen)}
+          {canWrite ? null : ` ${L("This file is open read-only.")}`}
+        </p>
         <div className="dialog-actions">
           <button type="button" className="toolbar-button" onClick={onCancel}>
             {L("Cancel")}
@@ -148,7 +157,7 @@ export function UefiUpdateDialog({
           <button
             type="button"
             className="toolbar-button"
-            disabled={chosen.size === 0}
+            disabled={!canWrite || chosen.size === 0}
             title={L("Write the ticked parts from the update file into the dump, as one undo step")}
             onClick={() => onWrite(chosen)}
           >

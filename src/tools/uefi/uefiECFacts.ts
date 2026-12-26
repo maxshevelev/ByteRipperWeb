@@ -66,12 +66,6 @@ export function uefiECFacts(firmware: ECFirmware, language: AppLanguage): UEFIEC
   return rows;
 }
 
-/**
- * The node holding an EC image the parser read (`ECFirmware`): the one its parts are
- * the rows of. No bytes are read.
- *
- * @upstream Modules/UEFITool/Sources/UEFITool/UEFICodeCandidates.swift#UEFICodeCandidates.isECImage
- */
-export const isECImageNode = (node: {
-  readonly children: readonly { readonly kind: string }[];
-}): boolean => node.children[0]?.kind === "ecImagePart";
+// The test for an EC image's node is the code candidates' (`UEFICodeCandidates.isECImage`), where
+// upstream declares it; the facts' callers keep reaching it here.
+export { isECImageNode } from "@/tools/uefi/uefiCodeCandidates";

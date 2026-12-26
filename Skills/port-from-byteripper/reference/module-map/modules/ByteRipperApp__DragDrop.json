@@ -37,7 +37,8 @@
     "ByteRipperApp/DragDrop/DropBands.swift#NewTabDropStrip.prepareForDragOperation": "n/a — a browser asks a drop target nothing before the drop",
     "ByteRipperApp/DragDrop/DropBands.swift#NewTabDropStrip.onFileDragPresence": "n/a — the shell's strip (NewWindowStrip) is up for as long as the file drag is in paneDragStore, which the window's own handlers keep (fileDragPresenceChanged); the strip has nothing to report to it",
     "ByteRipperApp/DragDrop/DragDrop.swift#FileDragBackstopView.init": "n/a — there is no view to register: the backstop is the window's own drag listeners (AppShell)",
-    "ByteRipperApp/DragDrop/DragDrop.swift#FileDragBackstopView.prepareForDragOperation": "n/a — a browser asks a drop target nothing before the drop; and a file let go in a gap opens, as handleEmptyDrop's @upstream-differs says"
+    "ByteRipperApp/DragDrop/AppTabDropZone.swift#AppTabDropZone.isShownForTesting": "n/a — a test's window on the view; the web's tests hear what `appTabZoneHandlers` puts up and takes down",
+    "ByteRipperApp/DragDrop/DragDrop.swift#FileDragBackstopView.prepareForDragOperation": "n/a — a browser asks a drop target nothing before the drop; and a file let go in a gap opens, as the @upstream-differs on the window's own drop (AppShell) says"
   },
   "files": {
     "ByteRipperApp/DragDrop/DragDrop.swift": [
@@ -49,6 +50,11 @@
       "src/ui/drag/DropZoneView.tsx",
       "src/ui/drag/PaneDropBands.tsx"
     ],
-    "ByteRipperApp/DragDrop/SingleFileDropView.swift": "src/ui/drag/SingleFileDrop.tsx"
+    "ByteRipperApp/DragDrop/SingleFileDropView.swift": "src/ui/drag/SingleFileDrop.tsx",
+    "AppTabDropZone.swift": [
+      "src/ui/drag/AppTabDropZone.tsx",
+      "src/ui/drag/appTabDrop.ts",
+      "src/app/OwnWindow.tsx"
+    ]
   }
 }

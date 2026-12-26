@@ -1,4 +1,4 @@
-@source-sha fb3d670f28aace874012ecd3904fe62d21fca2c5e1c4c38053e1645638f13e35
+@source-sha a4734ebd67cec7446293a4c54958932e9c6fc12e9653814161f31b5d20dac437
 # Der Arbeitsbereich
 
 > Bei eingeschalteter Einstellung öffnet ByteRipper beim Start, was beim Beenden geöffnet war.
@@ -16,11 +16,14 @@ Der Arbeitsbereich umfasst alle Fenster, die das Programm geöffnet hat. Ein ern
 
 ## Was wiederhergestellt wird
 
-- Datei A und Datei B, der aktive Bereich und die Lage der Trennlinie zwischen ihnen.
+- Die Fenster und ihre Tabs in ihrer Reihenfolge, Größe und Lage; vorn liegt derselbe Tab.
+- In jedem Tab File A und File B, der aktive Bereich und die Lage der Trennlinie zwischen ihnen.
 - In jedem Bereich die Adresse oben auf dem Bildschirm, Cursor und Auswahl, die Hex- oder Textspalte und der Einfügemodus.
 - Die [[topic:bookmarks|Lesezeichen]], die ohnehin mit dem Arbeitsbereich aufbewahrt werden.
 - Die [[topic:segments|Segmente]]: Schnitte, Namen und die Verknüpfungen von Segmenten mit den Dateien, aus denen sie zusammengefügt wurden; eine Verknüpfung, deren Datei sich nicht wieder erreichen lässt, kehrt als Segment ohne Verknüpfung zurück.
-- Der Bereich [[topic:notes|**Anmerkungen**]] — angehoben, wenn er angehoben war, und mit den Karten, die ausgewählt waren.
+- Das [[topic:notes|Anmerkungen-Fenster]] an seinem Platz zwischen den Tabs oder als eigenes Fenster, mit den Karten, die ausgewählt waren.
+- [[edition:||Die Tabs [[topic:agent|Agent]], [[topic:cpuid-lookup|Intel-CPUID-Suche]] und [[topic:code-analyses|Analyseserver]], jeder an seinem Platz zwischen den Tabs oder als eigenes Fenster.]]
+- [[edition:||Im [[topic:code-panel|Code-Bereich]] der Such-Tab, sofern er angezeigt war, mit Muster, den Einstellungen **Groß-/Kleinschreibung beachten** und **Ganzes Wort** sowie dem Suchbereich. Beim Öffnen des Bereichs wird die Suche erneut ausgeführt; das Ergebnis entspricht daher dem Code des Moduls zu diesem Zeitpunkt.]]
 - Die [[topic:minimap|Minimap]], die Suchleisten des Arbeitsbereichs und aller Fragment-Bereiche samt Muster und Einstellung zur Groß-/Kleinschreibung sowie der Werkzeugbereich mit dem darin gewählten Knoten oder der gewählten Zeile und den geöffneten Zweigen seines Baums.
 - Die [[topic:fragments|Fragment-Bereiche]] samt dem, der vorn lag. Ein Teil wird nicht als Bytes gespeichert, sondern erneut aus seiner Datei entnommen; er zeigt daher deren aktuellen Inhalt und lässt sich weiterhin zurückschreiben.
 - **Nie gesicherte Dokumente** — eine neue Datei, ein Zusammenfügen, ein Duplikat, auch wenn es einen Namen erhalten hat — mit ihren Bytes und weiterhin ungesichert, sowie Teile mit Änderungen, die noch nicht in ihre Datei zurückgeschrieben sind, samt diesen Änderungen. Sie werden während der Arbeit neben dem Arbeitsbereich aufbewahrt, gehen daher auch bei einem unplanmäßigen Ende nicht verloren, und beim Beenden fragt das Programm nicht nach ihnen.
@@ -44,12 +47,16 @@ Jede Datei wird über ihren vollständigen Pfad wieder geöffnet.
 
 ## Geänderte und fehlende Dateien
 
-Jede Datei wird mit ihrer Größe und ihrem Änderungsdatum zum Zeitpunkt des Schreibens verglichen. Eine Datei, über der ungesicherte Änderungen aufbewahrt werden, wird zusätzlich nach ihrem Inhalt verglichen (SHA-256): Ein Kopieren oder eine Datensicherung ändert das Datum einer Datei, ohne ein Byte zu ändern. Eine Datei, bei der sich nur das Datum geändert hat, behält daher ihre Änderungen, und eine Datei mit anderen Bytes gilt als geändert, auch wenn ihr Datum gleich geblieben ist. Das Lesen einer Datei von mehreren Gigabyte dauert einige Sekunden, ebenso das Zurücklesen eines langen Verlaufs, der für sie aufbewahrt wird; währenddessen zeigt die Statuszeile des Bereichs den Fortschritt der Arbeit, und die Änderungen werden erst auf die Datei gelegt, wenn sie geprüft ist.
+Jede Datei wird mit ihrer Größe und ihrem Änderungsdatum zum Zeitpunkt des Schreibens verglichen. Eine Datei, über der ungesicherte Änderungen aufbewahrt werden, wird zusätzlich nach ihrem Inhalt verglichen (SHA-256): Ein Kopieren oder eine Datensicherung ändert das Datum einer Datei, ohne ein Byte zu ändern. Eine Datei, bei der sich nur das Datum geändert hat, behält daher ihre Änderungen, und eine Datei mit anderen Bytes gilt als geändert, auch wenn ihr Datum gleich geblieben ist. Das Lesen einer Datei von mehreren Gigabyte dauert einige Sekunden, ebenso das Zurücklesen eines langen Verlaufs, der für sie aufbewahrt wird.
+
+Bis alles wiederhergestellt ist, zeigt ein Fenster über dem Programm den aktuellen Schritt, das gerade geöffnete Dokument und den Fortschritt. Das Programm lässt sich so lange nicht bedienen. Das Fenster schließt sich von selbst.
 
 - Eine Datei, die nicht mehr da ist, wird nicht geöffnet.
 - Eine geänderte Datei wird geöffnet. Ist sie kürzer geworden, gehen Cursor und Bildschirm zu ihrer letzten Adresse. Ihre ungesicherten Änderungen, ihre Segmente, ihre Teile und die Auswahl im Werkzeugbereich werden nicht wiederhergestellt: Sie bezogen sich auf andere Bytes und zeigten an falsche Stellen.
 
 Tritt einer dieser Fälle ein oder ließ sich eine Datei nicht erreichen, nennt eine einzige Meldung nach der Wiederherstellung die betroffenen Dateien.
+
+Was sich nicht öffnen ließ – eine Datei, die nicht mehr unter ihrem Pfad liegt, und ein Teil, aus dem nichts zu entnehmen war –, bleibt im gespeicherten Arbeitsbereich, und beim nächsten Start wird es erneut versucht: Eine Datei, die wieder an ihrem Pfad liegt, öffnet sich dann. **Nicht Geöffnetes vergessen** in der Meldung entfernt es. Vor jeder Wiederherstellung wird die Datei des Arbeitsbereichs in den Ordner `Before restore` daneben kopiert; die Kopie einer Wiederherstellung, bei der sich nicht alles öffnen ließ, bleibt erhalten, bis eine Wiederherstellung alles öffnet.
 
 Ebenso werden die Änderungen geprüft, die ByteRipper neben dem Arbeitsbereich aufbewahrt. Änderungen, die sich nicht genau so zurücklesen lassen, wie sie geschrieben wurden – die Dateien neben dem Arbeitsbereich sind beschädigt –, werden nicht angewendet: Die Datei öffnet sich so, wie sie auf dem Datenträger liegt, ein Teil so, wie seine Datei ihn enthält, und ein Dokument ohne Datei wird nicht geöffnet. Die Meldung nach der Wiederherstellung nennt sie. Führt der aufbewahrte Verlauf nicht mehr bis zu seinem Anfang zurück, kehrt der Inhalt so zurück, wie er war, jedoch ohne die Schritte, ihn zu widerrufen, und auch darauf weist die Meldung hin.
 

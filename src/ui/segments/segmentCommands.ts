@@ -50,10 +50,10 @@ import { type PaneId, paneState, reportAlert } from "@/state/workspaceStore";
  * Adds a cut at `offset`, naming the piece that starts there. Says whether it took.
  *
  * @upstream ByteRipperApp/Segments/SegmentStore.swift#SegmentStore.addCut
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.addCut
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.splitHere
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.presentCutEditPopover
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.cutEditPresenter
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.addCut
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.splitHere
+ * @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.presentCutEditPopover
+ * @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.cutEditPresenter
  */
 export function addCut(pane: PaneId, offset: number, name = ""): boolean {
   return applySegments(pane, (partition) => {
@@ -74,7 +74,7 @@ export function addCut(pane: PaneId, offset: number, name = ""): boolean {
  * @upstream ByteRipperApp/Segments/SegmentsForm.swift#SegmentsFormController.removeCutPressed
  * @upstream ByteRipperApp/Segments/SegmentsForm.swift#SegmentsFormController.removeSelectedSegment
  * @upstream ByteRipperApp/Segments/SegmentsForm.swift#SegmentsFormController.removeClickedSegment
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.removeSegment
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.removeSegment
  */
 export function mergePiece(pane: PaneId, index: number): boolean {
   return applySegments(pane, (partition) => partition.removePiece(index));
@@ -135,7 +135,7 @@ function baseName(pane: PaneId): string {
  * answer that helps — and anything else passes. A write must not replace a
  * source: the sources are the dumps the image was built out of.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.writeAvoidsSources
+ * @upstream ByteRipperApp/Window/SurfaceHost+Saving.swift#SurfaceHost.writeAvoidsSources
  * @upstream-differs the guard is asked by name, where upstream's is asked by the
  * save panel's URL — a page has no path, only the name
  */
@@ -154,8 +154,8 @@ function sourceGuard(pane: PaneId, target: "name" | "folder") {
  *
  * @upstream ByteRipperApp/Segments/SegmentsForm.swift#SegmentsFormController.savePiece
  * @upstream ByteRipperApp/Segments/SegmentsForm.swift#SegmentsFormController.saveSegment
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.savePiece
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.segmentMenuSaveSegment
+ * @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.savePiece
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.segmentMenuSaveSegment
  */
 export async function savePiece(pane: PaneId, piece: Segment): Promise<void> {
   const slot = paneState(pane);
@@ -267,7 +267,7 @@ export async function saveAllPieces(
       );
     }
   } catch (error) {
-    // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.runSegmentWrite
+    // @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.runSegmentWrite
     reportAlert(
       L("Saving segments failed."),
       error instanceof Error ? error.message : L("Those segments could not be written."),
@@ -281,7 +281,7 @@ export async function saveAllPieces(
 function messageFor(preview: { lines: readonly string[]; replacing: readonly string[] }): string {
   const lines = preview.lines.join("\n");
   if (preview.replacing.length === 0) return lines;
-  // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.confirmSegmentWrite
+  // @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.confirmSegmentWrite
   return `${lines}\n\n${L("These files will be replaced:")}\n${preview.replacing.join("\n")}`;
 }
 
@@ -311,7 +311,7 @@ export const segmentAsks: {
  * length (§21.6, §21.7): both lengths named, and what agreeing to it moves.
  * A same-length swap never asks. Refused where no one is installed to answer.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.confirmSegmentLengthChange
+ * @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.confirmSegmentLengthChange
  */
 function askLengthChange(question: {
   readonly title: string;
@@ -415,7 +415,7 @@ function notifySwap(
  * inside the piece, or the source rewritten a different size — and then the
  * user is asked before the pieces after it are moved.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.revertPiece
+ * @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.revertPiece
  * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.revertSegment
  */
 export async function revertPiece(pane: PaneId, piece: Segment): Promise<void> {
@@ -491,8 +491,8 @@ export async function revertPiece(pane: PaneId, piece: Segment): Promise<void> {
  *
  * @upstream ByteRipperApp/Segments/SegmentsForm.swift#SegmentsFormController.replacePiece
  * @upstream ByteRipperApp/Segments/SegmentsForm.swift#SegmentsFormController.replaceSegmentFromFile
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.replacePiece
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.segmentMenuReplaceSegment
+ * @upstream ByteRipperApp/Window/PaneDialogs.swift#PaneDialogs.replacePiece
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.segmentMenuReplaceSegment
  * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.replaceSegment
  */
 export async function replacePieceFromFile(pane: PaneId, piece: Segment): Promise<void> {

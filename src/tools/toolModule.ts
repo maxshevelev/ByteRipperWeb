@@ -1,4 +1,7 @@
 import type { ComponentType } from "react";
+import type { CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
+import type { CodeLocation } from "@/core/codeAnalysis/codeLocation";
+import type { AnalysisManifest } from "@/core/codeAnalysis/models";
 import type { HelpTopicId } from "@/core/help/helpIds";
 import type { PartCodec } from "@/core/parts/partCodec";
 import type { SearchEncoding } from "@/core/search/searchPattern";
@@ -7,6 +10,8 @@ import type { NoticeGlyph } from "@/state/noticeStore";
 import type { ToolSessionState } from "@/state/parkedToolState";
 import type { ToolPatternAttempt } from "@/state/searchStore";
 import type { PaneId } from "@/state/workspaceStore";
+import type { DependencyOutline } from "@/tools/dependencyOutline";
+import type { ToolFile } from "@/tools/pickToolFile";
 import type { ToolAgentSurface } from "@/tools/toolAgent";
 
 /**
@@ -76,6 +81,14 @@ export interface ToolContext {
   /** The pane this instance of the tool is about. */
   readonly pane: PaneId;
   /**
+   * The file is open read-only: what would write into it is greyed, and refused all the same
+   * (`applyTransaction`).
+   *
+   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolHost.swift#ToolHost.isReadOnly
+   * @upstream ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.isReadOnly
+   */
+  readonly isReadOnly: boolean;
+  /**
    * The Find bar's pattern controls, for a tool that searches bytes.
    *
    * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolHost.swift#ToolHost.makePatternQuery
@@ -111,8 +124,8 @@ export interface ToolContext {
    * default; going to a thing's place is the other.
    *
    * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolHost.swift#ToolHost.reveal
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.revealForTool
-   * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.showZoneStartForTool
+   * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.revealForTool
+   * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.showZoneStartForTool
    * @upstream ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.reveal
    */
   readonly reveal: (start: number, end: number, select?: boolean) => void;
@@ -160,6 +173,16 @@ export interface ToolContext {
    * @upstream-differs named for what it says: `report` is already the line's, above
    */
   readonly reportResult: (title: string, message: string, isProblem: boolean) => void;
+  /**
+   * Asks the user for a file and hands back its name and bytes: the picker is the app's, because
+   * choosing a file is the app's chrome — one picker, one size cap, one wording of a file that
+   * cannot be read, rather than one per tool-module. `kinds` are the extensions offered, none for
+   * any file. Nothing when the user cancels, or the file is too large or cannot be read.
+   *
+   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolHost.swift#ToolHost.requestFile
+   * @upstream ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.requestFile
+   */
+  readonly requestFile: (kinds: readonly string[]) => Promise<ToolFile | undefined>;
   /**
    * Shows a short-lived plate over the window — the one a search result is
    * reported in — about something the panel *did* rather than something it
@@ -224,6 +247,30 @@ export interface ToolContext {
      */
     focusing?: number
   ) => void;
+  /**
+   * A module's bytes opened together with their stored code analysis, as a Code panel over this
+   * pane's file (`Design/CODE_ANALYSIS_CLIENT.md`, stage 6). The codec is the read-only part: the
+   * panel shows the module's bytes and refuses to put edits back. A Code panel of the same module
+   * already open over this file is raised instead. Where the panel goes is the application's.
+   *
+   * Absent where the application opens no code — a host that can only open a plain part is still
+   * a host; a tool offers **Open with Code** only where this is given and the analyses are read.
+   *
+   * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/CodePartOpening.swift#CodePartOpening
+   * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/CodePartOpening.swift#CodePartOpening.openCode
+   */
+  readonly openCode?:
+    | ((opening: {
+        readonly partName: string;
+        readonly source: readonly [number, number];
+        readonly manifest: AnalysisManifest;
+        readonly artifact: CodeArtifact;
+        readonly codec: PartCodec;
+        readonly dependencies?: DependencyOutline | undefined;
+        /** Where the code opens: a function or an instruction by address; its own place without. */
+        readonly location?: CodeLocation | undefined;
+      }) => void)
+    | undefined;
 }
 
 /**
@@ -277,8 +324,8 @@ export interface ToolModule extends ToolAgentSurface {
    * a row, a tab — never what the file holds, which the session reads again when it starts.
    * Nothing for a state this module does not recognise.
    *
-   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolSession.swift#PersistableToolSessionState
-   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolSession.swift#PersistableToolSessionState.encoded
+   * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolSessionState.swift#PersistableToolSessionState
+   * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolSessionState.swift#PersistableToolSessionState.encoded
    */
   readonly encodedState?: (state: ToolSessionState) => string | undefined;
   /**
@@ -287,7 +334,7 @@ export interface ToolModule extends ToolAgentSurface {
    * chosen.
    *
    * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolModule.swift#ToolModule.restoredState
-   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolSession.swift#PersistableToolSessionState.decoded
+   * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolSessionState.swift#PersistableToolSessionState.decoded
    */
   readonly restoredState?: (data: string) => ToolSessionState | undefined;
 }

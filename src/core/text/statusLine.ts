@@ -79,10 +79,9 @@ export function sizeCopyText(bytes: number, form: SizeForm): string {
  *
  * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneStatus
  * @upstream-differs the fields the line does not read are the web's elsewhere: the
- * file's name is the pane header's, `canUndo`/`canRedo` are the undo store's, and a
- * read-only document is not a state this edition has — an edit goes to an overlay and
- * a save asks the platform for permission at the save, so there is never a file the
- * pane may not write.
+ * file's name is the pane header's, and `canUndo`/`canRedo` are the undo store's. A
+ * file is never read-only here — an edit goes to an overlay and a save asks the platform
+ * for permission at the save; a module opened from the analysis server's catalogue is.
  */
 export interface PaneStatus {
   /**
@@ -108,6 +107,10 @@ export interface PaneStatus {
    * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneStatus.isDirty
    */
   readonly isDirty: boolean;
+  /**
+   * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneStatus.isReadOnly
+   */
+  readonly isReadOnly?: boolean | undefined;
   /**
    * The piece the caret is in, for the line's readout (§21.3). Nothing when the
    * pane is a single piece: the readout appearing at all is the signal that the
@@ -187,8 +190,7 @@ export interface StatusLineParts {
  * The line as it reads: the parts joined by the app's separator.
  *
  * @upstream ByteRipperApp/Pane/FilePaneView.swift#FilePaneView.updateStatus
- * @upstream-differs no read-only part (see {@link PaneStatus}); the comparison
- * summary is a part here as it is upstream, spelled by
+ * @upstream-differs the comparison summary is a part here as it is upstream, spelled by
  * `src/core/diff/comparisonSummary.ts`
  */
 export function statusLine(status: PaneStatus): string {
@@ -228,6 +230,7 @@ export function statusParts(status: PaneStatus): StatusLineParts {
   const sizeIndex = parts.length;
   parts.push(friendlySize(status.fileSize));
   if (status.isDirty) parts.push(L("Modified"));
+  if (status.isReadOnly === true) parts.push(L("Read-Only"));
   // Last, as upstream appends it last: an empty one adds nothing at all, not an
   // empty part — the separator is not left standing between two others.
   if (status.comparison !== "") parts.push(status.comparison);

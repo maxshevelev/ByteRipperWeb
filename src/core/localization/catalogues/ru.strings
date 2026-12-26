@@ -128,6 +128,7 @@
 "Already a favourite, as “%1$@”." = "Уже в избранном под именем «%1$@».";
 "Also the shortcut of %1$@. Only %2$@ responds to it." = "Назначено также команде %1$@. Срабатывает только %2$@.";
 "Analyzing the ME firmware…" = "Анализ прошивки ME…";
+"Append" = "Дописать в конец";
 "Apple ROM information" = "Сведения о ROM Apple";
 "Append at End" = "Дописать в конец";
 "Append File…" = "Дописать файл в конец…";
@@ -462,7 +463,7 @@
 "Close the tool panel" = "Закрыть инструментальную панель";
 "Close “%1$@”?" = "Закрыть «%1$@»?";
 "Code Partition ($CPD)" = "Кодовый раздел ($CPD)";
-"Collapse into the dock" = "Свернуть в Dock";
+"Collapse into the dock" = "Свернуть в док";
 "Open this panel in a tab of its own" = "Открыть эту панель в отдельной вкладке";
 "Collapse panel" = "Свернуть панель";
 "Compare with…" = "Сравнить с…";
@@ -525,6 +526,7 @@
 "Drop files here" = "Перетащите файлы сюда";
 "Duplicate" = "Дублировать";
 "Duplicate Here" = "Дублировать сюда";
+"Duplicated %1$@ as %2$@. Size: %3$@." = "%1$@ дублирован как %2$@. Размер: %3$@.";
 "Edit" = "Изменить";
 "Edit Bookmark…" = "Изменить закладку…";
 "menu|Edit" = "Правка";
@@ -677,6 +679,8 @@
 "It writes at 0x%1$@ inside a %2$@: the hash the firmware checks it against no longer matches." = "Изменены байты по адресу 0x%1$@ в области «%2$@»: хеш, по которому её проверяет прошивка, больше не совпадает.";
 "Its bytes there are no longer the ones this part was opened from. Updating overwrites those changes with this part's bytes." = "Байты там уже не те, из которых был открыт этот фрагмент. Запись перезапишет те изменения байтами фрагмента.";
 "JEDEC ID" = "JEDEC ID";
+"Join with unsaved changes?" = "Объединить с несохранёнными изменениями?";
+"Join “%1$@” to itself?" = "Объединить «%1$@» с самим собой?";
 "Keep" = "Оставить";
 "Keep All Mine" = "Оставить все локальные";
 "Keep All Theirs" = "Оставить все из библиотеки";
@@ -740,6 +744,7 @@
 "Close “%1$@”" = "Закрыть «%1$@»";
 "Open in New Tab" = "Открыть в новой вкладке";
 "Your own shortcuts, based on %1$@. A shortcut you changed is shown in bold." = "Пользовательский набор сочетаний на основе профиля «%1$@». Изменённые сочетания выделены полужирным.";
+"“%1$@” is %2$@ bytes. A tool can be handed at most %3$@ bytes." = "«%1$@» — %2$@ байт. Инструменту можно передать не больше %3$@ байт.";
 "“%1$@” is already open" = "«%1$@» уже открыт";
 "A file is open in one place at a time, so it cannot be opened here as well. Show it where it is, or move that pane into this window." = "Файл может быть открыт только в одном месте, поэтому открыть его ещё и здесь нельзя. Покажите его там, где он открыт, или перенесите ту файловую панель в это окно.";
 "Show in Its Window" = "Показать в его окне";
@@ -983,6 +988,7 @@
 "Text Decoding" = "Декодирование текста";
 "That entry is no longer in the table." = "Этой записи в таблице больше нет.";
 "That file does not start with an Intel microcode header." = "Этот файл не начинается с заголовка микрокода Intel.";
+"That file is too large" = "Файл слишком велик";
 "That microcode's checksum does not add up — its dwords should sum to zero." = "Контрольная сумма этого микрокода не сходится — сумма его dword должна быть нулём.";
 "That page has not been written yet." = "Эта страница ещё не написана.";
 "That pattern cannot be read as %1$@." = "Этот шаблон не читается как %1$@.";
@@ -1023,6 +1029,14 @@
 "The Top Swap backup at %1$@ has no FIT where its pointer leads" = "В резервной копии Top Swap по адресу %1$@ нет FIT там, куда ссылается её указатель";
 "The Top Swap backup at %1$@ holds the same FIT, but other bytes of the block differ, so microcode changes are refused until the copies agree" = "Резервная копия Top Swap по адресу %1$@ содержит ту же FIT, но прочие байты блока отличаются, поэтому правка микрокода запрещена, пока копии не совпадут";
 "The Top Swap backup at 0x%1$@ got the same change." = "В резервную копию Top Swap по адресу 0x%1$@ внесено то же изменение.";
+"Added %1$@ at %2$@." = "Добавлено: %1$@ по адресу %2$@.";
+"Replaced %1$@ — revision %2$@ — at %3$@." = "Микрокод заменён: %1$@, адрес %3$@; прежняя ревизия %2$@.";
+"Replaced %1$@ — revision %2$@ — at %3$@, and 1 microcode behind it moved to suit the new size." = "Микрокод заменён: %1$@, адрес %3$@; прежняя ревизия %2$@. Сдвинут один следующий микрокод.";
+"Replaced %1$@ — revision %2$@ — at %3$@, and %4$@ microcodes behind it moved to suit the new size." = "Микрокод заменён: %1$@, адрес %3$@; прежняя ревизия %2$@. Сдвинуто следующих микрокодов: %4$@.";
+"Entry %1$@ and its component are gone" = "Запись %1$@ и её компонент удалены";
+"1 microcode moved up and the rows now point there" = "один микрокод сдвинут вверх, и строки теперь указывают туда";
+"%1$@ microcodes moved up and the rows now point there" = "микрокодов сдвинуто вверх: %1$@, и строки теперь указывают туда";
+"0x%1$@ bytes erased at the end of the run" = "0x%1$@ байт стёрто в конце последовательности";
 "The Top Swap backup's FIT at %1$@ is not the same as this one" = "FIT резервной копии Top Swap по адресу %1$@ не совпадает с этой";
 "The words change at once — there is no relaunch, because reloading the page would ask you to open every dump again. The help is translated with the rest, and a page that has not been translated yet is shown in English rather than left blank." = "Слова меняются сразу — перезапуска нет: перезагрузка страницы заставила бы открывать каждый дамп заново. Справка переводится вместе с остальным, а непереведённая страница показывается по-английски, а не пустой.";
 "Their version" = "Версию из библиотеки";
@@ -1033,6 +1047,7 @@
 "There is nothing to open here." = "Здесь нечего открывать.";
 "These files will be replaced:" = "Эти файлы будут заменены:";
 "This cannot be put back" = "Это нельзя записать обратно";
+"This doubles the content: the same bytes twice, one copy after the other." = "Содержимое удвоится: те же байты дважды, одна копия за другой.";
 "This dump has a segment that came from %1$@, and writing there would replace the file that segment is measured against. Choose another folder." = "В этом дампе есть сегмент, взятый из %1$@, и запись туда заменит файл, с которым этот сегмент сравнивается. Выберите другую папку.";
 "This dump has a segment that came from %1$@, and writing there would replace the file that segment is measured against. Choose another name." = "В этом дампе есть сегмент, взятый из %1$@, и запись туда заменит файл, с которым этот сегмент сравнивается. Выберите другое имя.";
 "This dump has segments that came from %1$@, and writing there would replace the files those segments are measured against. Choose another folder." = "В этом дампе есть сегменты, взятые из %1$@, и запись туда заменит файлы, с которыми эти сегменты сравниваются. Выберите другую папку.";
@@ -1098,6 +1113,7 @@
 "“%1$@” cannot be written in %2$@." = "Строку «%1$@» невозможно записать в кодировке %2$@.";
 "“%1$@” changed" = "«%1$@» изменился";
 "“%1$@” has changed in %2$@" = "«%1$@» изменился в %2$@";
+"“%1$@” has unsaved changes. They will be included in the joined image; the file on disk keeps its saved bytes." = "В «%1$@» есть несохранённые изменения. Они попадут в объединённый образ; файл на диске сохранит свои записанные байты.";
 "“%1$@” is a segment's source" = "«%1$@» — источник сегмента";
 "“%1$@” is no longer open, so there is nothing to put “%2$@” back into." = "«%1$@» больше не открыт, поэтому записывать «%2$@» некуда.";
 "“%1$@” is not hex — use pairs like DE AD BE EF." = "«%1$@» не является шестнадцатеричной записью — используйте пары вида DE AD BE EF.";
@@ -1366,6 +1382,17 @@
 "Title" = "Заголовок";
 "Tool Panels" = "Панели инструментов";
 "Description" = "Описание";
+"agent of %1$@" = "агент пользователя %1$@";
+"token %1$@" = "токен %1$@";
+"the server" = "сервер";
+"Inserted %1$@ before %2$@. Total: %3$@." = "%1$@ вставлен в начало, перед %2$@. Итоговый размер: %3$@.";
+"Appended %1$@ after %2$@. Total: %3$@." = "%1$@ дописан в конец, после %2$@. Итоговый размер: %3$@.";
+"File is empty" = "Файл пуст";
+"Pane is empty" = "Файловая панель пуста";
+"“%1$@” has no bytes to join." = "В «%1$@» нет байтов для присоединения.";
+"Offset beyond end of file" = "Адрес за концом файла";
+"Offset %1$@ is beyond the end of %2$@, whose size is %3$@. Moved to the end." = "Адрес %1$@ за концом %2$@, размер которого %3$@. Переход в конец.";
+"Offset %1$@ is beyond the end of the file(s), whose size is %2$@. Moved to the end." = "Адрес %1$@ за концом файла(ов), размер которых %2$@. Переход в конец.";
 
 /* Слова, которых у macOS-версии нет, потому что нет самой вещи: Сохранить
    против Скачать, отказы браузера, док фрагментов, папка библиотеки в браузере.
@@ -1453,7 +1480,6 @@
 "This browser and the imported file hold the same patterns and say different things about them. Choose which to keep." = "В этом браузере и в импортированном файле одни и те же шаблоны описаны по-разному. Выберите, что оставить.";
 "This browser and the shared library were both changed before either saw the other. Choose which to keep." = "И в этом браузере, и в общей библиотеке были независимые изменения. Выберите, что оставить.";
 "Type something to look for." = "Введите, что искать.";
-"%1$@ Nothing was joined." = "%1$@ Ничего не присоединено.";
 "Building the overview" = "Строится обзор";
 "Commands" = "Команды";
 "Continue" = "Продолжить";
@@ -1476,7 +1502,6 @@
 "Name bookmark" = "Назвать закладку";
 "Name for %1$@" = "Имя для %1$@";
 "No bookmarks yet. Ctrl+D marks the row your caret is on, so you can come back to it." = "Закладок пока нет. Ctrl+D ставит закладку на строке, где стоит курсор, чтобы к ней можно было вернуться.";
-"Nothing was joined." = "Ничего не присоединено.";
 "One cell per byte, around where the panes are" = "Одна клетка на байт, вокруг того места, где стоят панели";
 "Repeated across %1$@ bytes." = "Повторяется на байтах: %1$@.";
 "Repeated across 1 byte." = "Повторяется на одном байте.";
@@ -1507,7 +1532,6 @@
 "The selection is too large to put on the clipboard: at most 256 MB is copied at once." = "Выделение слишком велико для буфера обмена: за один раз копируется не более 256 МБ.";
 "This browser would not let the page write to the clipboard." = "Этот браузер не дал странице записать в буфер обмена.";
 "This file could not be opened." = "Этот файл не удалось открыть.";
-"This file ends at 0x%1$@." = "Этот файл кончается на 0x%1$@.";
 "This file is small enough that the overview would magnify it rather than compress it." = "Файл настолько мал, что обзор увеличил бы его, а не сжал.";
 "Those segments could not be written." = "Эти сегменты записать не удалось.";
 "Unmodified file" = "Неизменённый файл";
@@ -1526,12 +1550,6 @@
 "That image has not been read yet." = "Этот образ ещё не прочитан.";
 "That pane has no file open." = "В этой панели не открыт файл.";
 "The comparison could not be updated." = "Сравнение не удалось обновить.";
-"The microcode at %1$@ was replaced, and %2$@ behind it moved up to suit." = "Микрокод по %1$@ заменён, и следующих за ним сдвинуто под новый размер: %2$@.";
-"The microcode at %1$@ was replaced." = "Микрокод по %1$@ заменён.";
-"The microcode is out of the table, and %1$@ behind it moved up to suit." = "Микрокод убран из таблицы, и следующих за ним сдвинуто вверх: %1$@.";
-"The microcode is out of the table." = "Микрокод убран из таблицы.";
-"The microcode went in at %1$@, and %2$@ behind it moved up to suit." = "Микрокод записан по %1$@, и следующих за ним сдвинуто под новый размер: %2$@.";
-"The microcode went in at %1$@." = "Микрокод записан по %1$@.";
 "The part could not be read" = "Фрагмент не удалось прочитать";
 "The server answered %1$@." = "Сервер ответил %1$@.";
 "This browser cannot make a copy: it has no private storage to put one in." = "Этот браузер не может сделать копию: у него нет личного хранилища, куда её положить.";
@@ -1740,8 +1758,12 @@
 "Each open document keeps an undo history of its own. The bytes of its changes are kept in a temporary file, not in memory, before and after alike: overwriting 1 GB keeps 2 GB. Past either limit the oldest changes can no longer be undone. A lower limit takes effect at the next change; a single change larger than the limit is still kept, so it can be undone." = "Каждый открытый документ ведёт собственную историю отмены. Байты его правок — и прежние, и новые — хранятся во временном файле, а не в памяти: перезапись 1 ГБ занимает 2 ГБ. Сверх любого из пределов самые старые правки отменить уже нельзя. Уменьшенный предел действует со следующей правки; одна правка, превышающая предел, всё равно сохраняется и может быть отменена.";
 
 /* Restoring a workspace: the check of the files kept changes are laid over */
-"Checking “%1$@”" = "Проверяется «%1$@»";
-"Reading the changes kept for “%1$@”" = "Читаются правки, сохранённые для «%1$@»";
+"Opening the files" = "Открытие файлов";
+"Reading back the unsaved changes" = "Загрузка несохранённых правок";
+"Opening the parts, the panels and the code" = "Открытие частей, панелей и кода";
+"Arranging the windows" = "Расстановка окон";
+"Opening the project “%1$@”" = "Открытие проекта «%1$@»";
+"Restoring the workspace" = "Восстановление рабочей сессии";
 "Their changes came back, but not the steps to undo them: the kept history no longer led back:" = "Правки восстановлены, но шаги для их отмены — нет: сохранённая история больше не ведёт назад:";
 "Their kept changes could not be read. Files were opened as they are on disk and parts as their file holds them; documents with no file were not opened:" = "Сохранённые правки прочитать не удалось. Файлы открыты в том виде, в каком они записаны на диске, а части — в том виде, в каком их содержит исходный файл; документы без файла не открыты:";
 
@@ -1799,7 +1821,7 @@
 "Reading the configuration…" = "Чтение конфигурации…";
 "The settings appear when the analysis finishes." = "Настройки появятся, когда анализ закончится.";
 "No configuration read" = "Конфигурация не прочитана";
-"The settings are read on CSME 11 to 18, from the configuration files the image carries." = "Настройки читаются для CSME 11–18, из файлов конфигурации, которые есть в образе.";
+"The settings are read on CSME 11 to 16 and 18, from the configuration files the image carries." = "Настройки читаются для CSME 11–16 и 18 из файлов конфигурации, которые есть в образе.";
 "Setting help" = "Справка о настройке";
 "Show what Flash Image Tool says about this setting" = "Показать описание этой настройки из Flash Image Tool";
 
@@ -1983,7 +2005,10 @@
 
 /* Anonymous usage statistics: Settings ▸ General (Design/ANALYTICS.md upstream), copied word for word from upstream. */
 "Send anonymous usage statistics" = "Отправлять анонимную статистику использования";
-"Which commands and tools are used, the approximate size of opened files, the country, and crash reports. File names, contents, addresses and anything typed are never sent." = "Какие команды и инструменты используются, примерный размер открытых файлов, страна и отчёты о сбоях. Имена файлов, их содержимое, адреса и введённый текст не отправляются никогда.";
+"Which commands and tools are used, the approximate size of opened files, the location by network address, and crash reports. File names, contents, addresses in files and anything typed are never sent." = "Какие команды и инструменты используются, примерный размер открытых файлов, местоположение по сетевому адресу и отчёты о сбоях. Имена файлов, их содержимое, адреса в файлах и введённый текст не отправляются никогда.";
+"What did not open stays in the saved workspace, and the next launch tries again." = "То, что не открылось, остаётся в сохранённой рабочей сессии, и при следующем запуске выполняется новая попытка.";
+"The workspace as it was saved before this launch is copied to:" = "Рабочая сессия в том виде, в каком она была сохранена до этого запуска, скопирована сюда:";
+"Forget What Did Not Open" = "Забыть неоткрывшееся";
 
 /* The (i) on an EC image's row of the UEFI tree (UEFIECFacts), copied word for word from upstream. */
 "EC image facts" = "Сведения об образе EC";
@@ -2035,3 +2060,608 @@
 "OEM string" = "Строка OEM";
 "Download for Windows and macOS" = "Скачать для Windows и macOS";
 "Open the ByteRipper website, where the downloads are" = "Открыть сайт ByteRipper, где можно скачать программу";
+
+/* The code-analysis client's connection to a server (CodeAnalysisLocation), copied word for word from upstream, except "this PC" for upstream's "this Mac": the shell runs on Windows and Linux too (the owner's decision, 2026-12-18). The words for the analysis store on this machine name the copy of a server's, read without a token. */
+"Enter the server's token." = "Введите токен сервера.";
+"The server's heartbeat has stopped." = "Сигнал сервера прекратился.";
+"This PC has no network connection." = "У этого ПК нет подключения к сети.";
+"The server's address is not of the form http://host:port." = "Адрес сервера должен иметь вид http://host:port.";
+"The server does not accept the token." = "Сервер не принимает токен.";
+"The token lacks the %1$@ right." = "В токене нет права %1$@.";
+"The token lacks the rights %1$@." = "В токене нет прав %1$@.";
+"The server does not answer: %1$@" = "Сервер не отвечает: %1$@";
+"The server is not an analysis server of this version." = "Сервер не является сервером разборов этой версии.";
+"The server does not hold the code of revision r%1$@." = "На сервере нет кода ревизии r%1$@.";
+"The server refused the code of revision r%1$@: %2$@" = "Сервер отказал в выдаче кода ревизии r%1$@: %2$@";
+"The code of revision r%1$@ on the server is damaged." = "Код ревизии r%1$@ на сервере повреждён.";
+"The server does not hold the code of this analysis." = "На сервере нет кода этого разбора.";
+"The server refused the code of this analysis: %1$@" = "Сервер отказал в выдаче кода этого разбора: %1$@";
+"The code of this analysis on the server is damaged." = "Код этого разбора на сервере повреждён.";
+"The analysis store on this PC does not hold the code of revision r%1$@." = "В хранилище разборов на этом ПК нет кода ревизии r%1$@.";
+"The code of revision r%1$@ in the analysis store on this PC is damaged." = "Код ревизии r%1$@ в хранилище разборов на этом ПК повреждён.";
+"The analysis store on this PC does not hold the code of this analysis." = "В хранилище разборов на этом ПК нет кода этого разбора.";
+"The code of this analysis in the analysis store on this PC is damaged." = "Код этого разбора в хранилище разборов на этом ПК повреждён.";
+
+/* The code-analysis client's own words (web-only): the mirror on the disk failed, its details going to the program's log, never to a page; a refusal of the store's; the token the system cannot encrypt, or the disk would not keep or remove, or a request cannot carry; a server that redirects to another origin; a read refused while no analyses have been copied yet. */
+"The copy of the analyses on this PC could not be read or written." = "Не удалось прочитать или записать копию разборов на этом ПК.";
+"The analyses could not be copied: %1$@" = "Не удалось скопировать разборы: %1$@";
+"The system offers no encryption to keep the token with." = "Система не предоставляет шифрования для хранения токена.";
+"No analyses have been copied to this PC yet." = "На этот ПК ещё не скопировано ни одного разбора.";
+"The token could not be removed from this PC." = "Не удалось удалить токен с этого ПК.";
+"The token could not be kept on this PC." = "Не удалось сохранить токен на этом ПК.";
+"The token holds characters a request cannot carry." = "В токене есть символы, которые нельзя передать в запросе.";
+"The analysis server redirects this call to another address: if that address is your server's, enter it in Settings ▸ Code Analysis." = "Сервер разборов перенаправляет этот запрос на другой адрес: если это адрес вашего сервера, укажите его в разделе «Настройки ▸ Разбор кода».";
+"The analysis server redirects this call to another address: if that address is your server's, enter it in Settings ▸ Code Analysis. It points to %1$@." = "Сервер разборов перенаправляет этот запрос на другой адрес: если это адрес вашего сервера, укажите его в разделе «Настройки ▸ Разбор кода». Адрес перенаправления: %1$@.";
+
+/* Settings ▸ Code Analysis and the analysis server's cloud in the toolbar (CodeAnalysisSettings, CodeServerIndicator), copied word for word from upstream, except "PC" for upstream's "Mac" (the owner's decision, 2026-12-18). The caption under its heading is left out; the switches of its Display group and the review agents' block are in blocks of their own below. */
+"Code Analysis" = "Разбор кода";
+"Server:" = "Сервер:";
+"Token:" = "Токен:";
+"Connect" = "Подключить";
+"The analysis server's address, as http://host:port" = "Адрес сервера разборов в виде http://host:port";
+"Kept on this PC" = "Сохранён на этом ПК";
+"Analysis server" = "Сервер разборов";
+"The token made for this PC in the server's console" = "Токен, созданный для этого ПК в консоли сервера";
+"Remove Token…" = "Удалить токен…";
+"Delete the token from this PC and disconnect from the server" = "Удалить токен с этого ПК и отключиться от сервера";
+"Read the analyses from this server" = "Читать разборы с этого сервера";
+"No token: only the analyses copied to this PC are shown." = "Токена нет: показаны только разборы, скопированные на этот ПК.";
+"Remove the token from this PC?" = "Удалить токен с этого ПК?";
+"ByteRipper disconnects from the server and shows only the analyses copied to this PC. To connect again, a token has to be entered." = "ByteRipper отключится от сервера и будет показывать только разборы, скопированные на этот ПК. Чтобы подключиться снова, токен нужно будет ввести.";
+"Remove Token" = "Удалить токен";
+"Connecting to the analysis server…" = "Подключение к серверу разборов…";
+"Connected. Analyses are read from the server and follow it." = "Подключено. Разборы читаются с сервера и обновляются вместе с ним.";
+"%1$@ What this PC has read is shown." = "%1$@ Показано то, что этот ПК уже прочитал.";
+"The server cannot be reached; what this PC has read is shown. %1$@" = "Сервер недоступен; показано то, что этот ПК уже прочитал. %1$@";
+"This analysis server sends no heartbeat, so a lost connection shows late: %1$@" = "Этот сервер разборов не отправляет сигнал, поэтому потеря соединения обнаруживается с задержкой: %1$@";
+"The analysis server's heartbeat is late: %1$@" = "Сигнал сервера разборов запаздывает: %1$@";
+"The analysis server is available: %1$@" = "Сервер разборов доступен: %1$@";
+"The analysis server is not available. %1$@" = "Сервер разборов недоступен. %1$@";
+
+/* The analysis server's cloud in the toolbar, the web's own words (web-only): its tooltips without the server's address, for the moment the state is known before the settings: upstream's words without their last clause. */
+"This analysis server sends no heartbeat, so a lost connection shows late." = "Этот сервер разборов не отправляет сигнал, поэтому потеря соединения обнаруживается с задержкой.";
+"The analysis server's heartbeat is late." = "Сигнал сервера разборов запаздывает.";
+"The analysis server is available." = "Сервер разборов доступен.";
+
+/* The UEFI tree's code badge, its origin word and a module's summary, and the Display group's readiness switch in Settings ▸ Code Analysis (ToolRowMarks, ToolPanelOriginBadge, ToolPanelModuleSummaryPopover, CodeAnalysisSettings), copied word for word from upstream. */
+"Ghidra's analysis only: the module is not reviewed" = "Только анализ Ghidra: модуль не разобран";
+"The review is not finished" = "Разбор не завершён";
+"Every function reviewed and the module described" = "Все функции разобраны, модуль описан";
+"EDK2: the code matches EDK2" = "EDK2: код совпадает с EDK2";
+"EDK2 with changes: an EDK2 module changed by the firmware vendor" = "EDK2 с изменениями: модуль EDK2, изменённый производителем прошивки";
+"EDK2 with changes: an EDK2 module changed by %1$@" = "EDK2 с изменениями: модуль EDK2 с изменениями от %1$@";
+"AMD: AGESA code" = "AMD: код AGESA";
+"Intel: FSP or reference code" = "Intel: код FSP или Reference Code";
+"The firmware vendor's own code" = "Собственный код производителя прошивки";
+"%1$@: the firmware vendor's own code" = "%1$@: собственный код производителя прошивки";
+"Origin unknown" = "Происхождение неизвестно";
+"Established: compared with the source, or named in the module's own bytes" = "Установлено: код сверен с исходниками или происхождение названо в байтах самого модуля";
+"Inferred: concluded from strings, interfaces or linked libraries" = "Предположительно: выведено из строк, интерфейсов или встроенных библиотек";
+"Module summary" = "Краткое изложение модуля";
+"Shows the module's summary from its description" = "Показывает краткое изложение из описания модуля";
+"Reading the module's description" = "Чтение описания модуля";
+"The module's description has no summary." = "В описании модуля нет краткого изложения.";
+"Show how far a module's review has got" = "Показывать степень готовности разбора модуля";
+"In the UEFI tree, a circle after an analysed module: empty, half filled or filled as its review progresses" = "В дереве UEFI после модуля с разбором показан круг: пустой, наполовину или полностью залитый — по мере готовности разбора";
+"Display" = "Отображение";
+
+/* Open with Code and the Code panel (G139), upstream's words. */
+"A code analysis is a snapshot; edit the dump and analyze the module again." = "Разбор кода — это снимок; измените дамп и разберите модуль заново.";
+"A code analysis is stored for this module: an empty circle is Ghidra's analysis alone, half filled a review in progress, filled a full review with a description. Open with Code opens it" = "Для этого модуля сохранён разбор кода: пустой круг — только автоматический анализ Ghidra, наполовину залитый — разбор не завершён, залитый — полный разбор с описанием модуля. «Открыть с кодом» открывает его.";
+"Code" = "Код";
+"Code analysis stored. Open with Code opens it" = "Сохранён разбор кода. «Открыть с кодом» открывает его.";
+"Code analysis stored: Ghidra's analysis only, not reviewed. Open with Code opens it" = "Сохранён разбор кода: только автоматический анализ Ghidra, функции не разобраны. «Открыть с кодом» открывает его.";
+"Code analysis stored: every function reviewed and the module described. Open with Code opens it" = "Сохранён разбор кода: все функции разобраны, модуль описан. «Открыть с кодом» открывает его.";
+"Code analysis stored: the review is not finished. Open with Code opens it" = "Сохранён разбор кода: разбор не завершён. «Открыть с кодом» открывает его.";
+"Loading the module's code" = "Загрузка кода модуля";
+"Open with Code" = "Открыть с кодом";
+"Opened without their code panel. It stays saved, and the next launch tries again:" = "Открыто без панели кода. Панель остаётся сохранённой, при следующем запуске будет выполнена новая попытка:";
+"Opens the module's bytes and its code" = "Открывает байты модуля и его код";
+"The saved description of the analysis could not be read." = "Не удалось прочитать сохранённое описание разбора.";
+"The analysis could not be read: %1$@" = "Не удалось прочитать разбор: %1$@";
+"The code analysis could not be read." = "Не удалось прочитать разбор кода.";
+"The code panel is not available." = "Панель кода недоступна.";
+"The module changed after this analysis." = "Модуль изменился после этого разбора.";
+"There is no code analysis to open here." = "Здесь нет разбора кода, который можно открыть.";
+"This module has a stored code analysis, its review not finished; Open with Code on its image opens it" = "Разбор модуля не завершён; «Открыть с кодом» на его образе открывает анализ.";
+"This module has a stored code analysis, not reviewed; Open with Code on its image opens it" = "У модуля есть сохранённый анализ Ghidra, модуль ещё не разобран; «Открыть с кодом» на его образе открывает анализ.";
+"This module's code analysis is fully reviewed; Open with Code on its image opens it" = "Модуль полностью разобран; «Открыть с кодом» на его образе открывает анализ.";
+"This panel reads the module's stored code analysis. Its bytes are a read-only snapshot." = "Панель показывает сохранённый анализ кода модуля. Её байты — снимок только для чтения.";
+
+/* The Code panel's pane: the Functions list, the code and the dump's bar (CodePaneView, M14 stage 7d, G140), copied word for word from upstream. */
+"AMD AGESA" = "AMD AGESA";
+"By address" = "По адресу";
+"By group" = "По группам";
+"Call tree" = "Дерево вызовов";
+"Compiler runtime" = "Среда выполнения компилятора";
+"Constants" = "Константы";
+"Decompiler only" = "Только декомпилятор";
+"EDK2" = "EDK2";
+"AMD" = "AMD";
+"Intel" = "Intel";
+"ITE" = "ITE";
+"RT" = "RT";
+"LIB" = "LIB";
+"Fully reviewed" = "Разобрана полностью";
+"Gather the module's code into the groups the review made" = "Собрать код модуля в группы, заданные при разборе";
+"Hide calls" = "Свернуть вызовы";
+"Hide functions" = "Свернуть функции";
+"Hide hex dump" = "Скрыть дамп";
+"Hide items" = "Скрыть элементы";
+"ITE EC library" = "Библиотека ITE для EC";
+"Intel FSP/RC" = "Intel FSP/RC";
+"Kind not recorded" = "Категория не записана";
+"List the functions in the order they lie in the module" = "Перечислить функции в порядке их расположения в модуле";
+"No body" = "Без тела";
+"No decompiled C for this function." = "Для этой функции нет декомпилированного C.";
+"Partly reviewed" = "Разобрана частично";
+"Peripherals" = "Периферия";
+"Reading the function…" = "Чтение функции…";
+"Recursive call: this function is already on the way here" = "Рекурсивный вызов: эта функция уже есть на пути сюда";
+"Review level not recorded" = "Уровень разбора не записан";
+"Show calls" = "Показать вызовы";
+"Show every way down to the selected function and what it calls. Press again for the open way alone" = "Показать все пути к выбранной функции и то, что она вызывает. Повторное нажатие оставит только открытый путь";
+"Show functions" = "Показать функции";
+"Show hex dump" = "Показать дамп";
+"Show items" = "Показать элементы";
+"Show the way down to the open function alone and what it calls. Press again for every way" = "Показать только путь к открытой функции и то, что она вызывает. Повторное нажатие покажет все пути";
+"Stubs" = "Заглушки";
+"The analysis holds no functions." = "В разборе нет функций.";
+"The code of this function has not been read, and the analysis store cannot give it now." = "Код этой функции ещё не прочитан, и хранилище анализа не может выдать его сейчас.";
+"Too many ways lead here: the list stops at this point" = "Слишком много путей: список обрывается здесь";
+"Types" = "Типы";
+"Variables" = "Переменные";
+"What no group of the review holds." = "Всё, что не вошло ни в одну группу разбора.";
+
+/* The Code panel's pane, the web's own words (web-only): the names a screen reader gives the Functions list and the listing, which upstream's tables take from AppKit. */
+"Functions" = "Функции";
+"Instructions" = "Инструкции";
+
+/* A highlighted name's occurrences in the Code panel (CodePaneView+Names, M14 stage 8a, G141), copied word for word from upstream; the pane writes this platform's shortcut in place of the chord. */
+"Previous Use" = "Предыдущее место";
+"Next Use" = "Следующее место";
+"Go to the previous use of the highlighted name (⇧⌘G)" = "Перейти к предыдущему месту, где встречается подсвеченное имя (⇧⌘G)";
+"Go to the next use of the highlighted name (⌘G)" = "Перейти к следующему месту, где встречается подсвеченное имя (⌘G)";
+
+/* The Code panel's context menus (CodePaneView+Menu, M14 stage 8b, G141), copied word for word from upstream. */
+"Show Only This Path" = "Показать только этот путь";
+"Show All Paths" = "Показать все пути";
+"Jump to Definition" = "Перейти к определению";
+"Show in Dump" = "Показать в дампе";
+
+/* The Find bar over the Code panel's code (SurfaceFindController, PatternQueryControls, M14 stage 8c, G141), copied word for word from upstream. */
+"Whole Word" = "Слово целиком";
+"Whole Word — a match is a whole name, not part of a longer one" = "Слово целиком — совпадением считается только имя целиком, а не часть более длинного имени";
+"Whole Word — off, a match may be part of a longer name" = "Слово целиком — выключено, совпадение может быть частью более длинного имени";
+"whole word" = "слово целиком";
+
+/* What a name in the code stands for and what a called function is (CodeExplanationPopover, CodeFunctionPopover, M14 stage 8d, G141), copied word for word from upstream. */
+"The review has not explained this name yet." = "При разборе это имя ещё не объяснено.";
+"Removed blocks" = "Удалённые блоки";
+"Unreachable blocks" = "Недостижимые блоки";
+"Ghidra's decompiler found that, with the values it knows, no path runs these blocks, and left them out of the C. Their instructions are still in the listing. A block that depends on what the hardware answers, such as a check Ghidra's model cannot fail, may still run on the board." = "Декомпилятор Ghidra установил, что при известных ему значениях ни один путь не ведёт в эти блоки, и не включил их в C. Их инструкции по-прежнему есть в листинге. Блок, который зависит от ответа оборудования, например проверка, которая в модели Ghidra не может не пройти, на плате всё же может выполниться.";
+"%1$@ blocks removed from the C" = "Блоков, убранных из C: %1$@";
+"%1$@ at address %2$@" = "%1$@ по адресу %2$@";
+"In the image: %1$@" = "В образе: %1$@";
+"%1$@ · %2$@ bytes" = "%1$@ · %2$@ байт";
+"at +0x%1$@ in %2$@" = "по смещению +0x%1$@ в %2$@";
+"Copy of register %1$@ at %2$@" = "Копия регистра %1$@ по адресу %2$@";
+"Register %1$@ at %2$@" = "Регистр %1$@ по адресу %2$@";
+"Bit %1$@, 1 bit" = "Бит %1$@, 1 бит";
+"Bits %1$@–%2$@, %3$@ bits" = "Биты %1$@–%2$@, бит: %3$@";
+"Writes %1$@" = "Записывается %1$@";
+"Compares with %1$@" = "Сравнивается с %1$@";
+"The review has not described this function yet." = "Разбор пока не описал эту функцию.";
+"Go to Function" = "Перейти к функции";
+
+/* The navigator's switch and its Strings, POST and Status lists (CodePaneView+Lists, CodePaneView+Dump, M14 stage 8e1, G141), copied word for word from upstream. */
+"Strings" = "Строки";
+"POST" = "POST";
+"Status" = "Статус";
+"Function" = "Функция";
+"Through" = "Через";
+"Call address" = "Адрес вызова";
+"Sent at %1$@" = "Посылается в %1$@";
+"Through %1$@" = "Через %1$@";
+"%1$@-byte write to port %2$@" = "Запись %1$@ байт в порт %2$@";
+"The port comes from a caller this module does not show: a service other modules call." = "Порт задаёт вызывающий код, которого нет в этом модуле: это сервис, который вызывают другие модули.";
+"The port is worked out at run time." = "Порт вычисляется во время работы.";
+"The value comes from a caller this module does not show." = "Значение задаёт вызывающий код, которого нет в этом модуле.";
+"The value is worked out at run time: from a table, a loop or a read." = "Значение вычисляется во время работы: из таблицы, в цикле или по результату чтения.";
+"Port unknown" = "Порт неизвестен";
+"Value unknown" = "Значение неизвестно";
+"Nothing matches the search." = "Поиск ничего не нашёл.";
+"No ReportStatusCode calls found. The analysis looks for them in 32-bit PEI modules, which call it through the PEI services table." = "Вызовы ReportStatusCode не найдены. Анализ ищет их только в 32-битных модулях PEI: там ReportStatusCode вызывается через таблицу сервисов PEI.";
+"The analysis found none in this module." = "Анализ не нашёл в этом модуле ни одной записи.";
+
+/* The navigator's Interfaces tab and the module's dependency expression (CodeInterfacesOutline, CodeInterfacesPanel, M14 stage 8e2, G141), copied word for word from upstream. */
+"%1$@ interfaces" = "Интерфейсов: %1$@";
+"1 interface" = "1 интерфейс";
+"All of" = "Все из";
+"At:" = "Где:";
+"Callback:" = "Обработчик:";
+"Declared in:" = "Объявлен в:";
+"Dependency expression" = "Выражение зависимостей";
+"FALSE: the module is never started" = "FALSE: модуль никогда не запускается";
+"Installs" = "Устанавливает";
+"Installs:" = "Устанавливает:";
+"Interfaces" = "Интерфейсы";
+"Interfaces: what the module installs, looks up and is notified of" = "Интерфейсы: что модуль устанавливает, ищет и чего ожидает";
+"Locates" = "Ищет";
+"Locates:" = "Ищет:";
+"Named by a module review" = "Имя дано при разборе модуля";
+"Not recorded yet" = "Ещё не записано";
+"Notified of" = "Получает уведомления о";
+"Notified of:" = "Уведомление:";
+"One of" = "Одно из";
+"Protocol" = "Протокол";
+"TRUE: the module waits for nothing" = "TRUE: модуль ничего не ожидает";
+"The expression in the file cannot be read." = "Выражение в файле не читается.";
+"The module uses no PPI or protocol" = "Модуль не использует ни PPI, ни протоколов";
+"The module's code does not use it: only the dispatcher checks it." = "Код модуля его не использует: его проверяет только диспетчер.";
+"The review has not recorded them all yet" = "Разбор записал ещё не все списки";
+"The review has not recorded whether the module's code uses it." = "Разбор ещё не записал, использует ли его код модуля.";
+"When:" = "Когда:";
+"always" = "всегда";
+"handed over" = "передаётся ядру";
+"optional" = "необязательно";
+"reinstalls" = "переустанавливает";
+"required" = "обязательно";
+
+/* The Code panel's code index, the module's other code and the dump bar's work line (CodePaneView+Index, CodePaneView+Nodes, M14 stage 8e3a, G141), copied word for word from upstream. */
+"Loading index…" = "Загрузка индекса…";
+"Reading all functions…" = "Чтение всех функций…";
+"No code index: the analysis server is older than this app." = "Нет индекса кода: сервер анализа старше этой версии приложения.";
+"No code index: the analysis server and this app are of different versions. Update the older of the two." = "Индекса кода нет: версии сервера анализа и приложения различаются. Обновите то из них, у которого версия более ранняя.";
+"The code index could not be read: %1$@" = "Не удалось прочитать индекс кода: %1$@";
+"Other variables" = "Прочие переменные";
+
+/* The Code panel's Search tab: the search of every function (CodeSearchPanel, CodeSearchResult, CodePaneView+SearchTab, M14 stage 8e3b, G141), copied word for word from upstream. */
+"%1$@ results in %2$@ functions" = "Совпадений: %1$@, функций: %2$@";
+"%1$@ results in %2$@ functions and the description" = "Совпадений: %1$@, функций: %2$@, а также в описании";
+"%1$@ results in 1 function" = "Совпадений: %1$@, функций: 1";
+"%1$@ results in 1 function and the description" = "Совпадений: %1$@, функций: 1, а также в описании";
+"%1$@ results in the description" = "Совпадений в описании: %1$@";
+"1 result in 1 function" = "Совпадений: 1, функций: 1";
+"1 result in the description" = "Совпадений в описании: 1";
+"Find in All Functions" = "Найти во всех функциях";
+"In Code" = "В коде";
+"In Comments" = "В комментариях";
+"No results" = "Ничего не найдено";
+"Tick where to search" = "Отметьте, где искать";
+"The first %1$@ results in 1 function — refine the pattern" = "Показаны не все совпадения: %1$@, функций: 1. Уточните шаблон.";
+"The first %1$@ results in %2$@ functions — refine the pattern" = "Показаны не все совпадения: %1$@, функций: %2$@. Уточните шаблон.";
+"Search the C of functions, types, tables and variables, outside its comments" = "Искать в C-коде функций, типов, таблиц и переменных, кроме комментариев";
+"Search the comments in the C of functions, types, tables and variables" = "Искать в комментариях C-кода функций, типов, таблиц и переменных";
+
+/* Show Usages in the Code panel's Search tab (CodePaneView+Usages, CodeSearchPanel, the popovers, M14 stage 8e3c, G141), copied word for word from upstream. */
+"Show Usages" = "Показать места использования";
+"Usages:" = "Использование:";
+"Back to Search" = "Вернуться к поиску";
+"Stops showing usages and gives the text search back" = "Закрывает список мест использования и возвращает текстовый поиск";
+"Lists where this is defined, read, written or used, in the Search tab" = "Показывает во вкладке «Поиск», где это определено, читается, записывается или используется";
+"Defined" = "Определение";
+"Called by" = "Вызывается из";
+"Written by" = "Записывается в";
+"Read by" = "Читается в";
+"Referenced by" = "Упоминается в";
+"Used by" = "Используется в";
+"No usages" = "Мест использования нет";
+"1 usage" = "Мест использования: 1";
+"%1$@ usages" = "Мест использования: %1$@";
+
+/* Jump to Definition from the code index (CodeExplanationPopover, M14 stage 8e3d, G141), copied word for word from upstream. */
+"Opens the place where this is defined" = "Открывает место, где это определено";
+
+/* Record sections of the Code panel (CodeRecordSectionView, CodeRecordSection, M14 stage 8f1, G141), copied word for word from upstream. */
+"ACPI EC" = "ACPI EC";
+"Access" = "Доступ";
+"Accessed by" = "Обращения";
+"Active level" = "Активный уровень";
+"Bus address" = "Адрес на шине";
+"Callers" = "Вызывающие";
+"Channel" = "Канал";
+"Complete." = "Заполнено.";
+"Confidence" = "Достоверность";
+"Copy Row as TSV" = "Копировать строку как TSV";
+"Data in" = "Данные от хоста";
+"Data out" = "Данные хосту";
+"Device" = "Устройство";
+"Direction" = "Направление";
+"EC RAM" = "ОЗУ EC";
+"Effect" = "Действие";
+"Enabled" = "Включено";
+"Established" = "Установлено";
+"Filter the record's rows" = "Отобрать строки записи";
+"Flash data area" = "Область данных во флеш-памяти";
+"Flash data areas" = "Области данных во флеш-памяти";
+"GPIO" = "GPIO";
+"Handler" = "Обработчик";
+"Host" = "Host";
+"Host commands" = "Команды хоста";
+"IRQ" = "IRQ";
+"In the image" = "В образе";
+"Indicators" = "Индикаторы";
+"Inference" = "Вывод разбора";
+"Inference: %1$@" = "Вывод разбора: %1$@";
+"Initial state" = "Начальное состояние";
+"Input" = "Вход";
+"Interrupts" = "Прерывания";
+"Label" = "Метка";
+"Legacy 8042 port" = "Порт 8042 (унаследованный)";
+"Mode" = "Режим";
+"None: %1$@" = "Нет: %1$@";
+"Not answered yet." = "Ещё не заполнено.";
+"Not checked:" = "Не проверено:";
+"Not enabled" = "Не включено";
+"OEM channel" = "Канал OEM";
+"PEC" = "PEC";
+"Partial:" = "Не полностью:";
+"Pin %1$@ is inferred, not shown on the board's schematic." = "Ножка %1$@ выведена, на схеме платы её нет.";
+"Ports" = "Порты";
+"Ports 0x60 (data) and 0x64 (command): the PC's legacy 8042 interface. In the EC the 8042-compatible block (KBC) takes them. It carries the standard 8042 commands (settings byte, self-test, mouse port, the host reset line) and many of the manufacturer's commands; on a given board little of it may be about a keyboard." = "Порты 0x60 (данные) и 0x64 (команды): унаследованный интерфейс 8042 персонального компьютера. В EC их принимает 8042-совместимый блок (KBC). Через него идут стандартные команды 8042 (байт настроек, самопроверка, порт мыши, линия сброса хоста) и многие команды производителя; на конкретной плате к клавиатуре может относиться лишь малая их часть.";
+"Ports 0x62 (data) and 0x66 (command): the standard ACPI embedded controller interface — EC RAM read and write (0x80/0x81), query 0x84 and the SCI. In the EC the first PMC channel (PMC1) takes them." = "Порты 0x62 (данные) и 0x66 (команды): стандартный интерфейс встроенного контроллера ACPI — чтение и запись EC RAM (0x80/0x81), запрос 0x84 и SCI. В EC их принимает первый канал PMC (PMC1).";
+"Ports 0x68 (data) and 0x6C (command): the second PMC channel (PMC2), usually the manufacturer's (OEM) commands — modes, flash mode, service functions." = "Порты 0x68 (данные) и 0x6C (команды): второй канал PMC (PMC2), обычно команды производителя (OEM) — режимы, режим прошивки, сервисные функции.";
+"Power" = "Питание";
+"Purpose" = "Назначение";
+"RAM" = "RAM";
+"Raises" = "Вызывает";
+"Readers" = "Читают";
+"Review continues." = "Разбор продолжается.";
+"SMBus" = "SMBus";
+"SMBus and I2C" = "SMBus и I2C";
+"Select a row to see its details." = "Выберите строку, чтобы увидеть подробности.";
+"Source known from" = "Источник установлен по";
+"Subcommand" = "Подкоманда";
+"Task slot" = "Слот задачи";
+"The review has recorded none yet. They appear here when the review is published." = "В разборе пока нет ни одной такой записи. Записи появятся здесь после публикации разбора.";
+"USB" = "USB";
+"Used by host commands" = "Используется командами хоста";
+"Values" = "Значения";
+"What the record's rows cover and what the review has not checked" = "Что охватывают строки записи и что разбор ещё не проверил";
+"What these ports are" = "Назначение этих портов";
+"Width" = "Ширина";
+"Writer" = "Кто пишет";
+"Writers" = "Записывают";
+"flash" = "прошивка";
+
+/* The explanation's link to a GPIO pin's row (CodeExplanationPopover, M14 stage 8f2, G141), copied word for word from upstream. */
+"Pin %1$@ in GPIO" = "Вывод %1$@ в разделе GPIO";
+
+/* A chip read's values in the Code panel's Data tab (CodeRecordSectionView, M14 stage 8f3, G141), copied word for word from upstream. */
+"In this dump" = "В этом дампе";
+"What it means" = "Что это означает";
+
+/* The module description in the Code panel (CodeDescriptionView, the book, In Description, M14 stage 8g1, G141), copied word for word from upstream. */
+"Close the description" = "Закрыть описание";
+"In Description" = "В описании";
+"No description of this module yet. A review writes one — what the module is for, how it works and how it is built — and it appears here when the review is published." = "Описания этого модуля пока нет. Его составляют при разборе — назначение модуля, логика работы и внутреннее устройство, — и оно появится здесь после публикации разбора.";
+"Search the module description" = "Искать в описании модуля";
+"Sections of the description" = "Разделы описания";
+"Show or hide the module's description" = "Показать или скрыть описание модуля";
+
+/* The library in the Code panel: Shared Libraries, a library by its vendor or board, a registry function's hover (CodeReaderState, CodePaneView, M14 stage 8g2, G141), copied word for word from upstream. */
+"A variant: assert codes %1$@" = "Вариант: коды assert %1$@";
+"Board %1$@" = "Плата %1$@";
+"Shared Libraries" = "Общие библиотеки";
+"Shared library function. Stored in the library registry, entry version %1$@" = "Общая библиотечная функция. Хранится в реестре библиотечных функций, версия записи %1$@";
+
+/* The comparison with a revision in the Code panel: the dump bar's picker, the diff and its messages (CodePaneView, CodeDiffView, M14 stage 8h2, G141), copied word for word from upstream. */
+"Compare the code with a revision" = "Сравнить код с ревизией";
+"Compare with a revision" = "Сравнение с ревизией";
+"No comparison" = "Без сравнения";
+"No decompiled C for this function in either revision." = "Ни в этой, ни в предыдущей ревизии у функции нет декомпилированного C.";
+"No earlier revision of this reading is open to compare with." = "Предыдущая ревизия этого разбора не открыта — сравнивать не с чем.";
+"Reading revision r%1$@…" = "Чтение ревизии r%1$@…";
+"Reading the module's revisions…" = "Чтение ревизий модуля…";
+"Reset" = "Сбросить";
+"This revision" = "Эта ревизия";
+"This revision (r%1$@)" = "Эта ревизия (r%1$@)";
+
+/* The New marks in the Code panel: the badges, the plate over the code, Clear New marks and the Settings switch (CodePaneView, NewMarkChanges, CodeNewMarkBanner, CodeAnalysisSettings, M14 stage 8h3, G141), copied word for word from upstream. */
+"New" = "Новая";
+"description|New" = "Новое";
+"New against %1$@" = "Новая по сравнению с %1$@";
+"New against the revision before" = "Новая по сравнению с предыдущей ревизией";
+"The code reads the same in both revisions, so the comparison has nothing to show." = "Код в обеих ревизиях читается одинаково — сравнению нечего показать.";
+"The function is not in %1$@: this revision added it." = "Функции нет в %1$@: её добавила эта ревизия.";
+"The entry is not in %1$@: this revision added it." = "В %1$@ этой записи нет: её добавила эта ревизия.";
+"The entry is not in the revision before: this revision added it." = "В предыдущей ревизии этой записи нет: её добавила эта ревизия.";
+"Its C reads otherwise than in %1$@. A comparison is drawn for functions only." = "C этой записи отличается от %1$@. Сравнение строится только для функций.";
+"Its C reads otherwise than in the revision before. A comparison is drawn for functions only." = "C этой записи отличается от предыдущей ревизии. Сравнение строится только для функций.";
+"New entry against %1$@" = "Новая запись по сравнению с %1$@";
+"New entry against the revision before" = "Новая запись по сравнению с предыдущей ревизией";
+"Clear New marks" = "Снять метки «Новая»";
+"Take the New mark off every function: what they changed counts as read" = "Снять метку «Новая» со всех функций: их изменения считаются просмотренными";
+"Mark what a new revision changed as New" = "Отмечать изменения новой ревизии как «Новое»";
+"The Code panel marks the functions and descriptions a newer revision changed until they are opened" = "Панель кода отмечает функции и описания, изменённые новой ревизией, пока их не откроют";
+"Neither revision has decompiled code for this function." = "Ни в одной из ревизий нет декомпилированного кода этой функции.";
+"Signature, which the C does not show: %1$@ → %2$@" = "Сигнатура, которой не видно в C: %1$@ → %2$@";
+"Linked to the library registry entry %1$@ (%2$@)." = "Связана с записью реестра библиотечных функций %1$@ (%2$@).";
+"No longer linked to the library registry entry %1$@ (%2$@)." = "Больше не связана с записью реестра библиотечных функций %1$@ (%2$@).";
+"Linked to another library registry entry, %1$@: %2$@ → %3$@." = "Связана с другой записью реестра библиотечных функций, %1$@: %2$@ → %3$@.";
+"Linked to another version of the registry entry %1$@ (%2$@): %3$@ → %4$@." = "Связана с другой версией записи реестра %1$@ (%2$@): %3$@ → %4$@.";
+"Parameter storage is now set by hand, not by the calling convention." = "Размещение параметров теперь задано вручную, а не соглашением о вызове.";
+"Parameter storage follows the calling convention again." = "Размещение параметров снова задаётся соглашением о вызове.";
+"Source of the name: %1$@ → %2$@" = "Происхождение имени: %1$@ → %2$@";
+"Reason for the name: %1$@" = "Основание для имени: %1$@";
+"The reason for the name was removed." = "Основание для имени удалено.";
+"Reason for the signature: %1$@" = "Основание для сигнатуры: %1$@";
+"The reason for the signature was removed." = "Основание для сигнатуры удалено.";
+"Review: %1$@ → %2$@" = "Разбор: %1$@ → %2$@";
+"Step comments added (end-of-line or post): the C does not print them." = "Добавлены комментарии к шагам (в конце строки или после инструкции): в C они не выводятся.";
+"Step comments removed (end-of-line or post): the C does not print them." = "Удалены комментарии к шагам (в конце строки или после инструкции): в C они не выводятся.";
+"A plate comment was added that the C does not print." = "Добавлен комментарий к функции, которого нет в C.";
+"A plate comment was removed that the C did not print." = "Удалён комментарий к функции, которого не было в C.";
+"Constant name %1$@ added where the C does not print it." = "Добавлено имя константы %1$@ там, где C его не выводит.";
+"Constant name %1$@ removed where the C did not print it." = "Удалено имя константы %1$@ там, где C его не выводил.";
+"Constant %1$@: its description changed." = "Константа %1$@: изменилось её описание.";
+"Global %1$@: type %2$@ → %3$@" = "Глобальная переменная %1$@: тип %2$@ → %3$@";
+"The listing changed at %1$@ instructions; the C reads the same." = "В листинге изменились инструкции: %1$@; C не изменился.";
+"Type %1$@: its definition changed." = "Тип %1$@: изменилось его определение.";
+"placeholder" = "временное имя";
+"analysis" = "автоматический анализ";
+"the image's symbols" = "символы образа";
+"the review" = "разбор";
+"fully reviewed" = "разобрана полностью";
+"partly reviewed" = "разобрана частично";
+"decompiler only" = "только декомпилятор";
+"library function" = "библиотечная функция";
+"no body" = "без тела";
+"stub" = "заглушка";
+"review level not recorded" = "уровень разбора не записан";
+
+/* M14 8i (G141): the code's fonts and line spacing in Settings ▸ View (desktop shell). */
+"Dump Row Height:" = "Высота строки дампа:";
+"Code Line Spacing:" = "Интервал строк кода:";
+"The font and its size are the dump's and the code panel's. A smaller Dump Row Height packs more rows of the dump onto the screen; Code Line Spacing sets how far apart the lines of the C and the ASM listing are, and Comment Font is the type of the C's comments, its size counted from the code's. Theme applies to the whole app." = "Шрифт и его размер общие для дампа и панели кода. Чем меньше высота строки дампа, тем больше строк дампа помещается на экране; интервал строк кода задаёт расстояние между строками C и листинга ASM, а шрифт комментариев — начертание комментариев в C, его размер отсчитывается от размера кода. Оформление действует на всё приложение.";
+"Comment Font:" = "Шрифт комментариев:";
+"same size as the code" = "как у кода";
+"%1$@ pt from the code" = "%1$@ пт от кода";
+
+/* M14 8j1 (G141): the review's mark before the function's name in the header, a revision downloaded in the dump bar; copied word for word from upstream. */
+"Downloading revision r%1$@…" = "Загрузка ревизии r%1$@ с сервера…";
+"library function: %1$@" = "библиотечная функция: %1$@";
+"stub, unused" = "заглушка, не используется";
+"the name is a placeholder" = "имя — заготовка";
+"missing plate comment" = "нет комментария к функции";
+"missing step comments" = "нет комментариев к шагам";
+"unnamed parameters" = "безымянные параметры";
+"unnamed locals" = "безымянные локальные переменные";
+"did not decompile" = "не декомпилируется";
+"Review: %1$@" = "Разбор: %1$@";
+"Review: %1$@ — %2$@" = "Разбор: %1$@ — %2$@";
+"library type" = "библиотечный тип";
+"library type: %1$@" = "библиотечный тип: %1$@";
+"fields without a name or a comment" = "поля без имени и комментария";
+"members without a comment" = "члены без комментария";
+"the type is undefined" = "тип не задан";
+"unnamed registers" = "регистры без имени";
+"a register's bits are not all named" = "не все биты регистра названы";
+"A shared type: its library is not named yet" = "Общий тип: его библиотека ещё не названа";
+"It is the library's %1$@: retype what uses it" = "Совпадает с библиотечным типом %1$@: замените им этот тип везде, где он используется";
+"Variables in no group." = "Переменные, не вошедшие ни в одну группу.";
+
+/* M14 8k2 (G141): the review's group before the function's name over the code; copied word for word from upstream. */
+"The review has not described this group." = "При разборе эта группа не описана.";
+
+/* M14 8k3 (G141): the UEFI tree's run-time data decoded through a review (UEFIECRuntimeDetail); copied word for word from upstream. */
+"The module's published review is not available: the values are not decoded." = "Опубликованного разбора модуля нет: значения не расшифрованы.";
+"The module's review lists no flash data areas." = "В разборе модуля не перечислено ни одной области данных флеш-памяти.";
+"not in the review" = "нет в разборе";
+"The value %1$@ is not a member of %2$@ in the review." = "Значения %1$@ нет среди значений %2$@ в разборе.";
+"unknown" = "неизвестно";
+"The area lies past the end of the read." = "Область находится за концом считанных данных.";
+"The review defines no type %1$@." = "В разборе нет типа %1$@.";
+"Every byte is erased (FF)." = "Все байты стёрты (FF).";
+"What the review says" = "Что сказано в разборе";
+"The review does not say what this field holds." = "В разборе не сказано, что хранит это поле.";
+"Writes" = "Запись";
+"Reads" = "Чтение";
+
+/* M14 9a (G142): an annotation on code — its card, its place opened in the Code panel (desktop shell); copied word for word from upstream. */
+"Open the code here" = "Открыть код в этом месте";
+"Opening the code…" = "Открытие кода…";
+"The note was made on other bytes of this module." = "Заметка сделана для других байтов этого модуля.";
+
+/* M14 9b (G142): the code pane's Add Annotation… (desktop shell); copied from upstream, its Annotations window the panel here as in the dump's form. */
+"The annotation is shown beside the code and listed in the Annotations panel. A double-click on it opens the code here." = "Заметка показывается рядом с кодом и в панели «Заметки». Двойной клик по ней открывает код в этом месте.";
+"The module of this code was not found in the dump it was opened over." = "Модуль этого кода не найден в дампе, над которым открыта панель.";
+
+/* M14 10l (G143): the review agents' block in Settings ▸ Code Analysis (CodeAnalysisSettings, desktop shell); copied word for word from upstream. */
+"Review agents" = "Агенты разбора";
+"2. In the session, type the command of the review, then say which module to review:" = "2. В сеансе введите команду разбора, затем укажите, какой модуль разобрать:";
+"Show or hide how to start the review agents" = "Показать или скрыть порядок запуска агентов разбора";
+"The session gives each module to an agent of its own and checks the result." = "Каждый модуль сеанс поручает отдельному агенту и проверяет результат.";
+
+/* M14 10l (G143), the web's own words (web-only): upstream's first step, "in a terminal" for its "in Terminal", the shell running on Windows and Linux too. */
+"1. Start Claude Code in a terminal:" = "1. Запустите Claude Code в терминале:";
+
+/* M14 11a (G145): the Analysis Server tab (AnalysisServerViewController, desktop shell); copied word for word from upstream. */
+"Analysis Server" = "Сервер разборов";
+"Catalogue" = "Каталог";
+"Opens Settings ▸ Code Analysis, where the server and its token are set" = "Открывает Настройки ▸ Разбор кода, где задаются сервер и его токен";
+"Set an analysis server in Settings ▸ Code Analysis to see its catalogue." = "Чтобы увидеть каталог, задайте сервер разборов в разделе Настройки ▸ Разбор кода.";
+"Reading the catalogue…" = "Чтение каталога…";
+"The analysis server keeps a newer catalogue than this version of ByteRipper reads. Update ByteRipper to see it." = "Сервер разборов ведёт каталог более новой версии, которую эта версия ByteRipper не читает. Чтобы увидеть каталог, обновите ByteRipper.";
+"The analysis server keeps an older catalogue than this version of ByteRipper reads. Update the server to see it." = "Сервер разборов ведёт каталог устаревшей версии, которую эта версия ByteRipper не читает. Чтобы увидеть каталог, обновите сервер.";
+"This analysis server keeps no catalogue: it is older than this version of ByteRipper. Update the server to see it." = "Этот сервер разборов не ведёт каталог: он старше этой версии ByteRipper. Чтобы увидеть каталог, обновите сервер.";
+"This firmware is no longer in the catalogue." = "Этой прошивки больше нет в каталоге.";
+"The catalogue could not be read: %1$@" = "Не удалось прочитать каталог: %1$@";
+"Reading the modules…" = "Чтение модулей…";
+"EC %1$@" = "EC %1$@";
+"BIOS dump" = "Дамп BIOS";
+"EC dump" = "Дамп EC";
+"Not identified" = "Не определена";
+"Modules: %1$@ fully reviewed, %2$@ partly reviewed, %3$@ with Ghidra's analysis only" = "Модули: полностью разобраны — %1$@, частично — %2$@, только с анализом Ghidra — %3$@";
+"Chip: %1$@" = "Чип: %1$@";
+"Published modules not yet tied to a board" = "Опубликованные модули, ещё не привязанные к плате";
+
+/* M14 11a (G145), the web's own words (web-only): upstream's sentence, "this PC" for its "this Mac". */
+"No analysis server is set: the analyses are kept on this PC." = "Сервер разборов не задан: разборы хранятся на этом ПК.";
+
+/* M14 11c (G145): the card of the Analysis Server tab (CatalogNodeCard, desktop shell); copied word for word from upstream. */
+"Devices" = "Устройства";
+"Not known" = "Неизвестно";
+"EC firmware" = "Прошивка EC";
+"UEFI firmware" = "Прошивка UEFI";
+"EC chip" = "Чип EC";
+"Published modules the catalogue does not yet tie to a board. The analysis server's administrator ties a module to its board on the console's Catalogue page." = "Опубликованные модули, которые в каталоге ещё не привязаны к плате. Администратор сервера разборов привязывает модуль к плате на странице Catalogue в консоли.";
+"Review" = "Разбор";
+"EC image" = "Образ EC";
+"UEFI module" = "Модуль UEFI";
+"Listed under" = "Отнесён к";
+"No board yet" = "Плата ещё не указана";
+"and %1$@ more" = "и ещё %1$@";
+"%1$@ fully reviewed" = "разобраны полностью: %1$@";
+"%1$@ partly reviewed" = "разобраны частично: %1$@";
+"%1$@ with Ghidra's analysis only" = "только анализ Ghidra: %1$@";
+"Opens the module's code, read from the analysis server" = "Открывает код модуля, прочитанный с сервера разборов";
+"The store holds no analysis of this module." = "В хранилище нет разбора этого модуля.";
+"The analysis server keeps no bytes of this module. Open it from a dump that holds it." = "На сервере разборов нет байтов этого модуля. Откройте модуль из дампа, в котором он есть.";
+"Read-Only" = "Только для чтения";
+"The module's code could not be opened" = "Не удалось открыть код модуля";
+"The module's code could not be read: %1$@" = "Не удалось прочитать код модуля: %1$@";
+"Choose a board, a firmware or a module to see what it is. Double-click a module to open its code." = "Выберите плату, прошивку или модуль, чтобы увидеть сведения о них. Чтобы открыть код модуля, дважды кликните по нему.";
+
+/* M14 11f (G145): what is refused of a document open read-only; copied word for word from upstream. */
+"This file is open read-only." = "Файл открыт только для чтения.";
+"“%1$@” is open read-only, so nothing can be written into it." = "«%1$@» открыт только для чтения, записать в него ничего нельзя.";
+"“%1$@” is read-only" = "«%1$@» доступен только для чтения";
+"Its bytes cannot be changed, so “%1$@” cannot be put back into it." = "Его байты изменить нельзя, поэтому «%1$@» туда не записать.";
+
+/* G147, the web's own words (web-only): Save as Project with a tab not reopened yet. */
+"The unsaved content of “%2$@” is missing. It belongs to the tab not yet reopened: %1$@." = "Несохранённое содержимое файла «%2$@» не найдено. Оно относится к вкладке, которая ещё не открыта снова: %1$@.";
+
+/* The ME Analyzer's Clear ME (U17); copied word for word from upstream. */
+"Clear ME" = "Clear ME";
+"Clear the ME region?" = "Очистить ME-регион?";
+"Return the ME region to its factory state" = "Вернуть ME-регион в заводское состояние";
+"Working out the changes…" = "Расчёт изменений…";
+"Read the ME region" = "Чтение ME-региона";
+"Load the EFS layout table" = "Загрузка таблицы расположения файлов EFS";
+"Check the firmware version and the file system" = "Проверка версии прошивки и файловой системы";
+"Erase the board's data outside the file system" = "Удаление данных платы вне файловой системы";
+"Rebuild the MFS volume" = "Пересоздание тома MFS";
+"Rebuild the EFS volume" = "Пересоздание тома EFS";
+"Compare with the original" = "Сравнение с исходным регионом";
+"Areas that change: %1$@." = "Изменятся области: %1$@.";
+"The firmware and the OEM settings are kept." = "Прошивка и настройки OEM сохранятся.";
+"The first boot closes End of Manufacturing. This cannot be undone." = "При первом включении закроется End of Manufacturing. Это необратимо.";
+"The first boot may close End of Manufacturing. This cannot be undone." = "При первом включении может закрыться End of Manufacturing. Это необратимо.";
+"The fTPM keys are lost: BitLocker will ask for its recovery key." = "Ключи fTPM будут потеряны: BitLocker запросит ключ восстановления.";
+"CSME %1$@: not compared with a factory image." = "CSME %1$@: сверка с заводским образом не проводилась.";
+"ME Region Cleaned" = "ME-регион очищен";
+"The ME region was not changed" = "ME-регион не изменён";
+"The file was changed in the meantime. Try again." = "За это время файл изменился. Повторите попытку.";
+"No readable MFS file system was found in the ME region." = "В ME-регионе не найдена читаемая файловая система MFS.";
+"Cleaning is not supported for this firmware (version %1$@). It is available for CSME 11 to 16, 18 and 19." = "Очистка этой прошивки (версия %1$@) не поддерживается. Она доступна для CSME 11–16, 18 и 19.";
+"The version of the ME firmware could not be read." = "Не удалось прочитать версию прошивки ME.";
+"The region is already clean: it holds no data of a board." = "Регион уже чистый: данных платы в нём нет.";
+"The MFS file system is damaged: the configuration files cannot be read whole. Use a clean ME region of the same version." = "Файловая система MFS повреждена: файлы конфигурации не читаются целиком. Используйте чистый ME-регион той же версии.";
+"The OEM settings (file 7, fitc.cfg) are no longer in the file system. Cleaning would lose them. Use a clean ME region of the same version and Flash Image Tool." = "В файловой системе больше нет настроек OEM (файл 7, fitc.cfg), при очистке они были бы потеряны. Используйте чистый ME-регион той же версии и Flash Image Tool.";
+"File 6 (intel.cfg) belongs to another version of the firmware, as it does after an ME update. Use a clean ME region of the same version and Flash Image Tool." = "Файл 6 (intel.cfg) относится к другой версии прошивки, как бывает после обновления ME. Используйте чистый ME-регион той же версии и Flash Image Tool.";
+"The layout of the EFS volume is not known. The table is downloaded: check the internet connection and try again." = "Расположение файлов тома EFS неизвестно. Таблица загружается из интернета: проверьте подключение и повторите попытку.";
+"The EFS volume is damaged. Use a clean ME region of the same version." = "Том EFS повреждён. Используйте чистый ME-регион той же версии.";
+"This variant of CSME %1$@ is laid out differently from those the cleaning is known for." = "Эта разновидность CSME %1$@ устроена иначе, чем те, для которых очистка проверена.";
+"Could not read the file: %1$@" = "Не удалось прочитать файл: %1$@";

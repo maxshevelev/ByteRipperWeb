@@ -13,7 +13,7 @@ import { syntheticECImage } from "@/firmware/testing/ecImages";
 import { parseUefiImage } from "@/firmware/uefi/uefiImage";
 import type { UEFINode } from "@/firmware/uefi/uefiNode";
 import type { DetailTable } from "@/tools/toolDetail";
-import { ecRuntimeTables } from "@/tools/uefi/uefiECRuntimeTables";
+import { ecRuntimeTables, withECRuntimeLinks } from "@/tools/uefi/uefiECRuntimeTables";
 import { buildNodeDetail } from "@/tools/uefi/uefiNodeDetail";
 
 /**
@@ -67,6 +67,7 @@ describe("the EC run-time data tables", () => {
     expect(tables[1]?.note).toBe("2 of 32 records written");
     expect(tables[1]?.infoColumn).toBe(1);
     expect(tables[1]?.rowInfo?.[1]?.text).toContain("The EC resets itself.");
+    expect(tables[1]?.rowInfo?.every((info) => info?.links?.length === 0)).toBe(true);
   });
 
   // @upstream Packages/ECRuntimeTables/Tests/ECRuntimeTablesTests/ECRuntimeTablesTests.swift#ECRuntimeTablesTests.testOneAreaAndTheReviewsLinks
@@ -74,10 +75,41 @@ describe("the EC run-time data tables", () => {
     const read = runtime((bytes) => {
       bytes[Layout.bootRetries] = 1;
     });
-    const tables = ecRuntimeTables(read, true, "en", ECAreaKind.bootRetries);
+    const link = { text: "Writes 0x71CE", target: { address: 0x71ce } };
+    const tables = ecRuntimeTables(
+      read,
+      true,
+      "en",
+      ECAreaKind.bootRetries,
+      undefined,
+      new Map([[Layout.bootRetries, [link]]])
+    );
     expect(tables.length).toBe(1);
     expect(tables[0]?.rows.map((row) => row[0]?.text)).toEqual(["Boot retry counter"]);
-    expect(tables[0]?.rowInfo?.[0]).toBeDefined();
+    expect(tables[0]?.rowInfo?.[0]?.links).toEqual([link]);
+  });
+
+  // The worker's tables take the review's links later, by the address each row says it is.
+  it("takes the review's links by each row's area", () => {
+    const read = runtime((bytes) => {
+      bytes[Layout.bootRetries] = 3;
+      bytes.set([0, 0xfc, 0, 0, 4, 0x20, 0x41, 0], Layout.eventLog);
+    });
+    const tables = ecRuntimeTables(read, true, "en");
+    expect(tables.every((table) => table.rowInfo?.every((info) => info?.links?.length === 0))).toBe(
+      true
+    );
+    const writes = { text: "Writes 0x71CE", target: 1 };
+    const log = { text: "Reads 0x144B0", target: 2 };
+    const links = new Map([
+      [Layout.bootRetries, [writes]],
+      [Layout.eventLog, [log]],
+    ]);
+    const linked = tables.map((table) => withECRuntimeLinks(table, links));
+    const counter = linked[0]?.rows.findIndex((row) => row[0]?.text === "Boot retry counter") ?? -1;
+    expect(linked[0]?.rowInfo?.[counter]?.links).toEqual([writes]);
+    expect(linked[0]?.rowInfo?.[0]?.links).toEqual([]);
+    expect(linked[1]?.rowInfo?.every((info) => info?.links?.[0] === log)).toBe(true);
   });
 
   // NM-D711: its own codes, the pair as one event, the boot watchdog instead of the counter.

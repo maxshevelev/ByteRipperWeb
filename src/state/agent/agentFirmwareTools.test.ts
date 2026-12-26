@@ -7,6 +7,7 @@ import {
   installCatalogue,
   L,
 } from "@/core/localization/localization";
+import { closeFirmware, parsePaneFirmware } from "@/state/firmwareStore";
 import { surfaceOf } from "@/state/paneId";
 import { setUpFirmwareAgent } from "@/state/testing/firmwareAgent";
 import { compressedTestImage, fitTestImage, uefiTestImage } from "@/state/testing/firmwareImages";
@@ -404,4 +405,39 @@ describe("the checksums an agent puts right", () => {
     const again = await call("fit_fix_checksum");
     expect(again.text).toBe("The FIT checksum is already correct; nothing to write.");
   });
+
+  const closing = () => closeFirmware("a");
+  const replacing = () => void parsePaneFirmware("a");
+  it.each([
+    [
+      "fitEdit",
+      closing,
+      "The file was closed while the change was being worked out. Nothing was written.",
+    ],
+    [
+      "fitEdit",
+      replacing,
+      "The file changed while the change was being worked out. Nothing was written.",
+    ],
+    [
+      "fitRead",
+      closing,
+      "The FIT was not read: the file changed, was closed or was asked again meanwhile. Try again.",
+    ],
+  ])(
+    "ends a FIT edit with a reason when the tree goes under its %s",
+    async (asked, act, reason) => {
+      const image = fitTestImage();
+      open(image);
+      agent.service.setEditsAllowed(true);
+      agent.answerInstead((request) => {
+        if (request.kind === asked) act();
+        return undefined;
+      });
+      const refused = await call("fit_remove_microcode", { entry: 1 });
+      expect(refused.isError).toBe(true);
+      expect(refused.text).toBe(reason);
+      expect(await bytes(0, image.length)).toEqual([...image]);
+    }
+  );
 });

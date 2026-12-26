@@ -99,6 +99,12 @@ export interface DesktopBridge {
    */
   setTabColors?(colors: TabStripColors): void;
   /**
+   * Where a panel raised in this page stands — its left, right and top in the page's pixels — or
+   * `null` once none is: the shell's strip of tabs carries the panel's shadow on over its tabs.
+   * Absent from a shell built before.
+   */
+  setPanelShadow?(edges: { left: number; right: number; top: number } | null): void;
+  /**
    * What the tab's toolbar shows, as data: the shell draws the window's one toolbar from the
    * selected tab's (Design/DESKTOP_TABS.md, T8), and runs a control's command back in the page.
    * Absent from a shell built before.
@@ -149,6 +155,13 @@ export interface DesktopBridge {
    * window with its last tab, the app with its last window.
    */
   closeTab?(): void;
+  /**
+   * This tab, made of files — dropped on a New Tab zone, or handed by the system — was left with
+   * nothing in it: it is not left behind (`MainViewController.openInNewTab`). Absent from a shell
+   * built before it. `shownElsewhere`: a file of them was shown where it is open instead, so the tab
+   * showing it is the one to come forward.
+   */
+  newTabLeftEmpty?(shownElsewhere: boolean): void;
   /**
    * A dialog of the page's is up, or the last one went: the shell holds the window's tab strip and
    * its tab keys meanwhile, so the dialog is modal to the window. Missing before tabs.
@@ -436,8 +449,12 @@ export function nativeMenus(entries: readonly MenuEntry[]): {
 
 /** File ▸ Open Recent, as the shell's File menu carries it. */
 export interface NativeOpenRecent {
-  /** The recent files, most recent first; each opens itself. */
-  readonly rows: readonly { readonly name: string; readonly open: () => void }[];
+  /** The recent files, most recent first; each opens itself — greyed where `enabled` is false. */
+  readonly rows: readonly {
+    readonly name: string;
+    readonly open: () => void;
+    readonly enabled?: boolean | undefined;
+  }[];
   /** **Clear Menu**: forgets them all. */
   readonly clear: () => void;
 }
@@ -461,14 +478,23 @@ let sent = "";
 function injectOpenRecent(
   menus: readonly { readonly label: string; readonly items: readonly NativeMenuItem[] }[],
   commandMap: Map<string, () => void>,
-  openRecent: NativeOpenRecent
+  openRecent: NativeOpenRecent,
+  asState = false
 ): void {
-  const file = menus.find((menu) => menu.label === plain(L("File", { context: "menu" })));
+  // A page that says apart what it runs has one menu of its own ids, which takes the rows too.
+  const file = asState
+    ? menus[0]
+    : menus.find((menu) => menu.label === plain(L("File", { context: "menu" })));
   if (file === undefined) return;
   const rows: NativeMenuItem[] = openRecent.rows.map((row, index) => {
     const id = `recent.${index}`;
     commandMap.set(id, row.open);
-    return { type: "normal", id, label: plain(row.name) };
+    return {
+      type: "normal",
+      id,
+      label: plain(row.name),
+      ...(row.enabled === false ? { enabled: false } : {}),
+    };
   });
   if (openRecent.rows.length > 0) {
     // **Clear Menu**, only while there is anything to clear, set apart from the
@@ -503,13 +529,31 @@ export function publishNativeMenu(
 }
 
 /**
- * A page that does not build the app's menus — the annotations' tab — saying which of their items
+ * A page whose menus are said apart (`publishMenuShape`) — the annotations' tab — saying which of their items
  * it can run, and running them: `entries` are its own commands, by the ids the app's menus give
- * them (`command`). Every other item is greyed while it is in front; the menus stay.
+ * them — the command, or for a row that is none its words under its menu's heading. Every other item is greyed while it is in front; the menus stay.
  */
-export function publishNativeMenuState(entries: readonly MenuEntry[]): void {
+export function publishNativeMenuState(
+  entries: readonly MenuEntry[],
+  openRecent?: NativeOpenRecent
+): void {
   // One menu to hold them: only their ids and states cross.
-  publish([{ kind: "heading", label: "", opensMenu: true }, ...entries], undefined, false);
+  publish([{ kind: "heading", label: "", opensMenu: true }, ...entries], openRecent, false);
+}
+
+/**
+ * The app's menus from a page that says apart what it can run of them (`publishNativeMenuState`):
+ * what they are made of, and nothing of how they stand here.
+ */
+export function publishMenuShape(
+  entries: readonly MenuEntry[],
+  openRecent?: NativeOpenRecent
+): void {
+  const bridge = desktopBridge();
+  if (bridge === undefined) return;
+  const built = nativeMenus(entries);
+  if (openRecent !== undefined) injectOpenRecent(built.menus, built.commands, openRecent);
+  sendShape(bridge, built.menus);
 }
 
 let latestIsShape = false;
@@ -545,7 +589,9 @@ function publish(
   };
   const built = nativeMenus(entries);
   commands = built.commands;
-  if (openRecent !== undefined) injectOpenRecent(built.menus, built.commands, openRecent);
+  if (openRecent !== undefined) {
+    injectOpenRecent(built.menus, built.commands, openRecent, !asShape);
+  }
   latest = built.menus;
   latestIsShape = asShape;
   send(bridge);
@@ -602,16 +648,17 @@ let latest: readonly NativeMenu[] | undefined;
 let keysPaused = false;
 let sentShape = "";
 
+function sendShape(bridge: DesktopBridge, menus: readonly NativeMenu[]): void {
+  const shape = shapeOf(menus);
+  const text = JSON.stringify(shape);
+  if (text === sentShape) return;
+  sentShape = text;
+  bridge.setMenuShape(shape);
+}
+
 function send(bridge: DesktopBridge): void {
   if (latest === undefined) return;
-  if (latestIsShape) {
-    const shape = shapeOf(latest);
-    const text = JSON.stringify(shape);
-    if (text !== sentShape) {
-      sentShape = text;
-      bridge.setMenuShape(shape);
-    }
-  }
+  if (latestIsShape) sendShape(bridge, latest);
   const state: NativeMenuState = keysPaused
     ? {
         items: stateOf(latest),

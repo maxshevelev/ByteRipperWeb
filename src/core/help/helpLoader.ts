@@ -14,7 +14,12 @@
  */
 
 import { type HelpBook, makeHelpBook } from "@/core/help/helpBook";
-import { ALL_HELP_TOPICS, HELP_SECTIONS } from "@/core/help/helpContents";
+import {
+  HELP_CONTENTS,
+  type HelpContentsShape,
+  helpSectionsIn,
+  helpTopicInEdition,
+} from "@/core/help/helpContents";
 import type { HelpLink, HelpTopicId } from "@/core/help/helpIds";
 import { termId } from "@/core/help/helpIds";
 import {
@@ -65,15 +70,23 @@ export type HelpContentReader = (language: string, path: string) => Promise<stri
  * is made once, here, rather than carried into every view. A book with no such
  * phrases reads the same on either edition, which is the browser's.
  *
+ * The edition also chooses the pages: one `HELP_TOPIC_EDITIONS` gives to the
+ * other edition is not read at all, so it is neither in the contents nor in the
+ * search, and a link to it has nowhere to go — which is why the checker keeps
+ * such a link inside the other edition's half of a phrase. `contents` is the
+ * book's shape, handed in only by a test that needs a page of that kind.
+ *
  * @upstream Packages/HelpBook/Sources/HelpBook/HelpLoader.swift#HelpLoader.load
  * @upstream-differs upstream throws `missingTopic`; here a missing page is left
  * out and reported, a thrown error in a browser costing the reader the book.
- * It also has one edition, so its load takes no `edition`
+ * It also has one edition, so its load takes no `edition` and reads every
+ * page the contents names
  */
 export async function loadHelpBook(
   language: string,
   read: HelpContentReader,
-  edition: HelpEdition = "browser"
+  edition: HelpEdition = "browser",
+  contents: HelpContentsShape = HELP_CONTENTS
 ): Promise<HelpBook & { readonly missing: readonly HelpTopicId[] }> {
   /**
    * One file, from the reader's language or — when that language has not got to
@@ -86,7 +99,8 @@ export async function loadHelpBook(
     (await read(language, "Sections.md")) === undefined ? HELP_FALLBACK_LANGUAGE : language;
 
   const sectionNames = parseHelpSections((await readWithFallback("Sections.md")) ?? "");
-  const sections: HelpSection[] = HELP_SECTIONS.map((section) => ({
+  const shape = helpSectionsIn(edition, contents);
+  const sections: HelpSection[] = shape.map((section) => ({
     id: section.id,
     // A section whose name nobody wrote reads as its id: ugly, and visibly so,
     // which is the point — the tests catch it first.
@@ -96,7 +110,7 @@ export async function loadHelpBook(
 
   const topics: HelpTopic[] = [];
   const missing: HelpTopicId[] = [];
-  for (const id of ALL_HELP_TOPICS) {
+  for (const id of shape.flatMap((section) => section.topics)) {
     const text = await readWithFallback(`Topics/${id}.md`);
     if (text === undefined) {
       missing.push(id);
@@ -107,9 +121,19 @@ export async function loadHelpBook(
 
   const terms: HelpTerm[] = [];
   for (const group of HELP_TERM_GROUPS) {
-    terms.push(
-      ...parseHelpTermFile((await readWithFallback(`Terms/${group}.md`)) ?? "", group, edition)
-    );
+    for (const term of parseHelpTermFile(
+      (await readWithFallback(`Terms/${group}.md`)) ?? "",
+      group,
+      edition
+    )) {
+      // A `@see` line has no edition halves, so one naming a page this edition
+      // does not read would be a dead end here: `help_editions` refuses it, and
+      // the load drops it rather than drawing it.
+      const seeAlso = term.seeAlso.filter(
+        (link) => link.kind !== "topic" || helpTopicInEdition(link.id, edition, contents)
+      );
+      terms.push(seeAlso.length === term.seeAlso.length ? term : { ...term, seeAlso });
+    }
   }
 
   const glossaryNames: Partial<Record<HelpTermGroup, string>> = {};

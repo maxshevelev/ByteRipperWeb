@@ -51,6 +51,8 @@ class GatedCopy extends CopyPartCodec {
   });
   /** How many encodes have been asked for. */
   asked = 0;
+  /** Whether one has been worked out. */
+  done = false;
 
   release(): void {
     this.open();
@@ -59,7 +61,9 @@ class GatedCopy extends CopyPartCodec {
   override async encode(part: Uint8Array, parent: PartParent): Promise<PartUpdate> {
     this.asked += 1;
     await this.gate;
-    return super.encode(part, parent);
+    const update = await super.encode(part, parent);
+    this.done = true;
+    return update;
   }
 }
 
@@ -121,6 +125,39 @@ describe("two updates of the same part asked at once", () => {
   });
 });
 
+describe("a parent open read-only", () => {
+  // @upstream ByteRipperTests/AgentEditToolsTests.swift#AgentEditToolsTests.testAReadOnlyParentIsRefused
+  it("is not written into: the update says it is read-only", async () => {
+    const codec = new GatedCopy();
+    codec.release();
+    const part = await editedPart(codec);
+    workspaceStore.update((state) =>
+      state.panes.a === undefined
+        ? state
+        : { ...state, panes: { ...state.panes, a: { ...state.panes.a, readOnly: true } } }
+    );
+    const outcome = await updateInParentQuietly(part, false);
+    if (outcome.kind !== "refused") throw new Error(outcome.kind);
+    expect(outcome.refusal.title.text).toBe("“bios.bin” is read-only");
+    expect(outcome.refusal.messageText.text).toBe(
+      "Its bytes cannot be changed, so “zone” cannot be put back into it."
+    );
+    expect(codec.asked).toBe(0);
+    expect(await parentBytes(0x10, 0x12)).toEqual([0x10, 0x11]);
+  });
+
+  it("is refused as well where another window shows it", async () => {
+    const codec = new GatedCopy();
+    codec.release();
+    const part = await editedPart(codec);
+    const origin = paneState(part)?.origin;
+    const child = paneState(part)?.document;
+    if (origin === undefined || child === undefined) throw new Error("no part");
+    expect((await origin.planUpdate(child, true)).kind).toBe("refused");
+    expect((await origin.planUpdate(child, false)).kind).not.toBe("refused");
+  });
+});
+
 describe("a parent that changes while the update is worked out", () => {
   it("is not written over: the update says so, and nothing lands", async () => {
     const codec = new GatedCopy();
@@ -141,6 +178,36 @@ describe("a parent that changes while the update is worked out", () => {
     expect((await updateInParentQuietly(part, false)).kind).toBe("updated");
     expect(await parentBytes(0x10, 0x12)).toEqual([0xaa, 0xbb]);
   });
+
+  // The last look is this window's, and an edit on its way to the host is not in its count yet:
+  // the host compares it. The same where another window shows the parent.
+  it.each([true, false])(
+    "is not written over by an edit on its way (shown here: %s)",
+    async (here) => {
+      const codec = new GatedCopy();
+      codec.release();
+      const part = await editedPart(codec);
+      const parent = paneState("a")?.document;
+      if (parent === undefined) throw new Error("pane A should be open");
+      const origin = paneState(part)?.origin;
+      // Shown in another window alone: no pane of this one has it, and its session goes on.
+      if (!here && origin !== undefined)
+        Object.defineProperty(origin, "parent", { value: undefined });
+      const read = parent.read.bind(parent);
+      let typed: Promise<void> | undefined;
+      parent.read = async (at, length) => {
+        const bytes = await read(at, length);
+        // Once the update is worked out: the read of the source, right before the write.
+        if (codec.asked === 1 && codec.done) typed ??= parent.overwrite(0x30, Uint8Array.of(0x99));
+        return bytes;
+      };
+      expect((await updateInParentQuietly(part, false)).kind).toBe("parentChanged");
+      expect(typed).toBeDefined();
+      await typed;
+      expect([...(await read(0x10, 2))]).toEqual([0x10, 0x11]);
+      expect([...(await read(0x30, 1))]).toEqual([0x99]);
+    }
+  );
 });
 
 describe("a dialog in the way", () => {
@@ -172,7 +239,7 @@ class CautiousCopy extends CopyPartCodec {
 
 describe("a codec's caution", () => {
   // The quiet update goes past a caution only when told to, as the agent's `update_anyway` does.
-  // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.updateInParentQuietly
+  // @upstream ByteRipperApp/Window/SurfaceHost+UpdateInParent.swift#SurfaceHost.updateInParentQuietly
   it("is a refusal that offers to go on, and is gone past when the caller says so", async () => {
     const part = await editedPart(new CautiousCopy());
     const refused = await updateInParentQuietly(part, false);
@@ -186,7 +253,7 @@ describe("a codec's caution", () => {
 
   // The command asks with Cancel and the codec's button; Cancel writes nothing, the button runs the
   // update again past the caution.
-  // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.presentRefusal
+  // @upstream ByteRipperApp/Window/SurfaceHost+UpdateInParent.swift#SurfaceHost.presentRefusal
   it("asks, and writes only after its button", async () => {
     const part = await editedPart(new CautiousCopy());
     const cancelled = updateInParent(part);

@@ -5,6 +5,7 @@ import type { SlotId } from "@/state/paneId";
 import {
   type ChannelLike,
   type FileRef,
+  filesShownElsewhere,
   installOpenOnceForTesting,
   type MovedPane,
   type OpenOnceWindow,
@@ -128,7 +129,10 @@ describe("a file open in another window", () => {
     const other = openOnceBroker(join(), holding.own);
     installOpenOnceForTesting(openOnceBroker(join(), windowHolding({}).own));
     openOnceHooks.ask = async () => "show";
+    const before = filesShownElsewhere();
     expect(await openOnce("a", file({ path: "/d/bios.bin" }))).toBe(false);
+    // Known at once, before the other window has come forward.
+    expect(filesShownElsewhere()).toBe(before + 1);
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(holding.seen.revealed).toEqual(["b"]);
     other.close();
@@ -140,7 +144,9 @@ describe("a file open in another window", () => {
     const other = openOnceBroker(join(), holding.own);
     installOpenOnceForTesting(openOnceBroker(join(), windowHolding({}).own));
     openOnceHooks.ask = async () => "cancel";
+    const before = filesShownElsewhere();
     expect(await openOnce("a", file({ path: "/d/bios.bin" }))).toBe(false);
+    expect(filesShownElsewhere()).toBe(before);
     expect(holding.seen).toEqual({ revealed: [], released: [] });
     other.close();
   });

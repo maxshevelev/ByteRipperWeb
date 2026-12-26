@@ -5,6 +5,13 @@ import { DocumentOrigin } from "@/state/documentOrigin";
 import { EMPTY_DOCK } from "@/state/fragmentDock";
 import { openLinkedPart } from "@/state/openLinkedPart";
 import { takeOpensTopLevelRows } from "@/state/opensTopLevelRows";
+import { WORKSPACE_SURFACE } from "@/state/paneId";
+import {
+  hasSomethingToLose,
+  partChangesStore,
+  refreshPartChanges,
+  watchPartChanges,
+} from "@/state/partChanges";
 import {
   partsLinkedTo,
   strandingCloseButton,
@@ -12,15 +19,18 @@ import {
   updateInParent,
   updateInParentItem,
 } from "@/state/partUpdate";
+import { resultsFor, searchedPane, searchStore } from "@/state/searchStore";
 import { releaseSession } from "@/state/sessions/pageSessions";
 import { openGivenPart } from "@/state/testing/givenParts";
 import { sessionOn, toolController } from "@/state/toolController";
 import { bringPane } from "@/state/workspace/paneTransfer";
 import {
   closePart,
+  foldParts,
   openEmptyInPane,
   type PartId,
   paneState,
+  revertPane,
   workspaceStore,
 } from "@/state/workspaceStore";
 
@@ -187,6 +197,91 @@ describe("update in parent", () => {
     // One step: taking it back restores the two bytes together.
     await paneState("a")?.document.undo();
     expect((await bytesOf("a")).slice(0x10, 0x12)).toEqual([0x10, 0x11]);
+    // The parent no longer holds what the part put back: the edit is in the part alone again.
+    const origin = paneState(part)?.origin;
+    const document = paneState(part)?.document;
+    if (origin === undefined || document === undefined) throw new Error("the part should be open");
+    expect(await origin.state()).toBe("sourceChanged");
+    expect(await origin.hasChanges(document)).toBe(true);
+    expect((await updateInParentItem(part)).enabled).toBe(true);
+    // The parent has it back.
+    await paneState("a")?.document.redo();
+    expect(await origin.hasChanges(document)).toBe(false);
+  });
+
+  /**
+   * A part nobody edited has nothing to put back when its parent changes.
+   *
+   * @upstream ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testAPartNeverEditedHasNoChangesWhenItsParentChanges
+   */
+  it("has nothing to put back, never edited, when its parent changes", async () => {
+    await fileInA();
+    const part = await partOfA(0x10, 0x20);
+    const origin = paneState(part)?.origin;
+    const document = paneState(part)?.document;
+    if (origin === undefined || document === undefined) throw new Error("the part should be open");
+    await paneState("a")?.document.overwrite(0x10, Uint8Array.from([0x55]));
+    expect(await origin.state()).toBe("sourceChanged");
+    expect(await origin.hasChanges(document)).toBe(false);
+    workspaceStore.update((state) => ({ ...state, panes: { ...state.panes, a: undefined } }));
+    expect(await origin.state()).toBe("parentClosed");
+    expect(await origin.hasChanges(document)).toBe(false);
+  });
+
+  /**
+   * The parent undoes the update: the pill gets its dot back, and closing the panel asks. It
+   * closed without a word, and the edit was lost. The parent gone after the undo leaves the part
+   * the only copy. The web's level is the answer the close asks and the dot the pill wears
+   * (`hasSomethingToLose`, `partChangesStore`), the parent heard however it changed.
+   *
+   * @upstream ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testAnUpdateUndoneInTheParentIsAskedAboutWhenThePanelCloses
+   */
+  it("is asked about at closing once its update is undone in the parent", async () => {
+    await fileInA();
+    const part = await partOfA(0x10, 0x20);
+    const stop = watchPartChanges(0);
+    try {
+      await paneState(part)?.document.overwrite(0, Uint8Array.from([0x55]));
+      await updateInParent(part);
+      await refreshPartChanges();
+      expect(await hasSomethingToLose(paneState(part))).toBe(false);
+      expect(partChangesStore.getSnapshot().held.has(part)).toBe(false);
+
+      await paneState("a")?.document.undo();
+      expect(await hasSomethingToLose(paneState(part))).toBe(true);
+      // The dot is back, asked again on the parent's own change: the part's bytes did not move.
+      await vi.waitFor(() => expect(partChangesStore.getSnapshot().held.has(part)).toBe(true));
+
+      workspaceStore.update((state) => ({ ...state, panes: { ...state.panes, a: undefined } }));
+      expect(await paneState(part)?.origin?.state()).toBe("parentClosed");
+      expect(await hasSomethingToLose(paneState(part))).toBe(true);
+    } finally {
+      stop();
+    }
+  });
+
+  /**
+   * The part back at its first bytes and put back so: undone in the parent, it differs from the
+   * parent like any other.
+   *
+   * @upstream ByteRipperTests/LinkedPartTests.swift#LinkedPartTests.testARevertedPartPutBackAndUndoneHasChanges
+   */
+  it("has changes, reverted and put back, once that is undone in the parent", async () => {
+    await fileInA();
+    const part = await partOfA(0x10, 0x20);
+    const origin = paneState(part)?.origin;
+    const document = paneState(part)?.document;
+    if (origin === undefined || document === undefined) throw new Error("the part should be open");
+    await document.overwrite(0, Uint8Array.from([0x55]));
+    await updateInParent(part);
+    await revertPane(part);
+    await updateInParent(part);
+    expect(await origin.hasChanges(document)).toBe(false);
+
+    await paneState("a")?.document.undo();
+
+    expect((await bytesOf("a"))[0x10]).toBe(0x55);
+    expect(await origin.hasChanges(document)).toBe(true);
   });
 
   /**
@@ -345,6 +440,32 @@ describe("a part opened with a tool on", () => {
   });
 });
 
+describe("a panel let go on a pane of its own tab", () => {
+  /**
+   * The pane gets the tab's own view, not the one the dock built for the panel, which goes with
+   * the panel: the panel is no longer in the dock, the pane is the tab's active one, and the
+   * tab's Find and its results panel act on it rather than on the part it was.
+   *
+   * @upstream ByteRipperTests/FragmentPanelTests.swift#FragmentPanelTests.testAPanelLetGoOnItsOwnTabGetsTheTabsView
+   */
+  it("is the tab's pane, and its results are the tab's", async () => {
+    await fileInA();
+    const part = await partOfA(0x10, 0x30);
+    const document = paneState(part)?.document;
+    foldParts();
+
+    await bringPane(undefined, part, "b", false);
+
+    const state = workspaceStore.getSnapshot();
+    expect(state.parts).toEqual({});
+    expect(state.dock.panels).toEqual([]);
+    expect(paneState("b")?.document.size).toBe(document?.size);
+    expect(state.activePane).toBe("b");
+    expect(searchedPane(WORKSPACE_SURFACE)).toBe("b");
+    expect(resultsFor(searchStore.getSnapshot(), part).resultsShown).toBe(false);
+  });
+});
+
 describe("the link of a part let go on a pane", () => {
   /**
    * The link is the part's own, so it goes where the part goes: let go on a pane, the pane is
@@ -392,6 +513,64 @@ describe("the link of a part let go on a pane", () => {
     origin?.release();
   });
 
+  /** The part of `a` edited and put back, and its link as another window takes it up. */
+  async function putBackAndCarried(before: () => Promise<unknown>) {
+    await fileInA();
+    const part = await partOfA(0x10, 0x20);
+    const document = paneState(part)?.document;
+    const parent = paneState("a")?.document;
+    if (document === undefined || parent === undefined) throw new Error("both should be open");
+    await document.overwrite(0, Uint8Array.from([0x55]));
+    expect((await updateInParent(part)).kind).toBe("updated");
+    await before();
+    const link = paneState(part)?.origin?.carry();
+    if (link === undefined) throw new Error("the part should be linked");
+    const origin = await DocumentOrigin.carried({ ...link, codec: new CopyPartCodec() });
+    if (origin === undefined) throw new Error("the parent should be there");
+    return { origin, document, parent };
+  }
+
+  /** @web-only the link crosses as a record, where upstream's pane takes its object along */
+  it("knows in the other window that the part was put back, and the update undone after", async () => {
+    const { origin, document, parent } = await putBackAndCarried(async () => undefined);
+    expect(await origin.hasChanges(document)).toBe(false);
+    await parent.undo();
+    expect(await origin.hasChanges(document)).toBe(true);
+    origin.release();
+  });
+
+  /** @web-only as above: the verdict is asked anew, not taken as good */
+  it("finds in the other window an update undone before, and asks before writing over it", async () => {
+    const { origin, document } = await putBackAndCarried(async () =>
+      paneState("a")?.document.undo()
+    );
+    expect(await origin.state()).toBe("sourceChanged");
+    expect(await origin.hasChanges(document)).toBe(true);
+    expect(await origin.planUpdate(document)).toMatchObject({ kind: "encode", confirm: true });
+    origin.release();
+  });
+
+  /** @web-only upstream's verdict is worked out inside the change's own notice */
+  it("counts a part put back as the only copy when the parent changed and closed unasked", async () => {
+    await fileInA();
+    const part = await partOfA(0x10, 0x20);
+    await paneState(part)?.document.overwrite(0, Uint8Array.from([0x55]));
+    await updateInParent(part);
+    await paneState("a")?.document.undo();
+    workspaceStore.update((state) => ({ ...state, panes: { ...state.panes, a: undefined } }));
+    expect(await hasSomethingToLose(paneState(part))).toBe(true);
+  });
+
+  /** @web-only as above */
+  it("has nothing to lose, put back, when the parent closes right after", async () => {
+    await fileInA();
+    const part = await partOfA(0x10, 0x20);
+    await paneState(part)?.document.overwrite(0, Uint8Array.from([0x55]));
+    await updateInParent(part);
+    workspaceStore.update((state) => ({ ...state, panes: { ...state.panes, a: undefined } }));
+    expect(await hasSomethingToLose(paneState(part))).toBe(false);
+  });
+
   it("is broken once the parent's session ends, wherever it was shown", async () => {
     await fileInA();
     const part = await partOfA(0x10, 0x20);
@@ -402,5 +581,60 @@ describe("the link of a part let go on a pane", () => {
 
     expect(await paneState("b")?.origin?.state()).toBe("parentClosed");
     expect(paneState("b")?.origin?.sourceRange).toEqual(origin?.sourceRange);
+  });
+});
+
+/**
+ * A comparison begun while an update was being taken, and ended after it was put back: its verdict
+ * is on bytes the link no longer holds.
+ *
+ * @web-only upstream's comparison has no wait in it
+ */
+describe("a verdict overtaken by an update", () => {
+  /** `view`'s next read held until let go. */
+  const holdRead = (view: { read(at: number, length: number): Promise<Uint8Array> }) => {
+    const read = view.read.bind(view);
+    let letGo = () => {};
+    const gate = new Promise<void>((resolve) => {
+      letGo = resolve;
+    });
+    view.read = async (at, length) => {
+      view.read = read;
+      await gate;
+      return read(at, length);
+    };
+    return letGo;
+  };
+
+  it("is asked again, of the parent and of the part", async () => {
+    await fileInA();
+    const part = await partOfA(0x10, 0x20);
+    const origin = paneState(part)?.origin;
+    const child = paneState(part)?.document;
+    const parent = origin?.parentView;
+    if (origin === undefined || child === undefined || parent === undefined)
+      throw new Error("no part");
+
+    const other = Uint8Array.of(0xaa);
+    let snapshot = origin.adopt(other, other, [0x10, 0x11]);
+    let letGo = holdRead(parent);
+    const state = origin.state();
+    await Promise.resolve();
+    await Promise.resolve();
+    origin.restore(snapshot);
+    letGo();
+    expect(await state).toBe("intact");
+    expect(await origin.state()).toBe("intact");
+
+    // The same size, so that the part is read at all.
+    const same = new Uint8Array(0x10).fill(0xaa);
+    snapshot = origin.adopt(same, await parent.read(0x10, 0x10), [0x10, 0x20]);
+    letGo = holdRead(child);
+    const changes = origin.hasChanges(child);
+    await Promise.resolve();
+    origin.restore(snapshot);
+    letGo();
+    expect(await changes).toBe(false);
+    expect(await origin.hasChanges(child)).toBe(false);
   });
 });

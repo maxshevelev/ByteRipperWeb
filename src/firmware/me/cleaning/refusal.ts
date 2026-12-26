@@ -1,0 +1,40 @@
+/**
+ * Why a region cannot be cleaned.
+ *
+ * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.Refusal
+ */
+export type CleaningRefusal =
+  | {
+      readonly kind:
+        | /** No partition table with a readable MFS volume. */ "noFileSystem"
+        | /** The region holds no state of a platform: nothing to clean. */ "alreadyClean"
+        | /** A file to be carried over cannot be read whole. */ "damagedFileSystem"
+        | /** The OEM settings, file 7, are gone from the volume (§6). */ "noOEMConfiguration"
+        | /** File 6 is not the one the signed manifest names (§6). */ "foreignIntelConfiguration"
+        /**
+         * `FileTable.dat` is needed for the EFS volume and is not in hand, or has no table for it.
+         */
+        | "noFileTable"
+        | /** The EFS volume does not read. */ "damagedEFS";
+    }
+  /**
+   * A generation whose data areas are not worked out (§8). No `major` when the firmware's version
+   * could not be read.
+   */
+  | { readonly kind: "unsupported"; readonly major: number | undefined }
+  /** A generation that is worked out, in a variant that is not. */
+  | { readonly kind: "unknownVariant"; readonly major: number };
+
+/** A refusal thrown: plain data inside, as it crosses from a worker. */
+export class CleaningRefused extends Error {
+  readonly refusal: CleaningRefusal;
+
+  constructor(refusal: CleaningRefusal) {
+    super(refusal.kind);
+    this.refusal = refusal;
+    this.name = "CleaningRefused";
+  }
+}
+
+export const refused = (kind: Exclude<CleaningRefusal["kind"], "unsupported" | "unknownVariant">) =>
+  new CleaningRefused({ kind });

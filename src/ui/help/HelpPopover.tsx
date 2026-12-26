@@ -11,7 +11,7 @@
  * again by itself
  */
 
-import type { ReactNode } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 import { useEffect, useLayoutEffect, useRef } from "react";
 
 /** What the window outside a popover is kept from while it is open: every press, every scroll. */
@@ -51,16 +51,30 @@ const AFTER_THE_PRESS = ["click", "auxclick", "contextmenu"] as const;
 export function holdHelpPopover(
   events: Pick<EventTarget, "addEventListener" | "removeEventListener">,
   isInside: (target: EventTarget | null) => boolean,
-  onClose: () => void
+  onClose: () => void,
+  keepsOn?: (event: Event) => boolean
 ): () => void {
   const options = { capture: true, passive: false } as const;
+  // A mouse's pointerdown carries no click count: whether the press is one its owner keeps the
+  // popover open on is asked of the mousedown that follows it at once.
+  let asking = false;
   const hold = (event: Event) => {
     if (isInside(event.target)) return;
-    event.preventDefault();
+    const asks =
+      event.type === "pointerdown" &&
+      keepsOn !== undefined &&
+      (event as PointerEvent).pointerType === "mouse";
+    // A pointerdown's default taken away takes the mousedown with it, which is what is asked.
+    if (!asks) event.preventDefault();
     event.stopImmediatePropagation();
     if (event.type === "pointerdown") {
       swallowWhatFollows(events);
-      onClose();
+      if (asks) asking = true;
+      else onClose();
+    } else if (event.type === "mousedown" && asking) {
+      asking = false;
+      // A press its owner says is part of the one that opened it leaves it open.
+      if (keepsOn?.(event) !== true) onClose();
     }
   };
   const timer = setTimeout(() => {
@@ -101,6 +115,8 @@ export function HelpPopover({
   label,
   onClose,
   edge = "below",
+  keepsOn,
+  onKey,
   children,
 }: {
   /** The button it hangs from, so it opens where the reader clicked. */
@@ -113,6 +129,18 @@ export function HelpPopover({
    * @upstream-differs a side of this one shell rather than an `NSRectEdge` handed to AppKit
    */
   readonly edge?: PopoverEdge;
+  /**
+   * A press outside that leaves the popover open — swallowed as every other is — such as the
+   * second click of a double click on the name that opened it.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Names.swift#CodePaneView.secondClickKeepsPopover
+   */
+  readonly keepsOn?: ((event: Event) => boolean) | undefined;
+  /**
+   * A key pressed anywhere in the popover — on the popover itself, which holds the focus once it
+   * opens, as well as on a control in it — before the popover's own Escape.
+   */
+  readonly onKey?: ((event: KeyboardEvent<HTMLDivElement>) => void) | undefined;
   /** What the popover is about, for a reader who cannot see it. */
   readonly label: string;
   /**
@@ -179,20 +207,23 @@ export function HelpPopover({
     follow();
     // It stands in the window's coordinates, so it follows its button when what holds the
     // button scrolls or the window changes size.
-    window.addEventListener("scroll", follow, true);
+    const still = followScroll(window, (target) => element.contains(target as Node), follow);
     window.addEventListener("resize", follow);
+    const settle = followSize(element, follow);
     const release = holdHelpPopover(
       document,
       // The button it hangs from is outside it: a press on it closes it, as any other does.
       (target) => target instanceof Node && element.contains(target),
-      onClose
+      onClose,
+      keepsOn
     );
     return () => {
-      window.removeEventListener("scroll", follow, true);
+      still();
       window.removeEventListener("resize", follow);
+      settle();
       release();
     };
-  }, [anchor, onClose, edge]);
+  }, [anchor, onClose, edge, keepsOn]);
 
   return (
     <div
@@ -204,7 +235,8 @@ export function HelpPopover({
       // which the panel behind would fold itself on — closes it.
       onKeyDown={(event) => {
         event.stopPropagation();
-        if (event.key !== "Escape") return;
+        onKey?.(event);
+        if (event.key !== "Escape" || event.defaultPrevented) return;
         event.preventDefault();
         onClose();
       }}
@@ -214,6 +246,39 @@ export function HelpPopover({
       {children}
     </div>
   );
+}
+
+/**
+ * Calls `follow` when `element` changes size, until what it returns is called: a popover opened
+ * before its words are read — a module's summary — grows when they come, and is placed again,
+ * or it would go on growing past the window's bottom edge.
+ *
+ * @web-only AppKit places an `NSPopover` again itself when its content's size changes
+ */
+export function followSize(element: Element, follow: () => void): () => void {
+  if (typeof ResizeObserver === "undefined") return () => undefined;
+  const observer = new ResizeObserver(follow);
+  observer.observe(element);
+  return () => observer.disconnect();
+}
+
+/**
+ * Calls `follow` when anything outside the popover scrolls, until what it returns is called. The
+ * popover's own words scroll without it: placing the popover measures it at its full height, where
+ * they may all fit, and that would put them back at their top under the reader's finger.
+ *
+ * @web-only an `NSPopover` follows its view by itself
+ */
+export function followScroll(
+  events: Pick<EventTarget, "addEventListener" | "removeEventListener">,
+  isInside: (target: EventTarget | null) => boolean,
+  follow: () => void
+): () => void {
+  const scrolled = (event: Event) => {
+    if (!isInside(event.target)) follow();
+  };
+  events.addEventListener("scroll", scrolled, true);
+  return () => events.removeEventListener("scroll", scrolled, true);
 }
 
 /** Which side of its button a popover opens on (`HelpPopover.edge`). */

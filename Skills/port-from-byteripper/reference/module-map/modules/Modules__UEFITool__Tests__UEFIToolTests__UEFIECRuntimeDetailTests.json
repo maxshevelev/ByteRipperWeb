@@ -1,0 +1,16 @@
+{
+  "swift": "Modules/UEFITool/Tests/UEFIToolTests/UEFIECRuntimeDetailTests",
+  "web": [
+    "src/tools/uefi"
+  ],
+  "status": "ported",
+  "note": [
+    "Tests of UEFIECRuntimeDetail (G141, step 8k3), in src/tools/uefi/uefiECRuntimeDetail.test.ts. Desktop shell only (the owner's decision, 2026-12-17; Design/CODE_ANALYSIS_CLIENT.md)."
+  ],
+  "files": {
+    "Modules/UEFITool/Tests/UEFIToolTests/UEFIECRuntimeDetailTests.swift": "src/tools/uefi/uefiECRuntimeDetail.test.ts"
+  },
+  "unported": {
+    "Modules/UEFITool/Tests/UEFIToolTests/UEFIECRuntimeDetailTests.swift#UEFIECRuntimeDetailTests.testARealChipRead": "n/a — a print-out over a real store and chip read the environment names (`EC_STORE_ROOT`, `EC_CHIP`), not a check: a test that reaches outside the repository is not one here"
+  }
+}

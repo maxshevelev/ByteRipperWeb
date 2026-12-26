@@ -56,15 +56,15 @@ export const isProblemField = (one: DetailField): boolean => one.tone === "bad";
 /**
  * A cell, and whether it is an answer worth colouring.
  *
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.Cell
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTable.Cell
  */
 export interface DetailCell {
-  /** @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.Cell.text */
+  /** @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTable.Cell.text */
   readonly text: string;
   /**
-   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.Cell.tone
+   * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTable.Cell.tone
    *
-   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.Cell.Tone
+   * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTable.Cell.Tone
    *
    * `quiet` is words that explain the row rather than state its value, in the
    * secondary colour.
@@ -74,7 +74,7 @@ export interface DetailCell {
    * Drawn in bold: a value that stands out from the ones around it — a strap field
    * this board's build set away from the tool's default.
    *
-   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.Cell.isStrong
+   * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTable.Cell.isStrong
    */
   readonly isStrong?: boolean | undefined;
 }
@@ -97,28 +97,28 @@ export type DetailSymbol =
   | "cable.connector"
   | "square.grid.4x3.fill";
 
-/** @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable */
+/** @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTable */
 export interface DetailTable {
-  /** @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.title */
+  /** @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTable.title */
   readonly title: string;
-  /** @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.symbol */
+  /** @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTable.symbol */
   readonly symbol: DetailSymbol;
-  /** @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.columns */
+  /** @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTable.columns */
   readonly columns: readonly string[];
-  /** @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.rows */
+  /** @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTable.rows */
   readonly rows: readonly (readonly DetailCell[])[];
   /**
    * What each row stands for, where a row stands for something: a click on the row
    * goes there. Absent, or undefined for a row, when it is text only.
    *
-   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.rowTargets
+   * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTable.rowTargets
    */
   readonly rowTargets?: readonly (DetailTableTarget | undefined)[] | undefined;
   /**
    * The column a row with a target draws as a link: the one that says where the
    * target is. Absent means the second.
    *
-   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.linkColumn
+   * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTable.linkColumn
    */
   readonly linkColumn?: number | undefined;
   /**
@@ -126,14 +126,14 @@ export interface DetailTable {
    * one long enough to push everything after it out of sight, and read only now and then
    * — a descriptor's strap words.
    *
-   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.startsFolded
+   * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTable.startsFolded
    */
   readonly startsFolded?: boolean | undefined;
   /**
    * The sections the rows fall into, in order, covering every row. Absent for a table
    * of plain rows.
    *
-   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.sections
+   * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTable.sections
    */
   readonly sections?: readonly DetailTableSection[] | undefined;
   /**
@@ -142,24 +142,25 @@ export interface DetailTable {
    * drawn in the ordinary colour: it says what the rows show, not a second answer in a
    * tone of its own.
    *
-   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.note
+   * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTable.note
    */
   readonly note?: string | undefined;
   /**
    * Per row, its (i), drawn after the text of `infoColumn`: the words behind the row.
    * Absent, or undefined for a row, where there is none.
    *
-   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.rowInfo
-   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.RowInfo
-   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.RowInfo.help
-   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.RowInfo.init
-   * @upstream-differs the help itself per row, where upstream wraps it in a struct of one field
+   * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTable.rowInfo
+   * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTable.RowInfo
+   * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTable.RowInfo.help
+   * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTable.RowInfo.init
+   * @upstream-differs the help itself per row, its links beside its words (`DetailTableRowInfo`),
+   * where upstream wraps the two in a struct
    */
-  readonly rowInfo?: readonly (FieldHelp | undefined)[] | undefined;
+  readonly rowInfo?: readonly (DetailTableRowInfo | undefined)[] | undefined;
   /**
    * The column whose text a row's (i) follows. Absent means the first.
    *
-   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.infoColumn
+   * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTable.infoColumn
    */
   readonly infoColumn?: number | undefined;
   /**
@@ -171,9 +172,20 @@ export interface DetailTable {
    * first, which wraps at a fixed limit so that one long field name does not push every
    * value to the right.
    *
-   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.wrapColumn
+   * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTable.wrapColumn
    */
   readonly wrapColumn?: number | undefined;
+  /**
+   * Per row, the address in an EC chip read of the run-time data area the row is: where the
+   * published review's links to the code that writes and reads that area go (`withECRuntimeLinks`).
+   * Set on the built-in parser's run-time data tables alone, undefined for a row that takes no
+   * links.
+   *
+   * @web-only the worker lays out the built-in parser's tables, and the review is read in the
+   * page, where the analyses are: the rows say which area they are, so that the page can add the
+   * review's links, as upstream's `ECRuntimeTables.tables` is handed them by address
+   */
+  readonly linkAddresses?: readonly (number | undefined)[] | undefined;
 }
 
 /**
@@ -189,55 +201,81 @@ export interface DetailTable {
  * Here rather than beside the list that draws it, because a detail table built in the
  * worker carries one too: each of an EC chip read's values has its (i).
  *
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolFieldList.swift#FieldHelp
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolFieldList.swift#FieldHelp.init
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/FieldHelp.swift#FieldHelp
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/FieldHelp.swift#FieldHelp.init
  */
 export interface FieldHelp {
-  /** @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolFieldList.swift#FieldHelp.identifier */
+  /** @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/FieldHelp.swift#FieldHelp.identifier */
   readonly identifier: string;
-  /** @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolFieldList.swift#FieldHelp.text */
+  /** @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/FieldHelp.swift#FieldHelp.text */
   readonly text: string;
   /**
    * A line of the panel's own under the identifier — what placed the row, or what
    * switches it off. Absent for a row with nothing to add.
    *
-   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolFieldList.swift#FieldHelp.note
+   * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/FieldHelp.swift#FieldHelp.note
    */
   readonly note?: string | undefined;
   /**
    * The button's name, for a screen reader.
    *
-   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolFieldList.swift#FieldHelp.buttonName
+   * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/FieldHelp.swift#FieldHelp.buttonName
    */
   readonly buttonName: string;
   /**
    * What the button does, as its tooltip; absent where the name says it all.
    *
-   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolFieldList.swift#FieldHelp.buttonTooltip
+   * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/FieldHelp.swift#FieldHelp.buttonTooltip
    */
   readonly buttonTooltip?: string | undefined;
+}
+
+/**
+ * A place an (i)'s popover links to, under its words: the code that writes and reads a value.
+ * `target` is the panel's own kind of place, which the panel drawing the table follows.
+ *
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTable.Link
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTable.Link.init
+ * @upstream-differs the target is any value its panel knows, where upstream's table is generic over
+ * it: the web's table is one type for every panel
+ */
+export interface DetailTableLink {
+  /** @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTable.Link.text */
+  readonly text: string;
+  /** @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTable.Link.target */
+  readonly target: unknown;
+}
+
+/**
+ * What a row's (i) opens: the words, and the places they link to — none where the panel has no
+ * code to name.
+ *
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTable.RowInfo.links
+ */
+export interface DetailTableRowInfo extends FieldHelp {
+  readonly links?: readonly DetailTableLink[] | undefined;
 }
 
 /**
  * A run of rows under a line of its own, folded until the reader opens it: a
  * descriptor's strap fields, under the word they are bits of.
  *
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.Section
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTable.Section
  */
 export interface DetailTableSection {
   /**
    * What the section is — `PCHSTRP1` — and, in `subtitle`, what its rows have in
    * common, where they have anything (`GPCOM4_gpio_sstrap`).
    *
-   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.Section.title
+   * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTable.Section.title
    */
   readonly title: string;
-  /** @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.Section.subtitle */
+  /** @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTable.Section.subtitle */
   readonly subtitle?: string | undefined;
   /**
    * The rows it holds, as indices into the table's rows: `[start, end)`.
    *
-   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.Section.rows
+   * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTable.Section.rows
    */
   readonly start: number;
   readonly end: number;
@@ -245,16 +283,16 @@ export interface DetailTableSection {
    * Where a click on the section's address goes, and the address as it is shown.
    * Absent for a section that stands for nothing in the dump.
    *
-   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.Section.target
+   * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTable.Section.target
    */
   readonly target?: DetailTableTarget | undefined;
-  /** @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.Section.address */
+  /** @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTable.Section.address */
   readonly address?: string | undefined;
   /**
    * What the folded line says about the rows it hides, where something in them stands
    * out: how many strap fields the build set.
    *
-   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.Section.note
+   * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTable.Section.note
    */
   readonly note?: string | undefined;
 }
@@ -262,7 +300,7 @@ export interface DetailTableSection {
 /**
  * Where a click on a row goes.
  *
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.Target
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTable.Target
  * @upstream Modules/UEFITool/Sources/UEFITool/UEFINodeDetail.swift#UEFIDetailTarget
  * @upstream-differs a tagged object, where upstream has an enum with payloads; one kind for every
  * panel, where upstream's table is generic over each panel's own (`DetailTableTarget`), and no
@@ -337,7 +375,7 @@ export const tonedField = (label: string, value: string, tone: ToolValueTone): D
   tone,
 });
 
-/** @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.Cell.init */
+/** @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTable.Cell.init */
 export const cell = (text: string, tone: DetailCell["tone"] = "plain"): DetailCell => ({
   text,
   tone,
@@ -346,7 +384,7 @@ export const cell = (text: string, tone: DetailCell["tone"] = "plain"): DetailCe
 /**
  * A permission, as the word and the colour that go with it.
  *
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/DetailTable.swift#DetailTable.Cell.permission
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTable.Cell.permission
  */
 export const permission = (allowed: boolean): DetailCell =>
   cell(allowed ? L("Yes") : L("No"), allowed ? "yes" : "no");

@@ -1,0 +1,55 @@
+{
+  "script_version": 2,
+  "ghidra": "12.1.2",
+  "functions": [
+    {
+      "entry": "0x10",
+      "name": "FUN_10",
+      "instructions": [
+        {
+          "address": "0x10",
+          "text": "RET"
+        },
+        {
+          "address": "0x11",
+          "text": "NOP"
+        }
+      ]
+    },
+    {
+      "entry": "0x20",
+      "name": "FUN_20",
+      "instructions": [
+        {
+          "address": "0x20",
+          "text": "RET"
+        }
+      ]
+    }
+  ],
+  "strings": [
+    {
+      "address": "0x100",
+      "type": "string",
+      "value": "fixture"
+    }
+  ],
+  "post_codes": [
+    {
+      "address": "0x30",
+      "function": "0x10",
+      "port": "0x80",
+      "text": "OUT 0x80,AL"
+    }
+  ],
+  "status_code_calls": [
+    {
+      "address": "0x40",
+      "function": "0x20",
+      "text": "CALL dword ptr [ECX + 0x58]",
+      "context": [
+        "PUSH 0x11004"
+      ]
+    }
+  ]
+}

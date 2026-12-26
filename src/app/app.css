@@ -42,7 +42,9 @@ body {
     -apple-system,
     "Segoe UI",
     sans-serif;
-  -webkit-font-smoothing: antialiased;
+  /* No `-webkit-font-smoothing`: the system's own, as upstream's text has, and as the bytes' glyphs
+     are drawn — their atlas is no element of the page, so a smoothing set here would not reach it
+     and one font would read as two weights. */
 }
 
 /* Where text really is text: what you type into, and what you are meant to copy. */
@@ -71,6 +73,10 @@ textarea,
      workspace keeps its height with no dock and no find bar. */
   grid-template-rows: auto auto minmax(0, 1fr) auto;
   height: 100%;
+  /* The window's frame never scrolls, by nobody's hand or the browser's own: a panel rises from
+     below its bottom edge, and what takes the keyboard in it meanwhile would have the browser
+     scroll the whole page down to it and back. `hidden` would still let it. */
+  overflow: clip;
 }
 
 .app-shell > * {
@@ -118,6 +124,19 @@ textarea,
    the brighter one its pane and panel heads share (the owner's decision, 2026-12-09). */
 :root[data-empty-tab] {
   --shell-tab-surface: var(--surface);
+}
+
+/* The window over the app while a restore runs (`RestoreProgressWindow.tsx`, below): the page is
+   the window, moved by its background. */
+:root[data-restore-window],
+:root[data-restore-window] body {
+  margin: 0;
+  overflow: hidden;
+  background: var(--surface);
+  color: var(--text);
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-app-region: drag;
 }
 
 /* The desktop shell's one toolbar for the window (Design/DESKTOP_TABS.md, T8): a view of its own
@@ -699,6 +718,36 @@ textarea,
 .toolbar-icon.is-problem,
 .toolbar-icon.is-problem.is-on {
   color: var(--semantic-bad);
+}
+
+/* The analysis server's cloud: the bar's own grey while it answers, the caution colour while its
+   heartbeat is late, the colour of a problem once it is lost (CodeServerIndicator upstream). */
+.toolbar-server.is-caution {
+  color: var(--semantic-caution);
+}
+
+.toolbar-server.is-bad {
+  color: var(--semantic-bad);
+}
+
+/* Connecting: not yet known either way, and under way — the system's own pulse upstream. */
+.toolbar-server.is-pulsing {
+  animation: toolbar-server-pulse 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes toolbar-server-pulse {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toolbar-server.is-pulsing {
+    animation: none;
+  }
 }
 
 .toolbar-icon:disabled {
@@ -1846,6 +1895,17 @@ textarea,
 }
 
 /*
+ * The one drop zone of a tab that holds no dump (`AppTabDropZone`): over all the tab shows —
+ * its panels too — while a file is over it, and never in the mouse's way.
+ */
+.app-tab-drop-zone {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  pointer-events: none;
+}
+
+/*
  * Single-file mode's content view (§4.3): the pane, and the two halves a drag
  * divides it into.
  *
@@ -1871,6 +1931,20 @@ textarea,
   grid-area: 1 / 1 / -1 / -1;
   min-width: 0;
   min-height: 0;
+}
+
+/* The tab as a code screen (`ui/code/CodeScreenTab`): the pane's title bar across the top, the
+   code pane under it, in the place the dump keeps in single-file mode. */
+.single-file-drop > .code-screen-tab {
+  grid-area: 1 / 1 / -1 / -1;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}
+
+.code-screen-tab-head {
+  min-width: 0;
 }
 
 /* The container is the drop target for the whole view, so both halves pass the
@@ -2534,17 +2608,44 @@ textarea,
   flex: none;
 }
 
+/* Every field of the app that searches or filters is one size: 22 tall, in the system's font at
+   13, as AppKit's `NSSearchField` stands at its regular size. A height of its own,
+   not one that its text and padding add up to: that stood half as tall again. */
 .find-input,
-.tool-pattern-input {
-  width: 100%;
+.tool-pattern-input,
+.uefi-search-field,
+.microcode-search,
+.settings-shortcuts-filter,
+.help-search,
+.code-navigator-filter {
+  box-sizing: border-box;
+  height: 22px;
   min-width: 0;
-  font: inherit;
-  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  padding: 0.25rem 0.45rem;
+  padding: 0 7px;
   border: 1px solid var(--border-strong);
   border-radius: 6px;
   background: var(--surface);
   color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+}
+
+/* The ring close round the field, where the page's own stands 2 clear of it. */
+:is(
+  .find-input,
+  .tool-pattern-input,
+  .uefi-search-field,
+  .microcode-search,
+  .settings-shortcuts-filter,
+  .help-search,
+  .code-navigator-filter
+):focus-visible {
+  outline-offset: -1px;
+}
+
+.find-input,
+.tool-pattern-input {
+  width: 100%;
 }
 
 /* The pattern field with its magnifier, which drops the recent queries. */
@@ -2558,7 +2659,7 @@ textarea,
 
 .search-field .find-input,
 .search-field .tool-pattern-input {
-  padding-left: 1.75rem;
+  padding-left: 26px;
 }
 
 .search-field-menu {
@@ -2640,8 +2741,11 @@ textarea,
 }
 
 .find-encoding {
-  font: inherit;
-  padding: 0.2rem 0.3rem;
+  box-sizing: border-box;
+  height: 22px;
+  padding: 0 4px;
+  font-family: inherit;
+  font-size: 13px;
   border: 1px solid var(--border-strong);
   border-radius: 5px;
   background: var(--surface);
@@ -2713,7 +2817,7 @@ textarea,
   display: inline-grid;
   place-items: center;
   width: 26px;
-  height: 22px;
+  height: 20px;
   padding: 0;
   border: 0;
   background: var(--surface);
@@ -3571,10 +3675,10 @@ button.uefi-title {
   color: var(--text-faint);
 }
 
-/* The DMI button's face: the word in a rounded frame, 17 px high, 5 px between the word
+/* A badge button's face — the DMI area's, Clear ME: the word in a rounded frame, 17 px high, 5 px between the word
    and the frame. Centred on its capitals: a word in capitals has no descenders to keep
    room for. A press fills the frame faintly. */
-.uefi-dmi-badge {
+.tool-badge {
   box-sizing: border-box;
   display: block;
   height: 17px;
@@ -3587,7 +3691,7 @@ button.uefi-title {
   letter-spacing: 0.02em;
 }
 
-.uefi-dmi:active .uefi-dmi-badge {
+:active:not(:disabled) > .tool-badge {
   background: color-mix(in srgb, currentColor 18%, transparent);
 }
 
@@ -3679,7 +3783,7 @@ button.uefi-title {
   position: sticky;
   top: 0;
   z-index: 1;
-  height: 22px;
+  height: 21px;
   border-bottom: 1px solid var(--border);
   background: var(--surface);
   color: var(--text-muted);
@@ -3711,7 +3815,7 @@ button.uefi-title {
   position: absolute;
   left: 0;
   right: 0;
-  height: 22px;
+  height: 21px;
   cursor: default;
   background: var(--surface);
 }
@@ -3772,13 +3876,15 @@ button.uefi-title {
    CPUID's processors in the FIT table and the microcode form. In a link's
    colour, because it opens something, at the weight of the marks beside it;
    on a selected row the selected-row rule gives it the selection's text
-   colour. It keeps its size while the name before it is cut. */
+   colour. It keeps its size while the name before it is cut, and follows the
+   panel's type (`followZoom`), as the code badge beside it does: in `em`. */
 .tool-panel-info-button {
   display: inline-grid;
   flex: none;
   place-items: center;
-  width: 14px;
-  height: 14px;
+  font-size: inherit;
+  width: 1.077em;
+  height: 1.077em;
   margin: 0 0 0 4px;
   padding: 0;
   border: 0;
@@ -3790,8 +3896,8 @@ button.uefi-title {
 }
 
 .tool-panel-info-button svg {
-  width: 13px;
-  height: 13px;
+  width: 1em;
+  height: 1em;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.7;
@@ -3827,7 +3933,7 @@ button.uefi-title {
   display: grid;
   place-items: center;
   width: 22px;
-  height: 22px;
+  height: 21px;
   margin: 0 -2px 0 -4px;
   padding: 0;
   border: 0;
@@ -3876,6 +3982,62 @@ button.uefi-title {
 
 .tool-row-mark[data-mark="compressed"] {
   color: var(--row-mark-decompressed);
+}
+
+/* The code badge after a module's name (`ui/toolPanel/RowMarkIcon`,
+   `CodeBadgeIcon`): its own teal, the review's grade in how much of the circle
+   is filled, a little smaller than the name and clear of it. */
+.tool-row-mark[data-mark="codeAnalysis"] {
+  color: var(--row-mark-code);
+}
+
+.tool-row-code-badge {
+  margin-inline-start: 4px;
+}
+
+/* A module's origin after its badge (`ui/toolPanel/ToolPanelOriginBadge`): a
+   short word at three quarters of the name, framed in the code base's colour.
+   Established: a solid frame on a faint wash of it. Inferred: a dashed frame,
+   no wash, the word fainter — the frame's form says how sure, not its colour
+   alone. */
+.tool-origin-badge {
+  --origin: var(--text-muted);
+  flex: none;
+  margin-inline-start: 4px;
+  padding: 0 3px;
+  border: 1px solid var(--origin);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--origin) 12%, transparent);
+  color: var(--origin);
+  font-size: 0.75em;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.tool-origin-badge[data-inferred] {
+  border-style: dashed;
+  background: none;
+  color: color-mix(in srgb, var(--origin) 75%, transparent);
+}
+
+.tool-origin-badge[data-category="edk2"] {
+  --origin: var(--origin-edk2);
+}
+
+.tool-origin-badge[data-category="edk2_modified"] {
+  --origin: var(--origin-edk2-modified);
+}
+
+.tool-origin-badge[data-category="amd"] {
+  --origin: var(--origin-amd);
+}
+
+.tool-origin-badge[data-category="intel"] {
+  --origin: var(--origin-intel);
+}
+
+.tool-origin-badge[data-category="vendor"] {
+  --origin: var(--origin-vendor);
 }
 
 /* Everything the catalogue has no colour of its own for: the algorithm nothing
@@ -4577,7 +4739,7 @@ button.uefi-title {
   position: sticky;
   top: 0;
   z-index: 1;
-  height: 22px;
+  height: 21px;
   padding: 0 6px;
   overflow: hidden;
   border-bottom: 1px solid var(--border);
@@ -4592,7 +4754,7 @@ button.uefi-title {
    strip draws it, at the one pixel where the boundary is. */
 
 .fit-row > td {
-  height: 22px;
+  height: 21px;
   padding: 0 6px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -4629,7 +4791,7 @@ button.uefi-title {
 /* The heading in front of the Top Swap backup's copy of the table. */
 /* biome-ignore lint/style/noDescendingSpecificity: a row of the FIT table's body, which is no `.panel-table` and has no head here */
 .fit-backup-heading > th {
-  height: 22px;
+  height: 21px;
   padding: 0 6px;
   overflow: hidden;
   border-top: 1px solid var(--border);
@@ -4728,7 +4890,7 @@ button.uefi-title {
   vertical-align: top;
   /* The line's height, not a button's own: `lh` reads it off the mark. */
   line-height: inherit;
-  margin-top: calc((1lh - 14px) / 2);
+  margin-top: calc((1lh - 1.077em) / 2);
   margin-left: 5px;
 }
 
@@ -4772,7 +4934,7 @@ button.uefi-title {
   display: grid;
   place-items: center;
   width: 22px;
-  height: 22px;
+  height: 21px;
   margin: 0 -2px 0 -6px;
   padding: 0;
   border: 0;
@@ -4875,17 +5037,22 @@ button.uefi-title {
   padding: 8px;
 }
 
-/* The tabs centred, as a segmented control is; the buttons at the end. */
+/* The tabs from the panel's edge, the buttons at the other end and clear of them.
+
+   @upstream-differs where there is no room for both — a longer language, a narrow panel — the
+   buttons go under the tabs; upstream's give way under the switch */
 .me-head {
-  position: relative;
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 8px;
   min-height: 24px;
 }
 
 .me-tabs {
   display: inline-flex;
+  flex: none;
   padding: 2px;
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -4915,9 +5082,9 @@ button.uefi-title {
 }
 
 .me-actions {
-  position: absolute;
-  right: 0;
   display: flex;
+  flex: none;
+  margin-left: auto;
   gap: 2px;
 }
 
@@ -4947,6 +5114,75 @@ button.uefi-title {
   stroke-width: 1.2;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+/* Clear ME, before the two copies and on every tab: a badge with the word, fainter
+   when it cannot be pressed. */
+.me-clean {
+  display: flex;
+  align-items: center;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.me-clean:hover {
+  color: var(--text);
+}
+
+.me-clean:disabled {
+  color: var(--text-faint);
+  cursor: default;
+}
+
+/* The rows of Clear ME's dialog: the steps, then what the question says.
+
+   @upstream Modules/MEATool/Sources/MEAToolUI/MEACleaningAlert.swift#MEACleaningAlert.width */
+.me-clean-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 320px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.me-clean-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  line-height: 16px;
+}
+
+.me-clean-row[data-later] {
+  color: var(--text-faint);
+}
+
+/* @upstream Modules/MEATool/Sources/MEAToolUI/MEACleaningAlert.swift#MEACleaningAlert.markSize */
+.me-clean-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+}
+
+.me-clean-mark svg {
+  width: 14px;
+  height: 14px;
+}
+
+.me-clean-later {
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border: 1.5px dotted currentColor;
+  border-radius: 50%;
 }
 
 .me-content {
@@ -5074,7 +5310,7 @@ button.uefi-title {
   display: grid;
   grid-template-columns: var(--table-columns, minmax(0, 1fr) minmax(0, 150px));
   align-items: center;
-  height: 22px;
+  height: 21px;
   white-space: nowrap;
 }
 
@@ -5147,7 +5383,7 @@ button.uefi-title {
   display: grid;
   place-items: center;
   width: 22px;
-  height: 22px;
+  height: 21px;
   margin: 0 -2px 0 -4px;
   padding: 0;
   border: 0;
@@ -5258,13 +5494,6 @@ button.uefi-title {
 
 .microcode-search {
   flex: 1;
-  min-width: 0;
-  padding: 0.25rem 0.5rem;
-  border: 1px solid var(--border-strong);
-  border-radius: 5px;
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
   user-select: text;
   -webkit-user-select: text;
 }
@@ -5676,6 +5905,101 @@ button.uefi-title {
   font-size: 11px;
 }
 
+/* Settings ▸ Code Analysis: the server's fields at upstream's width (280 points). */
+/* Settings ▸ Code Analysis ▸ Display: a group of its own under the server's, its label above
+   the switches, as upstream's stands above its checkboxes. */
+.settings-code-analysis-display {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 20px;
+}
+
+.settings-group-label {
+  margin: 0;
+  font-weight: 600;
+}
+
+.settings-code-analysis-field {
+  width: 280px;
+  max-width: 100%;
+  font: inherit;
+}
+
+/* Connect beside the token's row, as upstream centres it on the token's cell. */
+.settings-code-analysis-server {
+  align-items: flex-end;
+  margin-top: 8px;
+}
+
+.settings-grid > .settings-grid-label {
+  justify-self: end;
+}
+
+/* Settings ▸ Code Analysis ▸ Review agents, under the status line as upstream's stands 8 points
+   under it: a disclosure triangle and the bold title, 4 points apart; under them, 8 points down,
+   the steps in small grey text and the two commands to copy, 6 points apart. */
+.settings-review-agents {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 444px;
+  margin-top: 8px;
+}
+
+.settings-review-agents-header {
+  display: flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.settings-review-agents-disclosure {
+  display: grid;
+  place-items: center;
+  width: 14px;
+}
+
+.settings-review-agents-title {
+  font-weight: 600;
+}
+
+.settings-review-agents-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.settings-review-agents-body > .copyable-text {
+  margin: 0;
+}
+
+.settings-review-agents-text {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+/* A kept token stands in the field's place: a check mark, the words, and Remove Token…. */
+.settings-code-analysis-kept {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.settings-code-analysis-kept-mark {
+  display: inline-flex;
+  color: var(--semantic-good);
+}
+
 /* The Favorites tab (§11): wider than the others, because four columns have to
    fit and the pattern is the one with something to say. */
 .settings-favorites {
@@ -5810,7 +6134,6 @@ button.uefi-title {
 }
 
 .settings-shortcuts-filter {
-  box-sizing: border-box;
   width: 100%;
   margin: 8px 0 6px;
 }
@@ -6151,18 +6474,18 @@ button.uefi-title {
   z-index: 10;
   display: grid;
   /* The panel sits on the host's bottom edge, which is the dock's top edge, and stands in from
-     the panes on either side (FragmentPanelLayout.sideInset): the margin, with the panes dimmed
-     through it, is what says it lies over them. A quarter of the width at most. */
+     the panes on either side (FragmentPanelLayout.sideInset): the margin, with the panel's
+     shadow falling into it, is what says it lies over them. A quarter of the width at most. */
   align-items: end;
   padding: 0 min(16px, 25%);
   min-height: 0;
-  /* The scrim: the panes behind dimmed, fading in as the panel rises and out as it folds. */
-  background: var(--scrim);
-  animation: fragment-scrim-in 0.3s ease-out;
-  transition: background-color 0.24s ease-out;
-  /* Upstream's host clips: nothing of a panel is drawn outside the area it
-     covers. */
-  overflow: hidden;
+  /* No scrim: the panes behind keep their own colour (the owner's decision, 2026-12-19).
+     Dimmed, the band at the top of the page met the selected tab of the shell's strip, which
+     no shade reaches, at a hard edge; the panel's shadow alone says it lies over them.
+     @upstream-differs upstream dims the panes behind (FragmentPanelView.scrimOpacity). */
+  /* Upstream's host clips: nothing of a panel is drawn below the dock's edge, so it rises out
+     of it. Only the bottom edge, though — the shadow goes on over the top and the sides. */
+  clip-path: inset(-120px -120px 0 -120px);
 }
 
 .fragment-panel {
@@ -6182,24 +6505,10 @@ button.uefi-title {
   border-radius: 10px 10px 0 0;
   background: var(--surface);
   /* Cast upward, onto the file the part came out of. */
-  box-shadow: 0 -2px 16px rgb(0 0 0 / 0.35);
-}
-
-.fragment-panel-host[data-folding] {
-  background: transparent;
-}
-
-@keyframes fragment-scrim-in {
-  from {
-    background-color: transparent;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .fragment-panel-host {
-    animation: none;
-    transition: none;
-  }
+  /* Wide, and wider still at the sides; in the shell the strip of tabs, the title bar and the
+     toolbar draw the same over themselves (#panelshadow in desktop/tabstrip.html,
+     .shell-panel-shadow), so keep them alike. */
+  box-shadow: var(--panel-shadow);
 }
 
 /* The window's own placement is the window's: inside a panel the three take the
@@ -6218,6 +6527,11 @@ button.uefi-title {
 .fragment-panel > .hex-pane {
   grid-row: 3;
   grid-column: 2;
+}
+
+.code-dump > .hex-pane {
+  min-height: 0;
+  min-width: 0;
 }
 
 .fragment-panel > .minimap {
@@ -6248,6 +6562,16 @@ button.uefi-title {
 
 .fragment-panel > .fragment-panel-head .pane-document {
   color: var(--text);
+}
+
+/* The bar is the pane's in front, the only one the tab shows. */
+.code-screen-tab > .code-screen-tab-head .pane-name,
+.code-screen-tab > .code-screen-tab-head .pane-document {
+  color: var(--text);
+}
+
+.code-screen-tab > .code-screen-tab-head .pane-name {
+  font-weight: 700;
 }
 
 /* The header of a dock panel that is not a pane (`ui/fragments/DockPanelHeader`): a part's
@@ -6513,14 +6837,6 @@ button.uefi-title {
 .help-search {
   flex: none;
   margin: 8px 8px 0;
-  height: 24px;
-  padding: 0 8px;
-  border: 1px solid var(--border-strong);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-size: 12px;
 }
 
 /* The book's controls in the dock's header, sized to its one height (`DockPanelHeader`). */
@@ -6842,6 +7158,43 @@ button.uefi-title {
   height: 15px;
 }
 
+/* A panel's title bar: the mark dark on a solid grey circle, the circle a step darker than one
+   over text, since it stands on the bar (`GreyCircleSymbol.circleOnBar`).
+
+   @upstream Packages/HelpUI/Sources/HelpUI/HelpButton.swift#HelpButton.greyCircle */
+.help-button[data-shape="greyCircle"] {
+  color: var(--text);
+}
+
+.help-button[data-shape="greyCircle"] svg {
+  width: 16px;
+  height: 16px;
+}
+
+.help-button[data-shape="greyCircle"] circle:first-of-type {
+  fill: var(--grey-circle-on-bar);
+  stroke: none;
+}
+
+.help-button[data-shape="greyCircle"]:hover {
+  color: var(--text);
+}
+
+/* What stands before the panel's own buttons in a pane's title bar: the header's own gap, eight
+   points, before them (`FilePaneView.headerAccessoryGap`). */
+.pane-header-accessory {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* 🔒 Read-Only, before the panel's own buttons. */
+.pane-lock {
+  color: var(--text-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 /* On the empty screen the `?` follows the sentence it belongs to. */
 /* A help popover (`HelpPopover`): a modeless popover in the browser's top
    layer, as upstream's NSPopover is a window over everything, so nothing it
@@ -6934,6 +7287,27 @@ button.uefi-title {
   margin-top: 8px;
 }
 
+/* The places a detail row's (i) links to, under its words: one under another from the leading
+   edge, in the code font and the link colour (upstream's FieldHelpPopover.footer). */
+.field-help-links {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.field-help-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 12px;
+  text-align: start;
+  cursor: pointer;
+}
+
 /* The book's blocks brought to the popover's size: every size and spacing the
    panel's rules give them, in `em` of the popover's type, so the text keeps its
    proportions (upstream's HelpPopoverLayout.fitted). */
@@ -6999,6 +7373,9 @@ button.uefi-title {
   width: 40em;
   max-width: 100%;
   min-height: 0;
+  /* Words longer than the window is tall scroll rather than being cut off. */
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 1.3em;
   font-size: var(--hex-font-size, 13px);
   font-weight: 400;
@@ -7027,6 +7404,28 @@ button.uefi-title {
 
 .tool-panel-popover-prose[data-quiet] {
   color: var(--text-muted);
+}
+
+/* The one action an information popover leads to: the default button, in the
+   accent with the ink that belongs to it, as the microcode form's primary
+   action; dimmed while what it acts on is still loading. */
+.tool-panel-popover-action {
+  align-self: flex-start;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.tool-panel-popover-action:disabled {
+  opacity: 0.5;
+}
+
+/* The action's row: the button, then a spinner while the code loads or the
+   reason it could not be loaded. */
+.tool-panel-popover-action-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
 }
 
 /* A long list or text scrolls inside the popover past 22 lines' worth of the
@@ -7225,6 +7624,18 @@ button.uefi-title {
 
 /* A panel folding back into its pill is not the reader's: a click lands on what is under it —
    which takes the host it stands in out of the way too, or the click lands on the host. */
+/* The shell's toolbar: the shadow of a panel raised in the selected tab, cast up from a box
+   standing where the panel does, below the toolbar's view (ShellToolbar). Over the band, under
+   the menus (20). */
+.shell-panel-shadow {
+  position: fixed;
+  z-index: 15;
+  height: 200px;
+  border-radius: 10px 10px 0 0;
+  box-shadow: var(--panel-shadow);
+  pointer-events: none;
+}
+
 .fragment-panel-host[data-folding],
 .fragment-panel[data-folding] {
   pointer-events: none;
@@ -8113,4 +8524,2337 @@ body[data-pulling-panel] * {
 
 .cpuid-lookup-source a {
   color: var(--accent);
+}
+
+/* ---------------------------------------------------------------------------
+   The Analysis Server tab (AnalysisServerView, upstream AnalysisServerViewController): the
+   connection's line over a rule, and the catalogue in the code navigator's list, 380 wide. The
+   words follow the zoom, as the lists do.
+   --------------------------------------------------------------------------- */
+
+.analysis-server {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  background: var(--window-background);
+  color: var(--text);
+}
+
+.analysis-server-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  /* The selected tab's own ground, so that the tab runs on into it (the owner's decision,
+     2026-12-25); upstream's line stands on the window's. */
+  background: var(--surface);
+}
+
+.analysis-server-state {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: var(--code-body-size, 13px);
+  overflow-wrap: anywhere;
+}
+
+.analysis-server-body {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  min-height: 0;
+}
+
+.analysis-server-split {
+  grid-area: 1 / 1;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 380px) minmax(0, 1fr);
+  min-height: 0;
+  /* The marks the tree and the card draw. */
+  --nav-color-blue: var(--nav-mark-blue);
+  --nav-color-brown: var(--nav-mark-brown);
+  --nav-color-gray: var(--nav-mark-gray);
+  /* A printed circuit board's solder mask: one colour in light and dark, as the board is. */
+  --nav-color-solderMask: rgb(13 92 51);
+}
+
+/* The card of the node chosen (CatalogNodeCard), on the ground a document has. */
+.catalog-card {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  /* A board's card taller than the tab is cut there: it has no scroller of its own. */
+  overflow: hidden;
+  background: var(--surface);
+  font-size: var(--code-body-size, 13px);
+}
+
+.catalog-card-hint {
+  grid-row: 1 / -1;
+  place-self: center;
+  max-width: calc(100% - 40px);
+  margin: 0;
+  color: var(--text-faint);
+  text-align: center;
+}
+
+.catalog-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px 16px 10px;
+}
+
+.catalog-card-body p {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.catalog-card-title {
+  --code-nav-mark: calc(var(--code-body-size, 13px) + 2px);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: calc(var(--code-body-size, 13px) + 2px);
+  font-weight: 600;
+}
+
+.catalog-card-title > :is(.code-mark, .tool-row-code-badge) {
+  flex: none;
+  margin: 0;
+}
+
+.catalog-card-title > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A field of several lines: a board's firmware, how far the modules are reviewed. */
+.catalog-card .tool-detail-row dd {
+  white-space: pre-line;
+}
+
+.catalog-card-open {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The popover's action, where no popover gives it a button's shape. */
+.catalog-card-open .tool-panel-popover-action {
+  flex: none;
+  align-self: center;
+  padding: 0.25rem 0.7rem;
+  border: 1px solid var(--accent);
+  border-radius: 5px;
+  font: inherit;
+  white-space: nowrap;
+}
+
+.analysis-server-split[data-hidden] {
+  visibility: hidden;
+}
+
+.analysis-server-message {
+  grid-area: 1 / 1;
+  place-self: center;
+  max-width: calc(100% - 80px);
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--code-body-size, 13px);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* ---------------------------------------------------------------------------
+   The Code panel's pane (CodePane, upstream CodePaneView): the Functions list
+   at the left, the code over the module's bytes at the right.
+   --------------------------------------------------------------------------- */
+
+.code-pane {
+  display: grid;
+  grid-template-columns: var(--code-navigator-width, 340px) 0 minmax(320px, 1fr);
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  background: var(--surface);
+  color: var(--text);
+  /* The marks' colours, for the navigator's lists and for the header over the code alike: the
+     header stands outside the navigator, and a mark there wears the same colour as its row. */
+  --nav-color-function: var(--row-mark-code);
+  --nav-color-orange: var(--nav-mark-orange);
+  --nav-color-red: var(--nav-mark-red);
+  --nav-color-gray: var(--nav-mark-gray);
+  --nav-color-blue: var(--nav-mark-blue);
+  --nav-color-green: var(--nav-mark-green);
+  --nav-color-purple: var(--nav-mark-purple);
+  --nav-color-indigo: var(--nav-mark-indigo);
+  --nav-color-teal: var(--nav-mark-teal);
+  --nav-color-brown: var(--nav-mark-brown);
+  --nav-color-ecRam: var(--nav-mark-ec-ram);
+  --nav-color-type: var(--code-type);
+  --nav-color-register: var(--code-register);
+  --nav-color-global: var(--code-global);
+  --nav-color-number: var(--code-number);
+  --nav-color-text: var(--text);
+}
+
+/* A Code panel's middle: the code pane, the part's dump inside it (G140). */
+.fragment-panel > .code-pane {
+  grid-row: 3;
+  grid-column: 2;
+}
+
+/* The navigator's ground: the window's, not the content's white (upstream's
+   `CodeNavigatorTreePanel.draw`, `CodeNavigatorBar`). */
+.code-navigator {
+  display: grid;
+  /* As wide as the list is dragged to, never as what is in it: the readiness strip's parts are
+     drawn in points of the width it had, and would hold the column at that. */
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  min-height: 0;
+  min-width: 0;
+  border-right: 1px solid var(--border);
+  background: var(--window-background);
+  /* The selection's fill: the accent while the list has the keyboard, grey while another part
+     of the window has it, as an inset table's is. */
+  --nav-selection: var(--selection-unemphasized);
+  --nav-selection-ink: var(--text);
+}
+
+/* The navigator's list with nothing over or under it, and the marks it draws. */
+.code-navigator.catalog-tree {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.code-navigator :is(.code-nav-table, .code-nav-tree-scroll):focus-within {
+  --nav-selection: var(--selection-strong);
+  --nav-selection-ink: var(--selection-strong-text);
+}
+
+/* Every list and tab of the navigator is one of these: the four lists a virtualised table, a
+   tab a tree in the page's flow (`CodeNavigatorTable.tsx`). */
+.code-nav-table,
+.code-nav-tree-scroll {
+  overflow: auto;
+  min-height: 0;
+  outline: none;
+}
+
+.code-nav-spacer,
+.code-nav-tree {
+  position: relative;
+  isolation: isolate;
+  padding: 0;
+}
+
+/* The tree itself takes the keyboard, and as the lists do it says so by its selection's colour: a
+   ring round it showed as one line under its last row, its other sides cut off by the scroller. */
+.code-nav-tree {
+  padding: 4px 0;
+  outline: none;
+}
+
+/* A row of the inset list: the selection is the system's rounded block, clear of the panel's
+   edges (`NSTableView.Style.inset`). Opaque on the panel's ground, so a row sliding to its place
+   as a branch opens or shuts passes over the rows coming and going rather than through them.
+   Its type half a point under the code's and its height measured from it, both set on the
+   pane (`--code-nav-size`, `--code-nav-row`), so the lists follow the code's size. */
+.code-nav-row {
+  display: flex;
+  align-items: center;
+  min-height: var(--code-nav-row, 20px);
+  margin: 0 8px;
+  border-radius: 5px;
+  font-size: var(--code-nav-size, 12.5px);
+  white-space: nowrap;
+  cursor: default;
+  outline: none;
+  background: var(--code-nav-ground, var(--window-background));
+  color: var(--text);
+}
+
+.code-nav-spacer > .code-nav-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: var(--code-nav-row, 20px);
+}
+
+.code-nav-row[data-motion="under"] {
+  z-index: -1;
+}
+
+.code-nav-row[data-columns] {
+  display: grid;
+  grid-template-columns: var(--code-nav-columns);
+}
+
+.code-nav-table[data-scrolls-sideways] .code-nav-spacer > .code-nav-row {
+  right: auto;
+  min-width: calc(100% - 16px);
+}
+
+:is(.code-navigator, .code-description-sections) .code-nav-row[data-selected] {
+  background: var(--nav-selection);
+  color: var(--nav-selection-ink);
+}
+
+/* A row's cell (`CodeNavigatorCell`): the indent, the chevron, the mark, the words, what comes
+   after them, and the capsule at the end. */
+.code-nav-cell {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 0 4px;
+  gap: 0;
+  overflow: hidden;
+}
+
+/* Words that wrap, on the font's own line as AppKit sets them — 16 for the list's 12.5 — not on
+   the page's taller one (`CodeInterfacesPanel.textCell`, `detailPadding`). */
+.code-nav-cell[data-wraps] {
+  align-items: flex-start;
+  padding-top: 2px;
+  padding-bottom: 2px;
+  line-height: round(1.25em, 1px);
+  white-space: normal;
+}
+
+/* An occurrence stands a point further from its neighbours (`hitPadding`). */
+.code-search .code-nav-cell[data-wraps] {
+  padding-top: 3px;
+  padding-bottom: 3px;
+}
+
+.code-nav-twist {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  margin-right: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+:where(.code-nav-table:not([data-selection="node"]), .code-nav-tree-scroll):where(:focus-within)
+  .code-nav-row[data-selected]
+  .code-nav-twist {
+  color: inherit;
+}
+
+.code-nav-node {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  height: calc(var(--code-nav-row, 20px) - 2px);
+  padding: 0 3px;
+  margin-left: -3px;
+  border-radius: 4px;
+}
+
+.code-nav-cell[data-wraps] .code-nav-node {
+  height: auto;
+}
+
+.code-nav-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.code-nav-cell[data-wraps] .code-nav-text {
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+
+.code-nav-cell[data-weight="heading"] {
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.code-nav-cell[data-weight="bold"] {
+  font-weight: 700;
+}
+
+.code-nav-cell[data-quiet],
+.code-nav-cell [data-tone="quiet"] {
+  color: var(--text-muted);
+}
+
+/* An address or a code in the navigator's code font, at the navigator's size; a detail of a tab
+   a size under it (`navigatorCodeFont`, `CodeNavigatorTreePanel`'s mono). */
+.code-nav-cell[data-code] {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: var(--code-nav-size, 12.5px);
+}
+
+.code-nav-cell [data-tone="mono"] {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: calc(var(--code-nav-size, 12.5px) - 1px);
+  color: var(--text-muted);
+}
+
+.code-nav-cell [data-tone="link"] {
+  color: var(--accent);
+  cursor: pointer;
+}
+
+/* On the accent's fill — the selected row of a list that has the keyboard — the colours of a row
+   take the selection's ink: a heading's grey, a link's blue, a readiness circle's code colour
+   (AppKit draws a cell's template images in it); a place keeps an underline to say it is a link.
+   Over the grey of a list without the keyboard, and over a node of the call tree, which is marked
+   in the text selection's colour, a row keeps its own colours (`backgroundStyle == .emphasized`,
+   `InterfacesRowView.onSelection`, `CodeNavigatorRowView.isEmphasized`). */
+:where(.code-nav-table:not([data-selection="node"]), .code-nav-tree-scroll):where(:focus-within)
+  .code-nav-row[data-selected]
+  :is(.code-nav-cell, .code-nav-cell [data-tone], .help-button, .tool-row-mark) {
+  color: inherit;
+}
+
+:where(.code-nav-table:not([data-selection="node"]), .code-nav-tree-scroll):where(:focus-within)
+  .code-nav-row[data-selected]
+  .code-nav-cell
+  [data-tone="link"] {
+  text-decoration: underline;
+}
+
+.code-nav-cell > .help-button {
+  margin-left: 3px;
+}
+
+.code-nav-badge {
+  flex: none;
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 25%, transparent);
+  color: var(--accent);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 12px;
+}
+
+/* A row with a badge gives its name the whole width, less the 4 before the badge, which ends 4
+   short of the row's edge whatever the name's length (`fieldToBadge`). */
+.code-nav-node:has(> .code-nav-badge) {
+  flex: 1 1 auto;
+  margin-right: -3px;
+}
+
+.code-nav-node:has(> .code-nav-badge) > .code-nav-text {
+  margin-right: 4px;
+}
+
+/* On the accent's fill the word and its wash take the selection's ink (`drawBadge`). */
+:where(.code-nav-table:not([data-selection="node"]), .code-nav-tree-scroll):where(:focus-within)
+  .code-nav-row[data-selected]
+  .code-nav-badge {
+  color: inherit;
+}
+
+/* The header of a table with columns: the panel's own, the titles in its grey, a hairline under
+   them and a short rule at each column's edge (`CodeNavigatorHeader`). */
+.code-nav-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: var(--code-nav-columns);
+  height: var(--code-nav-header, 19px);
+  align-items: center;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--window-background);
+  color: var(--text-muted);
+  font-size: var(--code-nav-size, 12.5px);
+}
+
+.code-nav-title {
+  overflow: hidden;
+  padding: 0 4px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.code-nav-title + .code-nav-title {
+  border-left: 1px solid var(--border);
+}
+
+/* A mark of the navigator (`CodeNavigatorIcon`): a glyph in white on a small coloured square with
+   rounded corners, a letter framed in its colour, a bare symbol, or a library's name in a frame of
+   its own width. On a selected row it keeps its colours on a light plate. Its side is measured
+   from the navigator's size (`--code-nav-mark`, `CodeNavigatorIcon.side`), what it holds a share
+   of the side. */
+.code-mark {
+  flex: none;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--code-nav-mark, 15px);
+  min-width: var(--code-nav-mark, 15px);
+  margin-right: 5px;
+  border-radius: 4px;
+  color: #fff;
+  background: var(--mark-color);
+}
+
+.code-mark[data-glyph="framedLetter"] {
+  background: none;
+  color: var(--mark-color);
+  box-shadow: inset 0 0 0 1.5px var(--mark-color);
+}
+
+.code-mark[data-glyph="bareSymbol"] {
+  background: none;
+  color: var(--mark-color);
+}
+
+.code-mark[data-glyph="badge"] {
+  height: calc(var(--code-nav-mark, 15px) - 2px);
+  padding: 0 4px;
+  border-radius: 3px;
+}
+
+.code-mark-letter {
+  font-family: ui-rounded, system-ui, sans-serif;
+  font-size: calc(var(--code-nav-mark, 15px) * 11 / 15);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.code-mark-letter[data-long] {
+  font-size: calc(var(--code-nav-mark, 15px) * 7 / 15);
+}
+
+.code-mark-label {
+  font-size: calc(var(--code-nav-mark, 15px) * 8 / 15);
+  font-weight: 600;
+  line-height: 1;
+}
+
+.analysis-server-split .code-mark > svg,
+.code-pane .code-mark > svg {
+  width: calc(var(--code-nav-mark, 15px) * 2 / 3);
+  height: calc(var(--code-nav-mark, 15px) * 2 / 3);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.analysis-server-split .code-mark[data-glyph="bareSymbol"] > svg,
+.code-pane .code-mark[data-glyph="bareSymbol"] > svg {
+  width: var(--code-nav-mark, 15px);
+  height: var(--code-nav-mark, 15px);
+}
+
+.code-mark > svg[data-filled] > path:first-child,
+.code-mark > svg [data-fill] {
+  fill: currentColor;
+  stroke: none;
+}
+
+.code-mark > svg [data-cut] {
+  stroke: var(--window-background);
+}
+
+.code-nav-row[data-selected] .code-mark > svg [data-cut] {
+  stroke: var(--nav-selection);
+}
+
+/* On the accent's fill a filled mark keeps its colour, inset on a light plate. */
+:where(.code-nav-table:not([data-selection="node"]), .code-nav-tree-scroll):where(:focus-within)
+  .code-nav-row[data-selected]
+  .code-mark:is([data-glyph="letter"], [data-glyph="symbol"], [data-glyph="badge"]) {
+  box-shadow: 0 0 0 1.5px #fff;
+}
+
+:where(.code-nav-table:not([data-selection="node"]), .code-nav-tree-scroll):where(:focus-within)
+  .code-nav-row[data-selected]
+  .code-mark[data-glyph="framedLetter"] {
+  background: #fff;
+}
+
+:where(.code-nav-table:not([data-selection="node"]), .code-nav-tree-scroll):where(:focus-within)
+  .code-nav-row[data-selected]
+  .code-mark[data-glyph="bareSymbol"] {
+  color: inherit;
+}
+
+/* The call tree selects a function at each of its places: there the selection marks the node
+   alone, its mark and name — the place being read in the colour text is selected in, its other
+   places a light grey (`CodeNavigatorRowView.drawSelection`). */
+.code-nav-table[data-selection="node"] .code-nav-row[data-selected] {
+  background: var(--window-background);
+  color: var(--text);
+}
+
+.code-nav-table[data-selection="node"] .code-nav-row[data-selected] .code-nav-node {
+  background: var(--selection-unemphasized);
+}
+
+.code-nav-table[data-selection="node"]
+  .code-nav-row[data-selected][data-open-place]
+  .code-nav-node {
+  background: var(--selection);
+}
+
+/* The Interfaces tab: the line saying how far the record goes, a hairline, and the tree. */
+.code-interfaces {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+}
+
+/* 5 over the words and 5 under them, on AppKit's 14-point line of its small type. */
+.code-interfaces-summary {
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 14px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A record section (`CodeRecordSectionView`): the line with the record's name and status, the
+   rows over the selected row's details, and the filter at the foot. */
+.code-records {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 0;
+}
+
+.code-records-legend {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 4px 8px 6px;
+}
+
+.code-records-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  /* The panel's body text, at the code's size (`ToolPanelFont.body`). */
+  font-size: var(--code-body-size, 13px);
+  line-height: 1.25;
+  text-align: left;
+  cursor: default;
+}
+
+.code-records-name {
+  font-weight: 600;
+}
+
+.code-records-status {
+  color: var(--text-muted);
+}
+
+.code-records-info {
+  flex: none;
+  display: inline-flex;
+}
+
+.code-records-split {
+  min-height: 0;
+}
+
+.code-records-list {
+  grid-area: a;
+  display: grid;
+  min-height: 0;
+}
+
+/* A row's line: the key in the code font, its tag in bold orange and its mark in grey, then the
+   label in one column past the widest key. */
+.code-record-line {
+  display: inline-flex;
+  align-items: baseline;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.code-record-line[data-inference] {
+  font-style: italic;
+}
+
+.code-record-key {
+  flex: none;
+  min-width: var(--record-key-width, auto);
+  padding-right: 8px;
+  box-sizing: border-box;
+}
+
+/* A record's key in the navigator's code font; its tag two sizes under the navigator's, never
+   under 9; its mark as tall (`CodeRecordSectionView.outlineView`). */
+.code-record-code {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: var(--code-nav-size, 12.5px);
+}
+
+.code-record-tag {
+  font-size: max(calc(var(--code-nav-size, 12.5px) - 2px), 9px);
+  font-weight: 700;
+  font-style: normal;
+  color: var(--nav-mark-orange);
+}
+
+.code-record-mark-glyph {
+  width: calc(var(--code-nav-size, 12.5px) - 2px);
+  height: calc(var(--code-nav-size, 12.5px) - 2px);
+  vertical-align: -1px;
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 1.4;
+}
+
+/* A chip read's value, first after the key and in bold: the label after it may be cut, the value
+   not. Two spaces' room before the label, as upstream's line writes them. */
+.code-record-value {
+  flex: none;
+  font-weight: 700;
+}
+
+.code-record-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.code-record-value + .code-record-label {
+  padding-left: 0.6em;
+}
+
+/* On the accent's fill the tag and the mark take the selection's text colour. */
+:where(.code-nav-table:not([data-selection="node"]), .code-nav-tree-scroll):where(:focus-within)
+  .code-nav-row[data-selected]
+  .code-record-tag {
+  color: inherit;
+}
+
+:where(.code-nav-table:not([data-selection="node"]), .code-nav-tree-scroll):where(:focus-within)
+  .code-nav-row[data-selected]
+  .code-record-mark-glyph {
+  stroke: currentColor;
+}
+
+/* The warning over what the review has not checked: an orange triangle, a white sign in it. */
+.code-records-open-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  font-weight: 700;
+}
+
+.code-records-warning {
+  width: 1.1em;
+  height: 1.1em;
+  fill: var(--nav-mark-orange);
+}
+
+.code-records-warning [data-ink] {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+/* An SMBus device's commands under the details' fields. */
+.code-records-table {
+  margin-top: 8px;
+}
+
+.code-records-table-name {
+  margin: 0 0 2px;
+  color: var(--text-muted);
+}
+
+.code-records-grid {
+  display: grid;
+  column-gap: 8px;
+  row-gap: 2px;
+  justify-content: start;
+  user-select: text;
+}
+
+.code-records-grid > [data-code] {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+/* A record's tab with no word of its own: the profile's glyph. */
+.code-lists-symbol {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The Search tab: the query controls, the places to look in, the line between rules saying what
+   was found, and the tree of occurrences. */
+.code-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+  min-height: 0;
+}
+
+/* The usages stand in place of the field and the places: one row less over the tree. */
+.code-search[data-usages] {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+
+/* The usages' row in place of the field: the `Usages:` badge, the name in bold, cut short, and
+   the ✕ that gives the search back at the end. The field's 22, and under it the room of the places
+   to look in — their line of 14 with 5 over and under — so the rule stays where a search has it. */
+.code-search-usages {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 50px;
+  padding: 4px 8px 24px;
+}
+
+.code-search-usage-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--code-nav-size, 12.5px);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: text;
+}
+
+.code-search-usage-cancel {
+  display: inline-flex;
+  flex: none;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.code-search-query {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 4px 8px 0;
+}
+
+.code-search-places {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 5px 8px;
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.code-search-place {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+/* AppKit's small box, as the words beside it are its small size. */
+.code-search-place > input[type="checkbox"] {
+  width: 12px;
+  height: 12px;
+  margin: 0;
+}
+
+.code-search-summary {
+  /* The line keeps its height with nothing to say yet: 14, its 5 and 5, and the two rules. */
+  min-height: 26px;
+  line-height: 14px;
+  padding: 5px 8px;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 11px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.code-search-group,
+.code-search-detail {
+  color: var(--text-muted);
+}
+
+.code-search-name {
+  font-weight: 700;
+}
+
+/* A found line: the glyph under the group's mark, as wide, on the words' first line; the words
+   under the group's name. */
+.code-search-found {
+  display: flex;
+  align-items: flex-start;
+}
+
+.code-search-lines {
+  flex: none;
+  box-sizing: border-box;
+  width: var(--code-nav-mark, 15px);
+  height: 1lh;
+  margin-right: 5px;
+  padding: 0 2px;
+  fill: none;
+  stroke: var(--text-faint);
+  stroke-width: 1;
+}
+
+:where(.code-nav-table:not([data-selection="node"]), .code-nav-tree-scroll):where(:focus-within)
+  .code-nav-row[data-selected]
+  .code-search-lines {
+  stroke: currentColor;
+}
+
+/* An occurrence's line: three lines at most, the last cut short; the match bold in the text's
+   colour, the rest in a grey darker than the muted one. */
+.code-search-hit {
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  color: color-mix(in srgb, var(--text) 70%, transparent);
+}
+
+.code-search-hit b {
+  color: var(--text);
+}
+
+:where(.code-nav-table:not([data-selection="node"]), .code-nav-tree-scroll):where(:focus-within)
+  .code-nav-row[data-selected]
+  :is(.code-search-hit, .code-search-hit b, .code-search-group, .code-search-detail) {
+  color: inherit;
+}
+
+.code-navigator-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  /* The field's 22 with 6 over and under it (`navigatorBarRoom`). */
+  height: 34px;
+  padding: 0 6px 0 8px;
+  border-top: 1px solid var(--border);
+}
+
+/* The field has the bar to itself: as far from its end as from its start. */
+.code-navigator-filter:only-child {
+  margin-right: 2px;
+}
+
+.code-navigator-filter {
+  flex: 1;
+}
+
+/* The switch over the navigator: one segment per list, as wide as the navigator. */
+.code-lists {
+  container-type: inline-size;
+  display: flex;
+  /* AppKit's small control, 8 in from the panel's edges; what comes under it stands 4 below. */
+  height: 18px;
+  margin: 6px 8px 4px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.code-lists button {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  padding: 0 4px;
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 16px;
+}
+
+/* The tabs of a module are all one width, a glyph's as a word's; a word longer than that keeps its
+   own. The seven and more of a controller's module have no room for it, nor has a narrow list:
+   there each has its word's width and an equal share of what is left. */
+@container (min-width: 270px) {
+  .code-lists:not(:has(> :nth-child(7))) > button {
+    flex: 1 1 0;
+    min-width: min-content;
+  }
+}
+
+.code-lists button + button {
+  border-left: 1px solid var(--border);
+}
+
+.code-lists button[data-chosen] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* A glyph's segment: the glyph in its middle. */
+.code-lists .code-lists-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.code-lists-svg {
+  width: 13px;
+  height: 11px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* A list with no rows says why, 16 under the switch, where the rows would start. */
+.code-navigator-empty {
+  align-self: start;
+  padding: 8px 16px;
+  color: var(--text-muted);
+  font-size: var(--code-nav-size, 12.5px);
+  text-align: center;
+}
+
+/* Under a record's line, 12 below its words. */
+.code-records-legend + .code-navigator-empty {
+  padding-top: 6px;
+}
+
+/* The orders of the list: flat symbols kept apart, not one control, and the one in front in the
+   accent colour (`orderButtons`). */
+.code-order {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+}
+
+.code-mode {
+  display: inline-flex;
+  flex: none;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+/* A node has only C: the switch is not shown while one is (`syncModeToSelection`). */
+.code-mode[hidden] {
+  display: none;
+}
+
+.code-order button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+}
+
+.code-order button[data-chosen] {
+  color: var(--accent);
+}
+
+.code-mode button {
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  padding: 2px 6px;
+  font-family: inherit;
+  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.code-mode button + button {
+  border-left: 1px solid var(--border);
+}
+
+/* The side in front wears the accent. */
+.code-mode button[data-chosen] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* The line between the list and the code is the list's own border; the handle lies over it and
+   takes no room, so what is right of it — the dump's bar, the bytes — runs up to the line. */
+.code-navigator-divider {
+  position: relative;
+  z-index: 1;
+  width: 5px;
+  margin-left: -1px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.code-main {
+  display: grid;
+  /* The bytes take the room left at most: a find bar or a banner coming up, or a window made
+     shorter, takes from them once the code has none (`ALSplitView.paneSizes`). */
+  grid-template-rows: auto auto auto auto minmax(0, 1fr) auto minmax(0, auto);
+  grid-template-areas: "find" "header" "stale" "banner" "code" "bar" "dump";
+  min-height: 0;
+  min-width: 0;
+}
+
+/* The analysis is of other bytes than the module's now: said over the code. */
+.code-stale {
+  grid-area: stale;
+  padding: 0 12px 8px;
+  /* The panel's body text, at the code's size (`ToolPanelFont.body`). */
+  font-size: var(--code-body-size, 13px);
+  color: var(--semantic-caution);
+}
+
+/* Why the function on screen wears New, when the comparison cannot say it: a yellow plate over the
+   code, its New badge at the left, the words selectable (`CodeNewMarkBanner`). The header's own 8
+   stand over it, and as many between it and the code (`belowBannerTops`). */
+.code-new-mark-banner {
+  grid-area: banner;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 12px 8px;
+  padding: 10px;
+  border: 1px solid var(--code-new-mark-banner-border);
+  border-radius: 7px;
+  background: var(--code-new-mark-banner);
+  font-size: 12px;
+}
+
+.code-new-mark-badge {
+  margin-left: 0;
+  margin-top: 1px;
+}
+
+.code-new-mark-words {
+  min-width: 0;
+  user-select: text;
+  cursor: text;
+}
+
+.code-new-mark-title {
+  font-weight: 600;
+}
+
+.code-new-mark-bullets {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* "•" and a tab: a line that wraps goes on under its own words, not under the bullet. */
+.code-new-mark-bullet {
+  padding-left: 14px;
+  text-indent: -14px;
+}
+
+.code-new-mark-bullet::before {
+  content: "•";
+  display: inline-block;
+  width: 14px;
+  text-indent: 0;
+}
+
+.code-header[hidden] {
+  display: none;
+}
+
+.code-header {
+  grid-area: header;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  /* No line under it: the code stands 8 below (`codeStack.spacing`). */
+  padding: 4px 12px 8px;
+  min-width: 0;
+}
+
+.code-occurrence-button {
+  border: 0;
+  background: none;
+  color: var(--text);
+  padding: 0 3px;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* The function's name, then the ASM/C switch beside it, as upstream's title row has them. */
+.code-title {
+  flex: 0 1 auto;
+  margin-right: 4px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  /* A title, a point over the code (`ToolPanelFont.title`). */
+  font-size: var(--code-title-size, 14px);
+  user-select: text;
+}
+
+/* The review's mark before the function's name, as the list draws it; a library function's
+   badge beside its plain mark. */
+.code-function-mark {
+  /* A navigator mark at the title's size, not the navigator's (`updateFunctionMark`). */
+  --code-nav-mark: var(--code-title-mark, 17px);
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  margin-right: -4px;
+}
+
+.code-function-mark > .code-mark:last-child {
+  margin-right: 0;
+}
+
+/* A called function's review mark before its name in the popover off the call, at the size of
+   the popover's title (`CodeFunctionPopover.loadView`: `CodeNavigatorIcon.side` of the title's
+   font, 1.2 times the words, rounded), half the words' size from the name. */
+.tool-panel-popover-title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  min-width: 0;
+}
+
+/* The name gives way to the mark's room and ends in an ellipsis: alone in the column it is
+   stretched to the panel's width, in a row it would keep its own and run past the edge. */
+.tool-panel-popover-title-row > .tool-panel-popover-title {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.code-function-popover-mark {
+  --code-nav-mark: calc(round(1.2em, 1px) + 3px);
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  /* The mark's own 5 after it given back: the row's gap alone stands before the name. */
+  margin-right: -5px;
+}
+
+/* The review's group before the name, `Fan ›`: in the title's font and grey, giving way
+   before the name does (`updateGroupInHeader`, `groupLabel`). The mark, the group and the name
+   stand 4 apart, as upstream's `functionLine` spaces them: the header's gap of 8 less the 4 each of
+   the mark and the group gives back. */
+.code-header-group {
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  font-size: var(--code-title-size, 14px);
+  color: var(--text-muted);
+  margin-right: -4px;
+}
+
+.code-title[data-placeholder] {
+  color: var(--text-muted);
+}
+
+/* The header and the code stand 12 in from the area's edges, the current line's band with them
+   (`codeStackLeading`). */
+.code-area {
+  grid-area: code;
+  margin-inline: 12px;
+  position: relative;
+  min-height: 0;
+  display: grid;
+}
+
+.code-c,
+.code-listing {
+  overflow: auto;
+  min-height: 0;
+  outline: none;
+  font-family: var(--hex-font-family, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
+  /* The code's type and line follow Settings (`CodePaneView.codeFont`, `codeLineHeight`). */
+  font-size: var(--code-font-size, 13px);
+  line-height: var(--code-line, 21px);
+}
+
+.code-c-spacer {
+  position: relative;
+  min-width: 100%;
+}
+
+/* The C is text the reader selects, as the text view upstream's is: a drag selects, a double
+   click a word, and Find and Copy take what is selected. Its text is set in from the view's top
+   and bottom and scrolls with it (`textContainerInset`; `C_TOP_INSET`, `DIFF_TOP_INSET`). */
+.code-c {
+  padding-block: 8px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.code-c-line,
+.code-listing-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: var(--code-line, 21px);
+  /* The C's and the diff's text, in from the band's edge: the text view's inset of 8 and its line
+     padding of 5 (`C_INSET`). */
+  padding-left: 13px;
+  white-space: pre;
+}
+
+/* A comment of the C, a line comment and a block comment alike, in the comments' font, its size
+   counted from the code's (Settings ▸ View ▸ Comment Font; `CodePaneView.reflowComments`), in the
+   diff too. */
+.code-token[data-marks~="comment"] {
+  font-family: var(--code-comment-family, system-ui, sans-serif);
+  font-size: var(--code-comment-size, 12px);
+}
+
+/* An instruction stands closer to the edge, in a table's cell (`CodeLineCell`). */
+.code-listing-row {
+  padding-left: 4px;
+  cursor: default;
+  outline: none;
+}
+
+/* The C's current line: the band says where the reader is, under the names highlighted on it
+   (`CodeTextView.drawCurrentLine`). */
+.code-c-line[data-current] {
+  background: var(--code-current-line);
+}
+
+/* The instruction the reader is at wears the C's current-line colour, not the
+   accent: its tokens keep their colours on it. */
+.code-listing-row[data-selected] {
+  background: var(--code-current-line);
+}
+
+.code-listing:focus-within .code-listing-row[data-selected] {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+/* A revision's diff: the lines only the earlier revision had on red, those only this one has on
+   green, the gutter's numbers and its mark in the panel's grey — the mark in the line's own
+   colour (`CodeDiffView.draw`). */
+.code-c.code-diff {
+  padding-block: 12px;
+}
+
+.code-diff-line[data-diff="removed"] {
+  background: var(--code-diff-removed);
+}
+
+.code-diff-line[data-diff="added"] {
+  background: var(--code-diff-added);
+}
+
+.code-diff-gutter {
+  color: var(--text-muted);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.code-diff-line[data-diff="removed"] .code-diff-mark {
+  color: var(--code-diff-removed-mark);
+}
+
+.code-diff-line[data-diff="added"] .code-diff-mark {
+  color: var(--code-diff-added-mark);
+}
+
+/* What is said in the code's place stands where the code would. */
+.code-message {
+  padding: 8px 13px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.code-token[data-kind="keyword"],
+.code-token[data-kind="mnemonic"] {
+  color: var(--code-keyword);
+}
+.code-token[data-kind="type"] {
+  color: var(--code-type);
+}
+.code-token[data-kind="function"],
+.code-token[data-kind="pcode"] {
+  color: var(--row-mark-code);
+}
+.code-token[data-kind="global"],
+.code-token[data-kind="label"] {
+  color: var(--code-global);
+}
+.code-token[data-kind="register"] {
+  color: var(--code-register);
+}
+.code-token[data-kind="constant"] {
+  color: var(--code-number);
+}
+.code-token[data-kind="string"] {
+  color: var(--code-string);
+}
+.code-token[data-kind="comment"] {
+  color: var(--code-comment);
+}
+.code-token[data-kind="address"] {
+  color: var(--text-muted);
+}
+.code-token[data-kind="bytes"] {
+  color: var(--text-faint);
+}
+.code-token[data-kind="note"] {
+  color: var(--zone-agent);
+}
+.code-token[data-kind="personNote"] {
+  color: var(--zone-person);
+}
+
+.code-token[data-bold] {
+  font-weight: 700;
+}
+
+/* Ghidra's printer sets a comma hard against what follows it: set apart as a
+   space would, the text keeping its offsets. */
+.code-token[data-spaced-comma] {
+  margin-right: 1ch;
+}
+
+/* A link underlines under the pointer with ⌘ or Ctrl, which is what follows it. */
+.code-token[data-link]:hover {
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* A name that explains itself: underlined under the pointer, as a link is, with the arrow and
+   question mark Xcode shows over a symbol that has Quick Help — the browser's own help pointer. */
+.code-token[data-marks~="explainable"]:hover {
+  text-decoration: underline;
+  cursor: help;
+}
+
+/* A popover over the code stands in the code's markup, but reads as every information popover
+   does: in the interface's type at the panels' size, which follows the code's
+   (`ToolPanelPopover.size`), the code in its own. */
+.code-c .help-popover,
+.code-listing .help-popover {
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: var(--hex-font-size, 13px);
+  line-height: 1.4;
+  white-space: normal;
+}
+
+/* What a name stands for: the facts in the code's type, quiet; the reference under the words,
+   smaller; the removed blocks' places as links. */
+.code-explanation-facts {
+  overflow-wrap: anywhere;
+  font-family: var(--hex-font-family, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
+  white-space: pre-line;
+  color: var(--text-muted);
+}
+
+.code-explanation-header {
+  margin: 0.4em 0 0;
+  font-size: 1em;
+  font-weight: 600;
+}
+
+.code-explanation-uses {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3em;
+}
+
+.code-explanation-use {
+  padding: 0;
+  border: none;
+  background: none;
+  font-family: var(--hex-font-family, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.code-explanation-source {
+  margin: 0.4em 0 0;
+  font-size: 0.85em;
+  overflow-wrap: anywhere;
+  color: var(--text-muted);
+}
+
+/* A type's C on the text's own ground in a rounded box with a hairline border, as Xcode's Quick
+   Help sets a declaration; a long line scrolls sideways, a long type downwards. */
+.code-snippet-box {
+  flex: 0 0 auto;
+  max-height: 20em;
+  margin: 0.4em 0;
+  padding: 0.8em;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  font-family: var(--hex-font-family, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
+  white-space: pre;
+}
+
+.code-function-signature {
+  font-family: var(--hex-font-family, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* A highlighted name's every occurrence, a box under the text as Xcode draws it. */
+.code-token[data-marks~="highlight"] {
+  background: var(--code-symbol-highlight);
+  border-radius: 2px;
+}
+
+.code-token[data-marks~="selected"] {
+  background: var(--selection);
+}
+
+/* The Find bar over the code, across the code area alone. */
+.code-find {
+  grid-area: find;
+  min-width: 0;
+}
+
+/* A found match's grey: see-through, so it lies over whatever the text is marked with and the
+   marking shows through it. On plain text it reads as the dump's grey. */
+.code-token[data-marks~="found"] {
+  background-image: linear-gradient(var(--code-find-match), var(--code-find-match));
+}
+
+/* The match the reader was put on: dark on the find yellow, until the selection leaves it. */
+.code-token[data-marks~="plate"] {
+  background: var(--find-indicator);
+  color: var(--find-indicator-ink);
+}
+
+/* The counter of a highlighted name's occurrences and its two arrows, beside ASM and C. */
+.code-occurrences {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.code-occurrences-count {
+  margin-right: 4px;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The place arrived at, flashed as the find indicator flashes. The flash leaves nothing behind:
+   what the place is marked with — its selection, the find's yellow — shows once it is over. */
+.code-token[data-marks~="flash"],
+.code-listing-row[data-flash] {
+  animation: code-flash 0.9s ease-in;
+}
+
+@keyframes code-flash {
+  from {
+    background: var(--find-indicator);
+  }
+  to {
+    background: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .code-token[data-marks~="flash"],
+  .code-listing-row[data-flash] {
+    animation: none;
+  }
+}
+
+.code-dump-bar {
+  grid-area: bar;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 24px;
+  padding: 0 8px;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-raised);
+  /* The comparison's words and the work line at the recipe line's size, two under the code's
+     (`drawComparisonFonts`, `recipeFont`). */
+  font-size: var(--code-recipe-size, 11px);
+  color: var(--text-muted);
+  /* The handle of the divider above the bytes, less its controls (`CodeDumpBar.handleRects`). */
+  cursor: row-resize;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.code-dump-bar :is(button, select, input, a) {
+  cursor: default;
+}
+
+.code-dump-bar-work {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.code-dump-bar-work > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The comparison, on the bar's right: the revision on screen, the arrows, the revision compared
+   with and Reset (`layOutComparison`). */
+.code-comparison {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 60%;
+  white-space: nowrap;
+}
+
+.code-comparison-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.code-comparison-arrows {
+  flex: none;
+  opacity: 0.6;
+}
+
+/* The revision compared with: plain text until the pointer is on it, then a rounded ground, as
+   a jump bar's line reads (`CodeMenuLine`). "No comparison" keeps the bar's grey. */
+.code-comparison-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 260px;
+  padding: 1px 4px;
+  overflow: hidden;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  text-overflow: ellipsis;
+}
+
+.code-comparison-line[data-compared] {
+  color: var(--text);
+}
+
+.code-comparison-line:not(:disabled):hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+/* Reset is the accent's while it can act, grey while it cannot (`updateResetButton`). */
+.code-comparison-reset {
+  padding: 0 2px;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+}
+
+.code-comparison-reset:disabled {
+  color: var(--text-muted);
+}
+
+/* What went wrong reads in red (`problemLabel`). */
+.code-dump-bar-work[data-problem] {
+  color: var(--semantic-bad);
+}
+
+/* The strip of the work in front: 80 points wide, filled as far as it has got, or a moving band
+   while that is not known (`workBar`). */
+.code-work-strip {
+  position: relative;
+  flex: none;
+  width: 80px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.code-work-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 3px;
+  background: var(--accent);
+}
+
+.code-work-strip[data-indeterminate] .code-work-fill {
+  width: 30%;
+  animation: code-work-move 1.2s ease-in-out infinite;
+}
+
+@keyframes code-work-move {
+  from {
+    left: -30%;
+  }
+  to {
+    left: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .code-work-strip[data-indeterminate] .code-work-fill {
+    animation: none;
+    width: 100%;
+    opacity: 0.5;
+  }
+}
+
+.code-dump-button {
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  padding: 2px;
+  display: inline-flex;
+}
+
+.code-dump-button[aria-pressed="true"] {
+  color: var(--accent);
+}
+
+.code-dump {
+  grid-area: dump;
+  min-height: 0;
+  max-height: 100%;
+  overflow: hidden;
+  display: grid;
+}
+
+/* Folded away or brought back by the bar's button, on the split's own animation; a drag sets the
+   height at once (`HEX_DUMP_FOLD_MS`). */
+.code-dump[data-folding] {
+  transition: height 200ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .code-dump[data-folding] {
+    transition: none;
+  }
+}
+
+/* The ways on from a name at the foot of its popover: links, side by side. */
+.code-popover-foot {
+  display: flex;
+  align-items: center;
+  gap: 1.5em;
+}
+
+.code-popover-link {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.code-popover-link:hover {
+  text-decoration: underline;
+}
+
+/* The navigator's head: the module and the revision of its review, and the book at its right
+   (`CodePaneView.build`). */
+/* The readiness strip between the list's switch and the rows (`CodeReviewReadinessBar`): 4px
+   tall, with 3px above and below, its rounded ends the strip's own. */
+.code-readiness {
+  box-sizing: border-box;
+  height: calc(var(--readiness-strip, 4px) + 2 * var(--readiness-padding, 3px));
+  margin: 0 8px 4px;
+  padding: var(--readiness-padding, 3px) 0;
+}
+
+/* Hidden, the band keeps its margins: only its height goes, so the switch and the rows stay as
+   far apart as with the strip. */
+.code-readiness[data-hidden] {
+  height: 0;
+  padding: 0;
+}
+
+/* A tab over the lists — Search, Interfaces, a record — stands right under the switch, as if there
+   were no band at all (`searchPanel.topAnchor`). */
+.code-readiness[data-hidden="tab"] {
+  margin-bottom: 0;
+}
+
+.code-readiness-strip {
+  display: flex;
+  height: 100%;
+  overflow: hidden;
+  border-radius: calc(var(--readiness-strip, 4px) / 2);
+}
+
+.code-readiness-strip > span {
+  flex: none;
+  height: 100%;
+}
+
+/* The module line and the versions line under it, the New badge and the book at the right of the
+   module line, centred on it (`moduleBlock`). The badge and the book take the columns after the
+   module line as they come, so a badge that is not drawn leaves no column and no gap. */
+.code-navigator-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-columns: auto;
+  align-items: center;
+  column-gap: 4px;
+  row-gap: 1px;
+  min-width: 0;
+  padding: 6px 8px 0 12px;
+  /* The module's name and its revision a title, a point over the code (`ToolPanelFont.title`). */
+  font-size: var(--code-title-size, 14px);
+}
+
+.code-module-line {
+  grid-row: 1;
+  grid-column: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* The versions line: the tray under the title's first mark, the analysis and the Ghidra version in
+   the quiet grey, two points under the code (`recipeVersions`, `recipeFont`). Plain text: it opens
+   nothing. */
+.code-recipe-line {
+  grid-row: 2;
+  grid-column: 1;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  font-size: var(--code-recipe-size, 11px);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.code-recipe-line > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.code-recipe-tray {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+}
+
+/* The readiness circle and the origin badge before the module's name (`drawModuleMarks`): the
+   tree's marks, scaled to the title. */
+.code-module-readiness {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  margin-right: 2px;
+}
+
+.code-module-readiness > .tool-row-code-badge {
+  margin-inline-start: 0;
+}
+
+.code-module-line > .tool-origin-badge {
+  margin-inline-start: 0;
+  margin-right: 2px;
+  /* The tree's badge, scaled to the title (`drawModuleMarks`). */
+  font-size: var(--code-title-badge, 11px);
+}
+
+.code-module-name {
+  min-width: 40px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  user-select: text;
+}
+
+.code-module-revision {
+  flex: none;
+  /* In the title's font, as the name is, and grey. */
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+/* Clear New marks: the eye, beside the order buttons; unavailable while nothing is marked. */
+.code-clear-new-marks {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+}
+
+.code-clear-new-marks:disabled {
+  opacity: 0.45;
+}
+
+/* The book: grey while there is no description, in the link colour once there is one, in the
+   accent while the description is on screen; unavailable while there is nothing to open. */
+.code-description-button {
+  flex: none;
+  margin-left: auto;
+  display: inline-flex;
+  padding: 1px 2px;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+}
+
+.code-description-button[data-has-description] {
+  color: var(--accent);
+}
+
+.code-description-button[data-chosen] {
+  color: var(--accent);
+}
+
+.code-description-button:disabled {
+  opacity: 0.45;
+}
+
+/* The description's New, to the left of the book: the book keeps its place at the right. */
+.code-description-badge {
+  grid-row: 1;
+}
+
+.code-navigator-head > .code-description-button {
+  grid-row: 1;
+  margin-left: 0;
+}
+
+.code-book {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+/* The description in place of the code: the column of sections at its left, set in from the
+   area's edges as far as the text is from its top (`CodePaneView.updateHeaderForMode`). */
+.code-description-area {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+  min-width: 0;
+}
+
+.code-description-area[data-column] {
+  grid-template-columns: 220px minmax(0, 1fr);
+}
+
+/* The column of sections: chrome beside the document, not part of it, and filled to say so
+   (`SectionColumnView`): a light fill over the document's ground, darker over light and lighter
+   over dark, which its rows stand on too, so the section being read is the one block in it. */
+.code-description-sections {
+  --code-nav-ground: color-mix(in srgb, var(--text) 5%, var(--surface));
+  --nav-selection: var(--selection-unemphasized);
+  --nav-selection-ink: var(--text);
+  margin: 8px 0 8px 8px;
+  min-height: 0;
+  display: grid;
+  border-radius: 6px;
+  background: var(--code-nav-ground);
+  overflow: hidden;
+}
+
+.code-description-sections .code-nav-tree-scroll:focus-within {
+  --nav-selection: var(--selection-strong);
+  --nav-selection-ink: var(--selection-strong-text);
+}
+
+.code-description {
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+  display: grid;
+}
+
+.code-description-text {
+  --description-size: var(--hex-font-size, 13px);
+  overflow: auto;
+  min-height: 0;
+  position: relative;
+  outline: none;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: var(--description-size);
+  line-height: 1.3;
+  user-select: text;
+  -webkit-user-select: text;
+  overflow-wrap: anywhere;
+}
+
+.code-description-paragraph {
+  position: relative;
+}
+
+.code-description-content {
+  position: relative;
+}
+
+/* The description against a revision: a paragraph only that revision had on red, one only this
+   one has on green, the width of the view; a cell or a code block's line in its own box
+   (`DescriptionTextView.drawTints`). */
+.code-description-paragraph[data-diff="removed"] {
+  background: var(--code-diff-removed);
+  box-shadow:
+    -20px 0 0 var(--code-diff-removed),
+    20px 0 0 var(--code-diff-removed);
+}
+
+.code-description-paragraph[data-diff="added"] {
+  background: var(--code-diff-added);
+  box-shadow:
+    -20px 0 0 var(--code-diff-added),
+    20px 0 0 var(--code-diff-added);
+}
+
+.code-description-cell[data-diff="removed"],
+.code-description-paragraph[data-kind="code"] [data-marks~="diff-removed"] {
+  background: var(--code-diff-removed);
+}
+
+.code-description-cell[data-diff="added"],
+.code-description-paragraph[data-kind="code"] [data-marks~="diff-added"] {
+  background: var(--code-diff-added);
+}
+
+.code-description-diff-mark {
+  position: absolute;
+  top: 0;
+  font-family: var(--hex-font-family, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
+  font-weight: 400;
+  color: var(--code-diff-added-mark);
+}
+
+.code-description-diff-mark[data-removed] {
+  color: var(--code-diff-removed-mark);
+}
+
+.code-description-paragraph[data-quoted] {
+  color: var(--text-muted);
+}
+
+/* An item's marker, hung in the margin before its first line. */
+.code-description-marker {
+  display: inline-block;
+  width: calc(var(--description-size) * 1.6);
+  margin-left: calc(var(--description-size) * -1.6);
+  color: var(--text-muted);
+}
+
+.code-description-marker[data-ordered] {
+  font-variant-numeric: tabular-nums;
+}
+
+.code-description-paragraph[data-kind="heading"] {
+  font-weight: 600;
+}
+
+.code-description-paragraph[data-kind="heading"][data-level="1"] {
+  font-size: calc(var(--description-size) + 8px);
+  font-weight: 700;
+}
+
+.code-description-paragraph[data-kind="heading"][data-level="2"] {
+  font-size: calc(var(--description-size) + 4px);
+}
+
+.code-description-paragraph[data-kind="heading"][data-level="3"] {
+  font-size: calc(var(--description-size) + 2px);
+}
+
+.code-description-paragraph[data-kind="heading"][data-level="4"] {
+  font-size: calc(var(--description-size) + 1px);
+}
+
+/* A code block: the code's typeface on its background, as wide as the text, broken anywhere. */
+.code-description-paragraph[data-kind="code"] > .code-description-content {
+  padding: calc(var(--description-size) * 0.6);
+  background: var(--code-description-code);
+  font-family: var(--hex-font-family, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.code-description-strong {
+  font-weight: 700;
+}
+
+.code-description-emphasized {
+  font-style: italic;
+}
+
+.code-description-struck {
+  text-decoration: line-through;
+}
+
+.code-description-code {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.92em;
+  background: var(--code-description-code);
+}
+
+.code-description-strong.code-description-code {
+  font-weight: 600;
+}
+
+.code-description-link {
+  color: var(--accent);
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.code-description-table {
+  border-collapse: collapse;
+  margin: 0;
+}
+
+.code-description-cell {
+  border: 0.5px solid var(--border);
+  padding: calc(var(--description-size) * 0.35);
+  vertical-align: top;
+}
+
+.code-description-cell[data-header] {
+  background: var(--code-description-table-header);
+  font-weight: 600;
+}
+
+.code-description-run[data-marks~="selected"] {
+  background: var(--selection);
+}
+
+.code-description-run[data-marks~="found"] {
+  background-image: linear-gradient(var(--code-find-match), var(--code-find-match));
+}
+
+.code-description-run[data-marks~="plate"] {
+  background: var(--find-indicator);
+  color: var(--find-indicator-ink);
+}
+
+.code-description-run[data-marks~="flash"] {
+  animation: code-flash 0.9s ease-in;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .code-description-run[data-marks~="flash"] {
+    animation: none;
+  }
+}
+
+/* What stands in the description's place while there is none. */
+.code-description-placeholder {
+  position: absolute;
+  left: 50%;
+  top: calc(50% - 20px);
+  transform: translate(-50%, -50%);
+  width: min(420px, calc(100% - 40px));
+  text-align: center;
+  color: var(--text-muted);
+  font-size: var(--hex-font-size, 13px);
+  pointer-events: none;
+}
+
+/* The close button over the text's corner: a grey circle with a cross. */
+.code-description-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  cursor: default;
+}
+
+/* The window over the app while a restore runs (desktop shell; `RestoreProgressWindow.tsx`):
+   upstream's panel — the icon, the title, the steps, a bar and the document being opened. A
+   window of its own with no frame, moved by its background, at the one size it keeps. */
+.restore-window {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 20px;
+}
+
+.restore-window-icon {
+  flex: none;
+  width: 56px;
+  height: 56px;
+}
+
+.restore-window-text {
+  display: flex;
+  flex-direction: column;
+  width: 380px;
+  min-width: 0;
+}
+
+.restore-window-title {
+  margin: 0 0 12px;
+  font-size: 13px;
+  font-weight: 700;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.restore-window-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.restore-window-step {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  min-width: 0;
+}
+
+.restore-window-step-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.restore-window-step[data-mark="pending"] .restore-window-step-title {
+  color: var(--text-faint);
+}
+
+.restore-window-mark,
+.restore-window-spinner {
+  flex: none;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+}
+
+.restore-window-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1;
+}
+
+/* Still to come: a dotted circle, as upstream's `circle.dotted`. */
+.restore-window-step[data-mark="pending"] .restore-window-mark {
+  border: 1.5px dotted var(--text-faint);
+  border-radius: 50%;
+  transform: scale(0.8);
+}
+
+.restore-window-spinner {
+  border: 2px solid var(--border-strong);
+  border-top-color: var(--text-muted);
+  border-radius: 50%;
+  animation: microcode-spin 0.8s linear infinite;
+}
+
+.restore-window-count {
+  flex: none;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.restore-window-bar {
+  width: 100%;
+  height: 6px;
+  margin: 0 0 8px;
+  accent-color: var(--accent);
+}
+
+.restore-window-item {
+  margin: 0;
+  font-size: 11px;
+  color: var(--text-muted);
+  overflow: hidden;
+  white-space: pre;
+  text-overflow: ellipsis;
 }

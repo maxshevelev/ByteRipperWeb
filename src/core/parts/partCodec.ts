@@ -228,6 +228,13 @@ export interface PartBadge {
    * @upstream Packages/PartCodec/Sources/PartCodec/PartCodec.swift#PartBadge.explanation
    */
   readonly explanation: string;
+  /**
+   * A symbol before the word, by its SF Symbol name — the code glyph on a `Code` badge. Nothing
+   * for a plain badge; a conversion badge draws its own ⇄ rather than naming a symbol here.
+   *
+   * @upstream Packages/PartCodec/Sources/PartCodec/PartCodec.swift#PartBadge.symbolName
+   */
+  readonly symbolName?: string | undefined;
 }
 
 /**

@@ -1,7 +1,7 @@
 import { L } from "@/core/localization/localization";
 import type { UEFIECFact } from "@/tools/uefi/uefiECFacts";
 import { ToolPanelInfoButton } from "@/ui/toolPanel/ToolPanelInfoButton";
-import { ToolPanelPopover } from "@/ui/toolPanel/ToolPanelPopover";
+import { ToolPanelPopover, ToolPanelPopoverAction } from "@/ui/toolPanel/ToolPanelPopover";
 
 /**
  * What an EC image's (i) shows: the image's version as the title — the node's name
@@ -16,19 +16,25 @@ import { ToolPanelPopover } from "@/ui/toolPanel/ToolPanelPopover";
  * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIECImagePopover.swift#UEFIECImagePopover.show
  * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIECImagePopover.swift#UEFIECImagePopover.close
  * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIECImagePopover.swift#UEFIECImagePopover.loadView
+ * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIECImagePopover.swift#UEFIECImagePopover.offersCode
  * @upstream-differs a React component over the shared `ToolPanelPopover`, rendered by its owner while
- * it is open; and no **Open with Code**: that button opens a module's stored analysis, and the
- * web has no code-analysis service (the owner's decision, 2026-12-10)
+ * it is open
  */
 // help: panel.uefi.ec-image
 export function UefiECImagePopover({
   title,
   rows,
+  openCode,
   anchor,
   onClose,
 }: {
   readonly title: string;
   readonly rows: readonly UEFIECFact[];
+  /**
+   * **Open with Code** under the list, when the image's module has a stored analysis; nothing
+   * offers none.
+   */
+  readonly openCode?: (() => void) | undefined;
   /** The (i) the reader pressed. */
   readonly anchor: HTMLElement | null;
   readonly onClose: () => void;
@@ -49,6 +55,16 @@ export function UefiECImagePopover({
           </div>
         ))}
       </div>
+      {openCode === undefined ? null : (
+        // help: panel.uefi.open-with-code
+        <ToolPanelPopoverAction
+          title={L("Open with Code")}
+          onClick={() => {
+            onClose();
+            openCode();
+          }}
+        />
+      )}
     </ToolPanelPopover>
   );
 }
@@ -63,9 +79,8 @@ export function UefiECImagePopover({
  * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelModuleInfo.swift#ToolPanelModuleInfoButton
  * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelModuleInfo.swift#ToolPanelModuleInfoButton.isECImage
  * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolPanelModuleInfo.swift#ToolPanelModuleInfoButton.describe
- * @upstream-differs upstream's button is the module summary's or, with `isECImage` set, the EC
- * image's; the web's row wears it for an EC image only, a module's summary being the
- * code-analysis service's
+ * @upstream-differs upstream's one button is the module summary's or, with `isECImage` set, the
+ * EC image's; the web has a component for each, this one and `ModuleSummaryInfoMark`
  */
 // help: panel.uefi.ec-image
 export function ECImageInfoMark({

@@ -70,6 +70,19 @@ export interface DockItem {
    */
   readonly transformExplanation?: string | undefined;
   /**
+   * The symbol before the badge's word — the code glyph on a Code panel's pill.
+   *
+   * @upstream ByteRipperApp/Fragments/FragmentDockStrip.swift#FragmentDockStrip.Item.transformSymbol
+   */
+  readonly transformSymbol?: string | undefined;
+  /**
+   * Whether the badge is a conversion the bytes went through, drawn with ⇄; false for a badge that
+   * is a kind, as `Code` is.
+   *
+   * @upstream ByteRipperApp/Fragments/FragmentDockStrip.swift#FragmentDockStrip.Item.transformIsTransform
+   */
+  readonly transformIsTransform?: boolean | undefined;
+  /**
    * What the pill holds: a part of a dump, the help book or the Agent window.
    * Decides the glyph and what the ✕ is called — the dock holds identity and
    * order and nothing else, so a book is not a document, and "Close chip.bin"
@@ -195,7 +208,8 @@ function FragmentPill({
         {item.transform === undefined ? null : (
           <PartBadge
             text={item.transform}
-            isTransform
+            isTransform={item.transformIsTransform ?? true}
+            symbolName={item.transformSymbol}
             title={item.transformExplanation}
             className="fragment-pill-badge"
           />

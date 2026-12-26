@@ -9,11 +9,11 @@
  * belonging to neither. The ME engine has no opinion on a colour, and a tool
  * may not reach another tool's presentation, so this is the one place both can.
  *
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolValueTone.swift#ToolValueTone
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolValueTone.swift#ToolValueTone.standard
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolValueTone.swift#ToolValueTone.good
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolValueTone.swift#ToolValueTone.caution
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolValueTone.swift#ToolValueTone.bad
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolValueTone.swift#ToolValueTone
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolValueTone.swift#ToolValueTone.standard
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolValueTone.swift#ToolValueTone.good
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolValueTone.swift#ToolValueTone.caution
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolValueTone.swift#ToolValueTone.bad
  * @upstream-differs a string union, where upstream's enum also carries the
  * colour, the font and the drawing: a browser reads those off the stylesheet
  */
@@ -24,6 +24,6 @@ export type ToolValueTone = "standard" | "good" | "caution" | "bad";
  * well as coloured: the weight is what makes a state read at a glance rather
  * than as one more line of text.
  *
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolValueTone.swift#ToolValueTone.isStatus
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolValueTone.swift#ToolValueTone.isStatus
  */
 export const isStatusTone = (tone: ToolValueTone): boolean => tone !== "standard";

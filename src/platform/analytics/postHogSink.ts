@@ -10,8 +10,9 @@ import { type ScrubContext, scrubProperties } from "@/core/analytics/scrub";
  * loaded, so it neither writes an identifier nor touches the network. What it sends:
  * - no person profile (`person_profiles: 'never'`): events carry an anonymous installation id
  *   and nothing that could be joined to a person;
- * - the country, from the address the request came from (GeoIP); the address itself is dropped,
- *   the PostHog project discarding client IPs;
+ * - the location, from the address the request came from (GeoIP): the country and, where PostHog can
+ *   tell them, region, city, postal code and coordinates; the address itself is dropped, the
+ *   project discarding client IPs;
  * - an uncaught error or rejection, as an `$exception` event with its message and stack, the
  *   paths, quoted text and the known files' names taken out (`scrub`).
  * What it asks: nothing but the ingestion. Never feature flags (`advanced_disable_flags`): the app

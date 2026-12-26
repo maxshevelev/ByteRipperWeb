@@ -2,6 +2,7 @@ import type { FoundEncoding, SmartAs } from "@/core/analytics/analyticsEvent";
 import type { DiffEdit } from "@/core/diff/diffEngine";
 import { type FindRange, type SearchDirection, sameRange } from "@/core/find/findContent";
 import { FindIndexer } from "@/core/find/findIndexer";
+import { type TextFindIndexer, type TextQuery, textQuery } from "@/core/find/textFindContent";
 import { L } from "@/core/localization/localization";
 import {
   ByteFindContent,
@@ -28,6 +29,13 @@ import {
   attemptQuery,
   attemptsFor,
 } from "@/core/search/smartSearch";
+import {
+  type CodeQueryEntry,
+  mostRecentCodeQuery,
+  recordCodeQuery,
+  storedWholeWord,
+  storeWholeWord,
+} from "@/state/codeFindHistory";
 import { recordJump } from "@/state/navigationStore";
 import { dismissNotice, showNotice, showWrapNotice } from "@/state/noticeStore";
 import { BackgroundOperation, beginOperation } from "@/state/operationStore";
@@ -161,6 +169,14 @@ export interface FindBarState {
    */
   readonly caseSensitive: boolean;
   /**
+   * The bar's own whole-word rule, read over code alone: a match is a whole name, not part of a
+   * longer one. A toggle also stores it as the choice a new bar starts with.
+   *
+   * @upstream ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.wholeWordRule
+   * @upstream ByteRipperApp/Search/FindBarView.swift#FindBarView.wholeWordRule
+   */
+  readonly wholeWord: boolean;
+  /**
    * @upstream ByteRipperApp/Search/FindBarView.swift#FindBarView.onError
    * @upstream ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.onError
    */
@@ -213,6 +229,13 @@ export interface SearchState {
    */
   readonly bars: Readonly<Partial<Record<SurfaceId, FindBarState>>>;
   readonly results: Readonly<Record<PaneId, PaneResults>>;
+  /**
+   * The surfaces that show a code pane, whose bar stands over the code rather than across the
+   * panes.
+   *
+   * @upstream ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.shownIn
+   */
+  readonly codeSurfaces: Readonly<Partial<Record<SurfaceId, true>>>;
 }
 
 /**
@@ -363,6 +386,7 @@ const closedBar = (caseSensitive: boolean): FindBarState => ({
   query: "",
   encoding: "hex",
   caseSensitive,
+  wholeWord: storedWholeWord(),
   problem: undefined,
   stagedPattern: undefined,
 });
@@ -376,6 +400,7 @@ export const searchStore = createStore<SearchState>({
   history: storedHistory(),
   bars: { [WORKSPACE_SURFACE]: closedBar(startingCaseRule) },
   results: { a: NO_RESULTS, b: NO_RESULTS },
+  codeSurfaces: {},
 });
 
 /**
@@ -413,6 +438,31 @@ export function resultsFor(state: SearchState, pane: PaneId): PaneResults {
   // A pane nothing has searched yet has no row of its own — a part opened over a file starts
   // that way — and reads as a search that found nothing, which is what it is.
   return state.results[pane] ?? NO_RESULTS;
+}
+
+/**
+ * The match the dump draws the yellow plate on: the bytes the code screen pointed at while they
+ * are still exactly the selection, else the find bar's current match. Bytes pointed at — a
+ * global's, a string's, a GUID's, reached from a name in the C — are seen at once, as a search's
+ * current match is; the plate goes when the selection moves, and nothing has to take it away.
+ *
+ * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.hexCurrentMatch
+ * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.pointedRange
+ */
+export function plateMatch(
+  pointed: FindRange | undefined,
+  selection: { readonly start: number; readonly end: number } | undefined,
+  current: FindRange | undefined
+): FindRange | undefined {
+  if (
+    pointed !== undefined &&
+    selection !== undefined &&
+    selection.start === pointed.start &&
+    selection.end === pointed.end
+  ) {
+    return pointed;
+  }
+  return current;
 }
 
 /** Replaces part of one pane's results, leaving every other pane's alone. */
@@ -585,6 +635,12 @@ export function runSearch(
 ): void {
   const state = searchStore.getSnapshot();
   const bar = barFor(state, surface);
+  const code = searchedCodes.get(surface);
+  if (code !== undefined) {
+    recordUsage({ kind: "findUsed", findKind: "code" });
+    runCodeSearch(textQuery(query, bar.caseSensitive, bar.wholeWord), direction, code, surface);
+    return;
+  }
   const pane = searchedPane(surface);
   const finder = finders.get(pane);
   const attempts = attemptsForField(query, bar.encoding, state.smart, bar.caseSensitive);
@@ -1017,6 +1073,10 @@ export function searchAnchor(
  * puts the caret on it rather than selecting it. A selection the reader made comes first.
  */
 export function stepSearch(direction: SearchDirection, surface: SurfaceId = frontSurface()): void {
+  if (searchedCodes.has(surface)) {
+    findCodeAgain(direction, surface);
+    return;
+  }
   const pane = searchedPane(surface);
   const finder = finders.get(pane);
   const slot = paneState(pane);
@@ -1196,7 +1256,7 @@ export function stageFindPattern(
 /**
  * How long a selection may be to be used as a pattern.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.maxSelectionFindBytes
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.maxSelectionFindBytes
  */
 export const MAX_SELECTION_FIND_BYTES = 1024;
 
@@ -1209,12 +1269,18 @@ export const MAX_SELECTION_FIND_BYTES = 1024;
  * Where the caret was typing is where the selection was made (§7): the hex column asks about
  * bytes, the decoded-text column about text.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.useSelectionForFind
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.useSelectionForFind
  * @upstream-differs the web has no action of its own for this: the command is folded into ⌘F
  * (`AppShell`), which takes the selection before it opens the bar. The refusal plate and the
  * region rule are upstream's.
  */
 export async function useSelectionForFind(): Promise<void> {
+  // Over a code pane the bar reads text: the selection in the C is what is taken, never the
+  // module's bytes.
+  if (searchedCodes.has(frontSurface())) {
+    stageCodeSelection();
+    return;
+  }
   const workspace = workspaceStore.getSnapshot();
   const pane = paneInFront();
   const slot = paneIn(workspace, pane);
@@ -1343,6 +1409,17 @@ export function openSearch(surface: SurfaceId = frontSurface()): boolean {
   const bar = barFor(state, surface);
   if (bar.open) return true;
   const staged = bar.stagedPattern;
+  const code = searchedCodes.get(surface);
+  if (code !== undefined) {
+    // Over code the bar offers the last search of the code, not of the dump.
+    updateBar(surface, {
+      open: true,
+      query: staged?.text ?? mostRecentCodeQuery()?.pattern ?? "",
+      problem: undefined,
+    });
+    code.showFindBar();
+    return false;
+  }
   const last = state.history[0];
   updateBar(
     surface,
@@ -1407,6 +1484,14 @@ export function closeSearch(surface: SurfaceId = frontSurface()): void {
   // The plate is about a search, and closing the bar means that search is over.
   dismissNotice();
   searchToRecord.delete(surface);
+  const code = searchedCodes.get(surface);
+  if (code !== undefined) {
+    codeSearchToRecord.delete(surface);
+    updateBar(surface, { open: false, problem: undefined });
+    code.hideFindBar();
+    code.focusFoundText();
+    return;
+  }
   // Every search's showing goes; the sets survive, so an open results panel goes on listing the
   // search that was actually run.
   for (const pane of panesOf(surface)) {
@@ -1438,6 +1523,7 @@ export function cancelSurfaceSearches(surface: SurfaceId): void {
  * takes its bar, its search and its results with it.
  *
  * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.open
+ * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.findIsCaseSensitive
  */
 function followParts(): void {
   const parts = workspaceStore.getSnapshot().parts;
@@ -1607,4 +1693,272 @@ export function noteToolPatternFound(text: string, encoding: SearchEncoding): vo
   if (history === state.history) return;
   storeHistory(history);
   searchStore.update((current) => ({ ...current, history }));
+}
+
+// MARK: - Searching the code (#41)
+
+/**
+ * What a surface's bar asks of the code pane it shows: the code panel's side of a search.
+ *
+ * @upstream ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.searchedCode
+ * @upstream-differs an interface the pane's controller answers, so the store needs no view
+ */
+export interface SearchedCode {
+  readonly finder: TextFindIndexer;
+  prepareForFind(): void;
+  findAnchor(direction: SearchDirection): number;
+  showFindMatch(range: FindRange): void;
+  dropSelectedFindMatch(): void;
+  readonly findSelection: string | undefined;
+  showFindBar(): void;
+  hideFindBar(): void;
+  focusFoundText(): void;
+  /**
+   * The Search tab's field takes the bar's pattern: one pattern for the function and for every
+   * function.
+   *
+   * @upstream ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.runCodeSearch
+   */
+  setSearchTabQuery?(change: { readonly text: string }): void;
+  /** The Search tab in front, its field holding the pattern to search every function for. */
+  showSearchInFunctions?(barText: string | undefined): void;
+}
+
+/**
+ * Whether the surface in front shows a code pane: only a code pane has functions to search.
+ *
+ * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.validateMenuItem
+ */
+export function showsSearchableCode(surface: SurfaceId = frontSurface()): boolean {
+  return searchedCodes.get(surface)?.showSearchInFunctions !== undefined;
+}
+
+/**
+ * Edit ▸ Find in All Functions: the code pane's Search tab, its field holding the pattern — the
+ * selected C, else what the open bar over the code holds, else what the field held, else the last
+ * code search — ready to type over.
+ *
+ * @upstream ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.showSearchInFunctions
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.findInFunctions
+ * @upstream-differs no find pasteboard, which the web does not keep
+ */
+export function showSearchInFunctions(surface: SurfaceId = frontSurface()): void {
+  const code = searchedCodes.get(surface);
+  if (code?.showSearchInFunctions === undefined) return;
+  const bar = barFor(searchStore.getSnapshot(), surface);
+  code.showSearchInFunctions(bar.open && bar.query !== "" ? bar.query : undefined);
+}
+
+/** The code pane each surface shows, when it shows one. */
+const searchedCodes = new Map<SurfaceId, SearchedCode>();
+
+/**
+ * What was typed when a search of the code started, waiting to be remembered: the history is the
+ * searches that found something.
+ *
+ * @upstream ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.codeSearchToRecord
+ */
+const codeSearchToRecord = new Map<SurfaceId, CodeQueryEntry>();
+
+/**
+ * The surface shows `code`, or no code any more: the bar stands over the code of a code pane and
+ * reads text; across the top of the panes otherwise, reading bytes. An open bar follows to where
+ * it now belongs. `leaving` lets a pane give the surface up only while it is the one there.
+ *
+ * @upstream ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.contentChanged
+ * @upstream ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.place
+ * @upstream ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.shownIn
+ */
+export function setSearchedCode(
+  surface: SurfaceId,
+  code: SearchedCode | undefined,
+  leaving?: SearchedCode
+): void {
+  if (code === undefined) {
+    if (leaving !== undefined && searchedCodes.get(surface) !== leaving) return;
+    searchedCodes.delete(surface);
+    searchStore.update((state) => {
+      const { [surface]: _gone, ...rest } = state.codeSurfaces;
+      return { ...state, codeSurfaces: rest };
+    });
+    return;
+  }
+  searchedCodes.set(surface, code);
+  searchStore.update((state) => ({
+    ...state,
+    codeSurfaces: { ...state.codeSurfaces, [surface]: true },
+  }));
+  if (barFor(searchStore.getSnapshot(), surface).open) code.showFindBar();
+}
+
+/** The code pane a surface's bar searches, when it shows one. */
+export const searchedCode = (surface: SurfaceId): SearchedCode | undefined =>
+  searchedCodes.get(surface);
+
+/**
+ * A press of Return, ‹ › or ⌘G over a code pane: a step through the search in hand, or a new
+ * search of the text on screen — the C of the function. A search that finds nothing lets the
+ * match an earlier one selected go; the count says Not Found.
+ *
+ * @upstream ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.runCodeSearch
+ * @upstream ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.noteSearchStarted
+ * @upstream-differs no beep: the browser has none to give, and the count says what it would
+ */
+export function runCodeSearch(
+  query: TextQuery,
+  direction: SearchDirection,
+  code: SearchedCode,
+  surface: SurfaceId,
+  recording = true
+): void {
+  if (query.text.length === 0) return;
+  dismissNotice();
+  // A search supersedes a staged pattern; what was typed is kept to be written down if it finds.
+  updateBar(surface, { stagedPattern: undefined });
+  if (recording) {
+    codeSearchToRecord.set(surface, {
+      pattern: query.text,
+      caseSensitive: query.caseSensitive,
+      wholeWord: query.wholeWord,
+    });
+  } else {
+    codeSearchToRecord.delete(surface);
+  }
+  // One pattern for the function and for every function.
+  code.setSearchTabQuery?.({ text: query.text });
+  code.prepareForFind();
+  const finder = code.finder;
+  const anchor = code.findAnchor(direction);
+  if (finder.hasMatches(query) && finder.passInFlight === undefined) {
+    const step = finder.indexedStep(direction, anchor);
+    if (step !== undefined) {
+      landOnCode(step.range, step.wrapped, direction, code);
+      return;
+    }
+    void finder.step(direction, anchor).then((outcome) => {
+      if (outcome.kind === "indexed") {
+        landOnCode(outcome.step.range, outcome.step.wrapped, direction, code);
+      } else if (outcome.kind === "scanned") {
+        landOnCode(outcome.range, outcome.wrapped, direction, code);
+      } else if (outcome.kind === "notFound") {
+        code.dropSelectedFindMatch();
+      }
+    });
+    return;
+  }
+  finder.onFoundSomething = () => recordFoundCodeSearch(surface);
+  void finder.start([query], anchor, direction, true, (outcome) => {
+    if (outcome.kind === "found") {
+      recordFoundCodeSearch(surface);
+      landOnCode(outcome.range, outcome.wrapped, direction, code);
+    } else if (outcome.kind === "nothing") {
+      code.dropSelectedFindMatch();
+    }
+  });
+}
+
+/**
+ * Puts the reader on a match in the code, and says so when it wrapped — as in the dump.
+ *
+ * @upstream ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.land
+ * @upstream-differs the keyboard stays where it is: a search from the bar leaves it in the field,
+ * and a ⌘G leaves it where it was pressed, which is what `handOffFocus` restores upstream
+ */
+function landOnCode(
+  range: FindRange,
+  wrapped: boolean,
+  direction: SearchDirection,
+  code: SearchedCode
+): void {
+  code.showFindMatch(range);
+  if (wrapped) showWrapNotice(direction);
+}
+
+/**
+ * The code search that was started found something: it is worth offering again.
+ *
+ * @upstream ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.recordFoundCodeSearch
+ */
+function recordFoundCodeSearch(surface: SurfaceId): void {
+  const started = codeSearchToRecord.get(surface);
+  if (started === undefined) return;
+  codeSearchToRecord.delete(surface);
+  recordCodeQuery(started);
+}
+
+/**
+ * ⌘G / ⇧⌘G over a code pane: the next match of what the bar holds. A closed bar opens, so what
+ * is being looked for is on screen.
+ *
+ *
+ * Upstream's `findAgain` over code, without its find pasteboard, which the web does not keep.
+ */
+function findCodeAgain(direction: SearchDirection, surface: SurfaceId): void {
+  if (!barFor(searchStore.getSnapshot(), surface).open) openSearch(surface);
+  const bar = barFor(searchStore.getSnapshot(), surface);
+  runSearch(bar.query, direction, surface);
+}
+
+/**
+ * ⌘E over a code pane: the text selected in the C becomes the pattern. False when the code has
+ * nothing selected.
+ *
+ * @upstream ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.stageCodeSelection
+ */
+export function stageCodeSelection(surface: SurfaceId = frontSurface()): boolean {
+  const text = searchedCodes.get(surface)?.findSelection;
+  if (text === undefined) return false;
+  stageFindPattern({ text, encoding: "utf8" }, surface);
+  return true;
+}
+
+/**
+ * A recent code query picked from the field's menu: it fills the field and both rules, and runs
+ * — recording nothing, as a pick from the dump's list does.
+ *
+ * @upstream ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.codeRecentPicked
+ */
+export function pickCodeQuery(entry: CodeQueryEntry, surface: SurfaceId): void {
+  updateBar(surface, {
+    query: entry.pattern,
+    caseSensitive: entry.caseSensitive,
+    wholeWord: entry.wholeWord,
+    problem: undefined,
+    stagedPattern: undefined,
+  });
+  const code = searchedCodes.get(surface);
+  if (code === undefined) return;
+  runCodeSearch(
+    textQuery(entry.pattern, entry.caseSensitive, entry.wholeWord),
+    "forward",
+    code,
+    surface,
+    false
+  );
+}
+
+/**
+ * The whole-word toggle of a bar: its own rule, and the choice a new bar starts with.
+ *
+ * @upstream ByteRipperApp/Search/PatternQueryControls.swift#PatternQueryControls.wordToggled
+ */
+export function setWholeWord(wholeWord: boolean, surface: SurfaceId): void {
+  updateBar(surface, { wholeWord });
+  storeWholeWord(wholeWord);
+}
+
+/**
+ * What the bar says over code: nothing until the index covers the whole text, then the count,
+ * "3 of 12" once the reader is on a match, or Not Found.
+ *
+ * @upstream ByteRipperApp/Search/FindCount.swift#FindCount.reading
+ * @upstream ByteRipperApp/Search/SurfaceFindController.swift#SurfaceFindController.sync
+ */
+export function codeFindCount(finder: TextFindIndexer): string {
+  const set = finder.highlightedMatches;
+  if (set === undefined || !set.isComplete) return "";
+  if (set.total === 0) return L("Not found");
+  const count = set.total.toLocaleString();
+  const current = finder.currentIndex;
+  return current === undefined ? count : L("%1$@ of %2$@", (current + 1).toLocaleString(), count);
 }

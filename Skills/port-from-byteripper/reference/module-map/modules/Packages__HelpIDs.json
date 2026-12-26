@@ -1,0 +1,46 @@
+{
+  "swift": "Packages/HelpIDs",
+  "web": [
+    "src/core/help/helpIds.ts"
+  ],
+  "status": "ported",
+  "note": [
+    "The names of the help book's pages and terms, moved out of HelpBook upstream in 2a78d43a unchanged, so that the server names a page without carrying the book. The web keeps them in src/core/help/helpIds.ts beside the rest of the book."
+  ],
+  "files": {
+    "Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift": "src/core/help/helpIds.ts"
+  },
+  "unported": {
+    "Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTermID.rawValue": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types",
+    "Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID.benchSafety": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types",
+    "Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID.bookmarks": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types",
+    "Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID.colors": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types",
+    "Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID.databases": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types",
+    "Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID.editing": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types",
+    "Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID.firstComparison": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types",
+    "Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID.flashWrites": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types",
+    "Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID.fragments": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types",
+    "Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID.hexView": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types",
+    "Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID.joinDuplicate": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types",
+    "Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID.largeFiles": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types",
+    "Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID.minimap": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types",
+    "Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID.navigation": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types",
+    "Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID.openingFiles": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types",
+    "Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID.overview": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types",
+    "Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID.provenance": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types",
+    "Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID.rawValue": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types",
+    "Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID.recipeBoardData": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types",
+    "Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID.recipeChecksums": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types",
+    "Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID.recipeDonor": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types",
+    "Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID.recipeMECheck": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types",
+    "Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID.recipeMicrocode": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types",
+    "Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID.saving": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types",
+    "Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID.search": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types",
+    "Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID.segments": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types",
+    "Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID.settings": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types",
+    "Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID.toolFIT": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types",
+    "Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID.toolME": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types",
+    "Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID.toolUEFI": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types",
+    "Packages/HelpIDs/Sources/HelpIDs/HelpIDs.swift#HelpTopicID.toolsOverview": "n/a — the web book is `src/core/help` and its window `src/ui/help`: a page loader and React components, not these AppKit types"
+  }
+}

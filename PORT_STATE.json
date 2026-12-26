@@ -6,6 +6,6 @@
     "  python3 Skills/port-from-byteripper/scripts/port_report.py --set-base <sha>"
   ],
   "sourceRepo": "https://github.com/maxshevelev/ByteRipper",
-  "baseCommit": "a2343f3ca487cd874e9b0dc8e2d01b320d837820",
-  "baselineNote": "README: the website's languages are not listed (2026-12-13)"
+  "baseCommit": "7f25ae063c0184d26b9b775fc1a8529dbe0cba2b",
+  "baselineNote": "A restore shows its progress in one window over the app: the steps, the document, a bar; it goes by itself, and the warning follows. A silent analysis server is asked once per restore. Open Recent from a tab with no dump opens a new tab (2026-12-26)"
 }

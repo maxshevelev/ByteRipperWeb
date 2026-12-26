@@ -15,7 +15,7 @@ import { rangeJson } from "@/state/agent/agentHostTools";
 import { agentShell } from "@/state/agent/agentShell";
 import { recordJump } from "@/state/navigationStore";
 import { aDialogIsOpen, updateInParentQuietly, updateStepName } from "@/state/partUpdate";
-import { applyTransaction } from "@/state/toolEdits";
+import { applyTransaction, type ContentStamp } from "@/state/toolEdits";
 import { revealElsewhere } from "@/state/workspace/parentLinks";
 import {
   type ToolTransaction,
@@ -46,6 +46,12 @@ import {
 export const WRITE_LIMIT = 0x1_0000;
 /** The most bytes of what was there an answer repeats. */
 export const BEFORE_LIMIT = 64;
+/**
+ * The most writes an answer lists: a cleaned ME region is some two hundred.
+ *
+ * @upstream ByteRipperApp/Agent/AgentEditTools.swift#AgentEditTools.writtenLimit
+ */
+export const WRITTEN_LIMIT = 32;
 
 export class AgentEditTools {
   readonly desk: AgentDesk;
@@ -116,7 +122,10 @@ export class AgentEditTools {
         `${bytes.length} bytes is more than one write carries (${WRITE_LIMIT}).`
       );
     }
+    // With `expect`, only over the content those bytes were read of: the read is a wait.
+    let over: ContentStamp | undefined;
     if (args.has("expect")) {
+      over = { document: place.document, generation: place.document.contentGeneration };
       const expected = parseHexBytes(args.string("expect"), "expect");
       const size = place.document.size;
       if (offset + expected.length > size) {
@@ -132,7 +141,7 @@ export class AgentEditTools {
     }
     // The undo step is named in the app's own language: the person reads it in their Edit menu.
     const name = LIn("Agent: %1$@", appLanguage(), label);
-    return this.apply({ name, writes: [{ offset, bytes }] }, place);
+    return this.apply({ name, writes: [{ offset, bytes }] }, place, over);
   }
 
   // MARK: - copy_to_other_pane
@@ -171,8 +180,6 @@ export class AgentEditTools {
 
   /**
    * @upstream ByteRipperApp/Agent/AgentEditTools.swift#AgentEditTools.copyToOtherPane
-   * @upstream-differs no read-only refusal: a page edits every document it holds in memory, so
-   * there is no destination that cannot be written into
    */
   async copyToOtherPane(args: AgentArguments): Promise<Json> {
     const source = this.desk.placeNamed(args.optionalString("document"));
@@ -291,7 +298,6 @@ export class AgentEditTools {
 
   /**
    * @upstream ByteRipperApp/Agent/AgentEditTools.swift#AgentEditTools.updateInParent
-   * @upstream-differs no read-only parent to refuse: a page edits every document it holds in memory
    */
   async updateInParent(args: AgentArguments): Promise<Json> {
     const place = this.desk.placeNamed(args.optionalString("document"));
@@ -369,8 +375,8 @@ export class AgentEditTools {
         // for a body compressed again is the image laid out anew around the section and can reach
         // well past the bytes the part stands for. The menu's Update in Parent shows the same.
         //
-        // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.revealUpdateDestination
-        // @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.revealOrigin
+        // @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.revealUpdateDestination
+        // @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.revealOrigin
         const [start, end] = origin.sourceRange;
         // A parent another window shows is shown there, that window brought forward.
         if (origin.parent !== undefined) {
@@ -399,15 +405,23 @@ export class AgentEditTools {
       );
     }
     place.onScreen();
+    if (place.state?.readOnly === true) {
+      throw new AgentToolError(`${place.named} is open read-only; nothing in it can be changed.`);
+    }
   }
 
   /**
    * Writes `transaction` into `place` as one undo step, brings the change on screen as a step of
-   * the navigation history, and answers what was there before.
+   * the navigation history, and answers what was there before. `over` is the content the writes
+   * were worked out for; a change worked out for none still goes only into `place`'s own document.
    *
    * @upstream ByteRipperApp/Agent/AgentEditTools.swift#AgentEditTools.apply
    */
-  async apply(transaction: ToolTransaction, place: AgentPlace): Promise<Json> {
+  async apply(
+    transaction: ToolTransaction,
+    place: AgentPlace,
+    over: ContentStamp = { document: place.document }
+  ): Promise<Json> {
     this.checkEditable(place);
     const pane = place.onScreen();
     const checked = validateTransaction(transaction);
@@ -426,11 +440,13 @@ export class AgentEditTools {
       );
     }
     const before = await Promise.all(
-      writes.map((write) =>
-        place.document.read(write.offset, Math.min(write.bytes.length, BEFORE_LIMIT))
-      )
+      writes
+        .slice(0, WRITTEN_LIMIT)
+        .map((write) =>
+          place.document.read(write.offset, Math.min(write.bytes.length, BEFORE_LIMIT))
+        )
     );
-    const problem = await applyTransaction(pane, checked.transaction);
+    const problem = await applyTransaction(pane, checked.transaction, over);
     if (problem !== undefined) {
       throw new AgentToolError(`Could not write into ${place.named}: ${problem}`);
     }
@@ -441,9 +457,9 @@ export class AgentEditTools {
       recordJump(pane);
       await agentShell.reveal?.(pane, first.offset, last.offset + last.bytes.length, false);
     }
-    return {
+    const answer: { [key: string]: Json } = {
       document: place.id,
-      written: writes.map((write, index): Json => {
+      written: writes.slice(0, WRITTEN_LIMIT).map((write, index): Json => {
         const was = before[index] ?? new Uint8Array();
         const members: { [key: string]: Json } = {
           start: hexNumber(write.offset),
@@ -456,5 +472,7 @@ export class AgentEditTools {
       undo: checked.transaction.name,
       saved: false,
     };
+    if (writes.length > WRITTEN_LIMIT) answer.written_total = writes.length;
+    return answer;
   }
 }

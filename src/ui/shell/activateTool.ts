@@ -8,7 +8,7 @@ import { frontSurface, type PaneId } from "@/state/workspaceStore";
  * the choice: to the panel's table when one opens, so the arrow keys walk its rows at once, and
  * back to the dump the panel read when None closes it.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.activateTool
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.activateTool
  * @upstream-differs the panel mounts after the choice is made, so its table is asked for the
  * keyboard on the frames that follow, until it is there
  */

@@ -18,7 +18,7 @@ import type { FirmwareRebuildResponse } from "@/workers/protocol";
  * that window's panes to bring forward. Both are asked over a `BroadcastChannel`, of whichever
  * window shows the parent's session.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.revealOrigin
+ * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.revealOrigin
  * @upstream-differs a window asked over a channel, where upstream's link holds the parent pane
  * itself and finds the window that has it
  */
@@ -82,6 +82,8 @@ export interface SessionDescription {
   readonly session: SessionId;
   /** The file on disk it holds whole; nothing for a part or a document never saved. */
   readonly file?: FileIdentity | undefined;
+  /** It is open read-only: a part of it is not put back into it. */
+  readonly readOnly?: true | undefined;
   readonly part?:
     | {
         readonly parent: SessionId;

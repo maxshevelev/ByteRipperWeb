@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { BinaryDocument, JoinEmpty } from "@/core/document/binaryDocument";
+import {
+  BinaryDocument,
+  ContentChanged,
+  JoinEmpty,
+  WritePastEnd,
+} from "@/core/document/binaryDocument";
 import { caretAt, selection, selectionOfLength } from "@/core/document/selectionModel";
 import { EditOverlayStorage } from "@/core/storage/editOverlayStorage";
 import { MemoryBackedStorage } from "@/core/storage/memoryBackedStorage";
@@ -791,5 +796,92 @@ describe("joining another file in", () => {
 
     expect(doc.caret).toBe(16);
     expect(doc.selection).toEqual(caretAt(16, 18));
+  });
+});
+
+describe("several writes as one step", () => {
+  const at = (offset: number, ...bytes: number[]) => ({
+    at: offset,
+    bytes: Uint8Array.from(bytes),
+  });
+
+  it("is taken back by one press, under its name", async () => {
+    const doc = documentOf([1, 2, 3, 4, 5, 6]);
+    let commits = 0;
+    doc.onTransactionCommitted(() => commits++);
+    await doc.overwriteAll([at(0, 9), at(4, 8, 7)], "Clear ME");
+    expect(await content(doc)).toEqual([9, 2, 3, 4, 8, 7]);
+    expect(doc.undoHistory.undoLabel).toBe("Clear ME");
+    expect(commits).toBe(1);
+    await doc.undo();
+    expect(await content(doc)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(doc.canUndo).toBe(false);
+  });
+
+  it("writes none of them when one fails, and leaves no step and no open group", async () => {
+    const doc = documentOf([1, 2, 3, 4]);
+    await doc.overwrite(3, Uint8Array.of(6));
+    const write = doc.storage.overwrite.bind(doc.storage);
+    let calls = 0;
+    // The second write reaches the bytes and fails after that, as a budget overrun does.
+    doc.storage.overwrite = async (offset, bytes) => {
+      await write(offset, bytes);
+      calls += 1;
+      if (calls === 2) throw new Error("no room");
+    };
+    await expect(doc.overwriteAll([at(0, 9), at(2, 8)], "Clear ME")).rejects.toThrow("no room");
+    expect(await content(doc)).toEqual([1, 2, 3, 6]);
+    await doc.overwrite(1, Uint8Array.of(7));
+    await doc.undo();
+    expect(await content(doc), "the next edit is a step of its own").toEqual([1, 2, 3, 6]);
+    await doc.undo();
+    expect(await content(doc)).toEqual([1, 2, 3, 4]);
+    expect(doc.canUndo).toBe(false);
+  });
+
+  it("closes a half-typed byte first, whose late end and cancel then find nothing", async () => {
+    const doc = documentOf([1, 2, 3]);
+    doc.beginEditGroup();
+    await doc.overwrite(0, Uint8Array.of(0xa1));
+    const planned = doc.contentGeneration;
+    await doc.overwriteAll([at(2, 9)], "Clear ME", planned);
+    expect(doc.undoHistory.undoLabel).toBe("Clear ME");
+    doc.endEditGroup();
+    expect(await doc.cancelEditGroup()).toBe(false);
+    expect(await content(doc)).toEqual([0xa1, 2, 9]);
+    // The count of open groups is where it was: the next group is one step.
+    doc.beginEditGroup();
+    await doc.overwrite(1, Uint8Array.of(5));
+    await doc.overwrite(1, Uint8Array.of(6));
+    doc.endEditGroup();
+    await doc.undo();
+    expect(await content(doc)).toEqual([0xa1, 2, 9]);
+    await doc.undo();
+    expect(await content(doc)).toEqual([0xa1, 2, 3]);
+    await doc.undo();
+    expect(await content(doc)).toEqual([1, 2, 3]);
+  });
+
+  it("refuses them all past the end, or over other content", async () => {
+    const doc = documentOf([1, 2, 3]);
+    await expect(doc.overwriteAll([at(0, 9), at(2, 8, 8)], "Patch")).rejects.toThrow(WritePastEnd);
+    const planned = doc.contentGeneration;
+    await doc.overwrite(1, Uint8Array.of(5));
+    await expect(doc.overwriteAll([at(0, 9)], "Patch", planned)).rejects.toThrow(ContentChanged);
+    expect(await content(doc)).toEqual([1, 5, 3]);
+  });
+
+  it("joins no typing series", async () => {
+    const doc = documentOf([1, 2, 3]);
+    doc.beginSeries(1);
+    await doc.overwrite(0, Uint8Array.of(9));
+    await doc.overwriteAll([at(1, 8)], "Patch");
+    await doc.overwrite(2, Uint8Array.of(7));
+    doc.endSeries();
+    await doc.undo();
+    await doc.undo(true);
+    expect(await content(doc)).toEqual([9, 2, 3]);
+    await doc.undo(true);
+    expect(await content(doc)).toEqual([1, 2, 3]);
   });
 });

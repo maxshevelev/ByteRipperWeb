@@ -1,4 +1,4 @@
-import type { ToolRowMark } from "@/tools/toolRowMarks";
+import { CODE_READINESS_SYMBOL, type ToolRowMark } from "@/tools/toolRowMarks";
 
 /**
  * How each mark is drawn (`Design/ROW_MARKS.md` §3, §4) — the one place the
@@ -21,13 +21,14 @@ export type RowMarkTint =
   | "good"
   | "caution"
   | "bad"
+  | "codeReviewed"
   | "secondary";
 
 /**
  * The SF Symbol an icon mark is drawn with; nothing for the background and the
  * rail, which are paint.
  *
- * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolRowMarkStyle.swift#ToolRowMark.symbol
+ * @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolRowMarks.swift#ToolRowMark.symbol
  */
 export const ROW_MARK_SYMBOL: Readonly<Record<ToolRowMark, string | undefined>> = {
   protectedIBB: undefined,
@@ -41,6 +42,8 @@ export const ROW_MARK_SYMBOL: Readonly<Record<ToolRowMark, string | undefined>> 
   newerMaybe: "questionmark.circle",
   error: "exclamationmark.octagon.fill",
   caution: "exclamationmark.circle.fill",
+  // Half filled: the legend shows the middle of the three.
+  codeAnalysis: CODE_READINESS_SYMBOL.partial,
   compressed: "zipper.page",
   compressedUndecoded: "zipper.page",
   holdsChecks: "lock.shield",
@@ -49,7 +52,7 @@ export const ROW_MARK_SYMBOL: Readonly<Record<ToolRowMark, string | undefined>> 
   decoded: "lock.open",
 };
 
-/** @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolRowMarkStyle.swift#ToolRowMark.symbol */
+/** @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/ToolRowMarks.swift#ToolRowMark.symbol */
 export const rowMarkSymbol = (mark: ToolRowMark): string | undefined => ROW_MARK_SYMBOL[mark];
 
 /**
@@ -67,6 +70,7 @@ export const ROW_MARK_TINT: Readonly<Record<ToolRowMark, RowMarkTint>> = {
   newerMaybe: "caution",
   error: "bad",
   caution: "caution",
+  codeAnalysis: "codeReviewed",
   compressedUndecoded: "secondary",
   holdsChecks: "secondary",
   partlyProtected: "secondary",

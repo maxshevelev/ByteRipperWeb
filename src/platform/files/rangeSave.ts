@@ -14,9 +14,9 @@ import { downloadBlob } from "@/platform/files/download";
 export type RangeSaveOutcome = "saved" | "downloaded" | "cancelled";
 
 /**
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.saveRange
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.savePaneSelectionAs
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.exportName
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.saveRange
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.savePaneSelectionAs
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.exportName
  */
 /**
  * Asked about the file the picker chose, before anything is written (§21.7). A
@@ -40,7 +40,7 @@ export async function saveRange(
  * `saveRange` for the stretches of a scattered zone: their bytes one after
  * another, in the order given — for a file, its content.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.saveRanges
+ * @upstream ByteRipperApp/Window/PaneMenus.swift#PaneMenus.saveRanges
  */
 export async function saveRanges(
   storage: ByteStorage,

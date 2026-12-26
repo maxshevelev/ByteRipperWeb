@@ -11,10 +11,10 @@ import { resolveConflicts } from "@/core/keyBindings/shortcutRules";
 import { CustomShortcuts, type ShortcutChoice } from "@/core/keyBindings/shortcutSettings";
 import { isBrowserReserved } from "@/core/keyBindings/webKeys";
 import { L } from "@/core/localization/localization";
+import { agentBridge } from "@/platform/desktop/agentBridge";
 import { inDesktopShell } from "@/platform/desktop/desktopFiles";
 import { desktopOwnWindows } from "@/platform/desktop/desktopWindows";
 import { saveVerb } from "@/platform/files/capabilities";
-import { agentService } from "@/state/agent/agentService";
 import { setShortcutChoice, setShortcutsCustom, settingsStore } from "@/state/settingsStore";
 import { canKeepProjects } from "@/state/workspace/projects";
 import { workspaceStore } from "@/state/workspaceStore";
@@ -155,6 +155,7 @@ function commandTable(): readonly (readonly [string, readonly CommandRow[]])[] {
         row(MenuCommandID.find, () => L("Find…")),
         row(MenuCommandID.findNext, () => L("Find Next")),
         row(MenuCommandID.findPrevious, () => L("Find Previous")),
+        row(MenuCommandID.findInFunctions, () => L("Find in All Functions")),
         row(MenuCommandID.goTo, () => L("Go To Position…")),
       ],
     ],
@@ -206,9 +207,16 @@ function commandTable(): readonly (readonly [string, readonly CommandRow[]])[] {
         row(
           MenuCommandID.agent,
           () => L("Agent"),
-          () => agentService.isAvailable
+          // What `agentService.isAvailable` says of the page's one service, read without loading
+          // it: the service is built from modules that load this one (G150).
+          () => agentBridge() !== undefined
         ),
         row(MenuCommandID.cpuidLookup, () => L("Intel CPUID Lookup")),
+        row(
+          MenuCommandID.analysisServer,
+          () => L("Analysis Server"),
+          () => desktopOwnWindows() !== undefined
+        ),
       ],
     ],
     [
@@ -457,6 +465,7 @@ const HELP_COMMANDS: Readonly<Record<string, string>> = {
   paste: MenuCommandID.paste,
   find: MenuCommandID.find,
   findNext: MenuCommandID.findNext,
+  findInFunctions: MenuCommandID.findInFunctions,
   goTo: MenuCommandID.goTo,
   minimap: MenuCommandID.minimap,
   bookmark: MenuCommandID.toggleBookmark,

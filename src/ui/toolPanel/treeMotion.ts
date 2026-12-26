@@ -87,9 +87,19 @@ export function useTreeMotion<R>(
   readonly exiting: readonly ExitingRow<R>[];
   /** The next change lands at once: an Option-click opening everything under a row. */
   readonly skipNext: () => void;
+  /**
+   * How many milliseconds the motion under way has still to play; 0 while the rows stand still.
+   * A row's drawn place is not its place in the layout until then.
+   */
+  readonly playingFor: () => number;
 } {
   const previous = useRef<Snapshot<R> | undefined>(undefined);
+  /** When the motion last started plays out, on `performance.now()`'s clock. */
+  const playsUntil = useRef(0);
   const skip = useRef(false);
+  // The change whose motion has played: the effect runs again for it when the row height moves —
+  // the zoom changed — and then only takes the rows' new places, playing nothing a second time.
+  const played = useRef<Change<R> | undefined>(undefined);
   const [change, setChange] = useState<Change<R>>({ rows, from: undefined, exiting: [] });
   const [fading, setFading] = useState<readonly ExitingRow<R>[]>([]);
 
@@ -140,8 +150,11 @@ export function useTreeMotion<R>(
     };
     skip.current = false;
     const was = change.from;
-    if (was === undefined || element === null) return;
+    const again = played.current === change;
+    played.current = change;
+    if (was === undefined || element === null || again) return;
 
+    playsUntil.current = performance.now() + TREE_MOTION_MS;
     const timing = { duration: TREE_MOTION_MS, easing: EASING };
     for (const row of rendered) {
       const key = row.getAttribute(ROW_KEY_ATTRIBUTE) ?? "";
@@ -201,7 +214,8 @@ export function useTreeMotion<R>(
   const skipNext = useCallback(() => {
     skip.current = true;
   }, []);
-  return { exiting: fading, skipNext };
+  const playingFor = useCallback(() => Math.max(0, playsUntil.current - performance.now()), []);
+  return { exiting: fading, skipNext, playingFor };
 }
 
 /** What a change of the rows is to play, from where they stood before it. */

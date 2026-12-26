@@ -82,15 +82,18 @@ export function microcodeDoneTitle(kind: "added" | "replaced" | "removed"): stri
  * @upstream Modules/FITTool/Sources/FITToolUI/FITToolModule.swift#FITToolSession.apply
  * @upstream-differs no phase of reading the file: the image is parsed before the
  * panel offers a change, and "That image has not been read yet." is the answer
- * to one asked too early; no beep, which a page may not sound; and no refusal
- * of a read-only file, which the web does not open
+ * to one asked too early; and no beep, which a page may not sound
  */
 export async function changeMicrocode(
-  host: Pick<ToolContext, "beginBlockingWork" | "reportResult">,
+  host: Pick<ToolContext, "beginBlockingWork" | "reportResult" | "isReadOnly">,
   change: MicrocodeChange,
   perform: (cancelled: () => boolean) => Promise<MicrocodeChangeResult>
 ): Promise<void> {
   const words = microcodeChangeWords(change);
+  if (host.isReadOnly) {
+    host.reportResult(words.couldNot, L("This file is open read-only."), true);
+    return;
+  }
   let abandoned = false;
   // Cancel is the modal's: it drops the plan, and ends the modal by finishing.
   const work = host.beginBlockingWork(words.sheetTitle, () => {

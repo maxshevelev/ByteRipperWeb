@@ -1,5 +1,6 @@
 import { MenuCommandID } from "@/core/keyBindings/shortcutCatalog";
 import { readPastedBytes } from "@/platform/clipboard/byteClipboard";
+import { focusDump } from "@/state/navigationStore";
 import type { PaneId } from "@/state/paneId";
 import { isTextEntry } from "@/state/textFocusStore";
 import { paneInFront, paneState } from "@/state/workspaceStore";
@@ -10,8 +11,8 @@ import { inDump, registerKeyAction } from "@/ui/shell/shortcutDispatcher";
  * key the profile gives the command that is not the browser's own paste chord — HxD's ⌘B. The
  * clipboard is read as the page may read it, which a browser asks the reader about first.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.pasteInsert
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.pasteWrite
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.pasteInsert
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.pasteWrite
  * @upstream-differs the clipboard read is a promise a browser may refuse; a refusal or a clipboard
  * that holds no bytes pastes nothing, where upstream reports the error
  */
@@ -19,6 +20,19 @@ export async function pasteFromClipboard(pane: PaneId, insert: boolean): Promise
   const bytes = await readPastedBytes();
   if (bytes === undefined || bytes.length === 0) return;
   await paneState(pane)?.typing.pasteBytes(bytes, insert);
+}
+
+/**
+ * Edit ▸ Select All with the dump in front: every byte of `pane` — the pane in front, the part of
+ * the panel that is up — and the keyboard to that pane, not to the dump behind a panel.
+ *
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.selectAll
+ */
+export async function selectAllOfPane(pane: PaneId): Promise<void> {
+  const slot = paneState(pane);
+  if (slot === undefined) return;
+  await slot.typing.selectAll();
+  focusDump(pane);
 }
 
 /**

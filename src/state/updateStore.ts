@@ -13,7 +13,7 @@ import {
   storedRelease,
 } from "@/platform/net/githubReleases";
 import { createStore, type Store } from "@/state/store";
-import { UpdateChecker } from "@/state/updateChecker";
+import { PENDING_RELEASE_KEY, UpdateChecker } from "@/state/updateChecker";
 import { reportAlert, workspaceStore } from "@/state/workspaceStore";
 import { appNameAndVersion, runningVersion } from "@/ui/shell/appVersion";
 import { type DesktopBridge, desktopBridge, type UpdateProgress } from "@/ui/shell/desktopMenu";
@@ -132,6 +132,7 @@ export const updateChecker = new UpdateChecker({
     document.hasFocus(),
   // An open `<dialog>` is upstream's modal panel or sheet: the offer waits for it to close.
   isBusy: () => typeof document !== "undefined" && document.querySelector("dialog[open]") !== null,
+  inTurn: (check) => inTurnInApp(check),
   present: (release) => presentOffer(release),
   inform: (title, text, outcome) => informOnce(title, text, outcome),
 });
@@ -177,7 +178,7 @@ async function informOnce(title: string, text: string, outcome?: "problem"): Pro
 }
 
 /** Settles once `done` holds of the store's state. */
-function until<T>(store: Store<T>, done: (state: T) => boolean): Promise<void> {
+export function until<T>(store: Store<T>, done: (state: T) => boolean): Promise<void> {
   return new Promise((resolve) => {
     if (done(store.getSnapshot())) {
       resolve();
@@ -190,6 +191,21 @@ function until<T>(store: Store<T>, done: (state: T) => boolean): Promise<void> {
     });
   });
 }
+
+/**
+ * Runs `check` under a lock every window and tab of the desktop app shares, so no two of them ask
+ * at once; a page that goes in the middle of it lets the lock go. A copy kept on disk is a page of
+ * its own. A lock the browser refuses is a check not made, asked again on the next tick.
+ *
+ * @web-only upstream's app is one process with one updater (`started`)
+ */
+async function inTurnInApp(check: () => Promise<void>): Promise<void> {
+  const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
+  if (desktopBridge() === undefined || locks === undefined) return check();
+  await locks.request(CHECK_LOCK, check).catch(() => undefined);
+}
+
+const CHECK_LOCK = "byteripper-update-check";
 
 /**
  * Whether this page is the one its launch checks from. The desktop app is launched once and has
@@ -215,7 +231,8 @@ const LAUNCH_CHECKED_KEY = "UpdateLaunchChecked";
 /**
  * Checks once the session is back — the launch — and from then on whenever a day has passed: on
  * an hourly tick, in front or not, and on coming forward. What it finds is offered when a window
- * of the app is in front with no dialog up. Answers the way to stop.
+ * of the app is in front with no dialog up. Every tab of the app may ask, a dump's and the app's
+ * own, one at a time (`inTurnInApp`); the tab in front offers. Answers the way to stop.
  *
  * `restored` settles when the restore is over; the warning about what could not be restored, if
  * there is one, is waited for too, so the offer does not come up behind it or over it.
@@ -250,12 +267,18 @@ function runUpdateChecks(): () => void {
   };
   window.addEventListener("focus", forward);
   document.addEventListener("visibilitychange", onVisibility);
+  // Found by a tab behind this one, which cannot offer it.
+  const onFound = (event: StorageEvent) => {
+    if (event.key === PENDING_RELEASE_KEY && event.newValue !== null) updateChecker.offerWaiting();
+  };
+  window.addEventListener("storage", onFound);
   const tick = window.setInterval(() => updateChecker.checkIfDue(), 60 * 60 * 1000);
   if (isLaunch()) void updateChecker.check();
   else updateChecker.checkIfDue();
   return () => {
     window.removeEventListener("focus", forward);
     document.removeEventListener("visibilitychange", onVisibility);
+    window.removeEventListener("storage", onFound);
     window.clearInterval(tick);
   };
 }

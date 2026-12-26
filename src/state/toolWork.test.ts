@@ -47,7 +47,7 @@ describe("a tool's blocking work", () => {
       outcome: "problem",
     });
 
-    reportToolResult("Microcode added", "The microcode went in at 0x2100.", false);
+    reportToolResult("Microcode added", "Added CPUID 906EA at 0x2100.", false);
     expect(workspaceStore.getSnapshot().alert?.outcome).toBe("success");
   });
 });

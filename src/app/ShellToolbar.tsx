@@ -12,6 +12,18 @@ export interface ShellToolbarBridge {
   run(command: string, arg?: string): void;
   /** A list dropped down, or folded: the view over the window, or back to the toolbar. */
   cover(covering: boolean): void;
+  /**
+   * Where the panel raised in the selected tab stands, in this view's CSS pixels from its top
+   * left, or `null` when none is. Absent from a shell built before.
+   */
+  onShadow?(callback: (edges: PanelEdges | null) => void): () => void;
+}
+
+/** A raised panel's left, right and top edges. */
+interface PanelEdges {
+  readonly left: number;
+  readonly right: number;
+  readonly top: number;
 }
 
 /** The bridge, where this page is the shell's toolbar; nothing anywhere else. */
@@ -35,6 +47,11 @@ export function ShellToolbar({ bridge }: { readonly bridge: ShellToolbarBridge }
   const modal = state?.modal === true;
 
   useEffect(() => bridge.onState(setState), [bridge]);
+  // A panel raised in the selected tab lies over the whole window: its shadow goes on over the
+  // toolbar from a box standing where the panel does, below the view (as the strip's does,
+  // desktop/tabstrip.html).
+  const [shadow, setShadow] = useState<PanelEdges | null>(null);
+  useEffect(() => bridge.onShadow?.(setShadow), [bridge]);
 
   // A pull-down open — Tools, the help — has its list hang over the strip and the page: the view
   // covers the window while it is, as the title bar's does for the menu. The host is made again
@@ -70,18 +87,31 @@ export function ShellToolbar({ bridge }: { readonly bridge: ShellToolbarBridge }
 
   const run: RunToolbar = (command, arg) => bridge.run(command, arg);
   return (
-    <div
-      ref={host}
-      key={`${language}${modal ? ":modal" : ""}`}
-      className={modal ? "shell-toolbar-held" : undefined}
-      inert={modal}
-    >
-      {/* The band before any tab has said its toolbar: the window has one from its first frame. */}
-      {state === undefined ? (
-        <header className="toolbar" />
-      ) : (
-        <ToolbarView state={state} run={run} />
+    <>
+      {shadow === null ? null : (
+        <div
+          className="shell-panel-shadow"
+          aria-hidden="true"
+          style={{
+            left: shadow.left,
+            width: shadow.right - shadow.left,
+            top: shadow.top,
+          }}
+        />
       )}
-    </div>
+      <div
+        ref={host}
+        key={`${language}${modal ? ":modal" : ""}`}
+        className={modal ? "shell-toolbar-held" : undefined}
+        inert={modal}
+      >
+        {/* The band before any tab has said its toolbar: the window has one from its first frame. */}
+        {state === undefined ? (
+          <header className="toolbar" />
+        ) : (
+          <ToolbarView state={state} run={run} />
+        )}
+      </div>
+    </>
   );
 }

@@ -14,11 +14,20 @@
   "status": "ported",
   "note": [
     "Recording and restoring the tab's workspace (G29), phase by phase as Design/WORKSPACE.md lists them: W2 files, active pane and each pane's position; W3 segments, minimap and find bar; W4 documents never saved and files' unsaved changes; W5 the fragment panels — a part extracted from its file again, with its unsaved bytes laid over, an orphan or an untitled fragment from kept bytes; W6 the tool panel on the pane it read, with what it had chosen (a tool-module's encodedState/restoredState), and the Annotations panel up or folded with its chosen cards; W7 projects — a folder picked with showDirectoryPicker (Chromium and the shell) holding Project.json, Untitled/ and Edits/, recorded into whatever the switch says, switched between by reloading the tab with a hand-off in sessionStorage, the folder's and files' handles kept in IndexedDB, one tab per project (Web Locks); a fresh tab takes up the workspace left most recently that no tab holds (Web Locks).",
-    "A click may be needed to reach a file through its handle, which the empty window asks for."
+    "A click may be needed to reach a file through its handle, which the empty window asks for.",
+    "RestoreProgress.swift (7f25ae06), the desktop shell's only: RestoreProgress in src/core/workspace/restoreProgress.ts, which each tab's restore (workspaceRestorer.ts) tells the main process; desktop/restoreProgress.cjs takes the tabs together and is RestoreProgressWindow, its page src/app/RestoreProgressWindow.tsx; desktop/windows.cjs holds it (restoreProgress, restoreShown, restoreRuns = AppDelegate.isRestoring). ServerSilence (CodeScreenState+Screen.swift) is in src/core/codeAnalysis/codeAnalysisShell.ts, one per restore of the shell's (windows.restoreEpisode)."
   ],
   "unported": {
-    "ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.bundledAnalyses": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-    "ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.bundleAnalyses": "code-analysis service, not ported (the owner's decision, 2026-12-10)",
-    "ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.codeManifests": "code-analysis service, not ported (the owner's decision, 2026-12-10)"
+    "ByteRipperApp/Workspace/WorkspaceRecorder.swift#WorkspaceRecorder.removeOldBundle": "n/a — removes the Analyses.bundle earlier macOS builds kept in a project; the web never wrote one",
+    "ByteRipperApp/Workspace/AppDelegate+Projects.swift#AppDelegate.refreshProjectName": "n/a — the desktop shell's main process (desktop/windows.cjs, projectsChanged), outside src/, which the anchor check reads; the page's half is followProjects (src/state/workspace/projectRecords.ts); tested in desktop/test/windows.test.cjs and src/ui/shell/appMenuRows.test.tsx"
+  },
+  "files": {
+    "WorkspaceCarry.swift": "src/state/workspace/workspaceCarry.ts",
+    "AppDelegate+Projects.swift": [
+      "src/state/workspace/projects.ts",
+      "src/state/workspace/projectRecords.ts",
+      "src/ui/shell/appMenuRows.ts",
+      "src/ui/shell/AppDialogs.tsx"
+    ]
   }
 }

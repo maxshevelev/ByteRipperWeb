@@ -62,3 +62,65 @@ export function monospacedFontFamilies(width: TextWidth | undefined = canvasWidt
     return width(`40px "${family}", serif`, NARROW) === overSerif;
   });
 }
+
+/**
+ * The families asked about for the comment font, besides the monospaced ones: running text reads
+ * in any. In the alphabetical order the popup lists them.
+ */
+export const TEXT_CANDIDATES: readonly string[] = [
+  "Arial",
+  "Avenir",
+  "Avenir Next",
+  "Calibri",
+  "Cambria",
+  "Candara",
+  "Charter",
+  "Constantia",
+  "Corbel",
+  "DejaVu Sans",
+  "DejaVu Serif",
+  "Georgia",
+  "Gill Sans",
+  "Helvetica",
+  "Helvetica Neue",
+  "Iowan Old Style",
+  "Liberation Sans",
+  "Liberation Serif",
+  "Lucida Grande",
+  "Noto Sans",
+  "Noto Serif",
+  "Optima",
+  "Palatino",
+  "Palatino Linotype",
+  "PT Sans",
+  "PT Serif",
+  "Roboto",
+  "Segoe UI",
+  "Source Sans Pro",
+  "Tahoma",
+  "Times New Roman",
+  "Trebuchet MS",
+  "Ubuntu",
+  "Verdana",
+];
+
+/**
+ * Every family the comment font may be: those of the usual ones this machine has. A family counts
+ * when it is there — measured over two different fallbacks it comes out the same.
+ *
+ * @upstream ByteRipperApp/Settings/AppearanceSettings.swift#AppearanceSettings.allFontFamilies
+ * @upstream-differs a browser cannot enumerate the installed families, so a list of the usual ones
+ * is measured
+ */
+export function allFontFamilies(width: TextWidth | undefined = canvasWidth()): string[] {
+  if (width === undefined) return [];
+  return [...TEXT_CANDIDATES, ...MONOSPACED_CANDIDATES]
+    .filter((family) => {
+      const overSerif = width(`40px "${family}", serif`, WIDE);
+      if (width(`40px "${family}", monospace`, WIDE) !== overSerif) return false;
+      return (
+        width(`40px "${family}", monospace`, NARROW) === width(`40px "${family}", serif`, NARROW)
+      );
+    })
+    .sort((a, b) => a.localeCompare(b));
+}

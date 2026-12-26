@@ -29,7 +29,7 @@ The tool reports that nothing in the file reads as Intel ME firmware in three di
 - **Size** — how far the firmware reaches from its `$FPT`. This is a property of the firmware, not the length of the region or of the file.
 - **Flash Image Tool** — the version of Intel's Flash Image Tool that the image was built with, where the image records it.
 - **File System State** — described in the next section.
-- **EOM on First Boot** — the verdict with, in brackets after it, the two facts it was read from, described in the section after this one. **Manufacturing Lock**, **Boot Guard**, **RPMC Hardware Binding** and **OEM Public Key Hash** are read there too.
+- **EOM on First Boot** — the verdict with, in brackets after it, the two facts it was read from, described in the section after this one. **Manufacturing Lock**, **Boot Guard** and **OEM Public Key Hash** are read there too. **RPMC Hardware Binding** has a section of its own.
 
 Rows the analysis cannot answer for the family in question are left grey rather than filled with a guess.
 
@@ -55,7 +55,7 @@ On the **Summary** tab and in the **Firmware** row of the **Full Info** tab alik
 
 ## Manufacturing, Boot Guard and the OEM public key hash
 
-Five further rows answer, from the dump alone, what is asked before an image is written to a board. None of them is the upstream project's. Like every row of the **Summary** tab, they are named in English in every language of the interface, and so are their values.
+Four further rows answer, from the dump alone, what is asked before an image is written to a board. None of them is the upstream project's. Like every row of the **Summary** tab, they are named in English in every language of the interface, and so are their values.
 
 **EOM on First Boot** — whether the platform closes End of Manufacturing on the first boot of a board carrying this image. Two things decide it, and manufacturers normally rely on the first:
 
@@ -81,8 +81,6 @@ The verdicts are drawn in colour. A machine that will **not** close Manufacturin
 
 **Boot Guard** — the profile the image is built for, as Flash Image Tool, MEInfo and the repair tools print it: `0 - No_FVME`, `3 - VM`, `4 - FVE` or `5 - FVME`, the abbreviations standing for verified and for measured boot. The profile is the one the platform burns into the chipset's fuses when Manufacturing closes, and the fuses cannot be taken back, which is why it is worth reading before an image is written. The row reports the profile the image carries. The image keeps it in one of two places, and both are read: an image built by MFIT carries a record of it in the CDMD partition's configuration, and an image built by the older Flash Image Tool carries the four settings themselves, as bits of its UEP area — in the area's own record on CSME 12, 13 and 14, whose offset within its record differs by generation, and in its first bit array on CSME 15 and 16. A generation whose container is neither is reported as carrying no profile record rather than guessed at. (A CSME 16 image carries both, and the two agree.) An image that carries neither is reported as **No profile record in this image**, and the profile has to be taken from the board itself with MEInfo. No row reports what a board will do when the image and the fuses disagree, because nothing in the dump says what the fuses hold.
 
-**RPMC Hardware Binding** — on CSME 13 and later, whether the platform binds the flash chip to the chipset: Flash Image Tool's *Hardware Binding* setting, as the image's file system keeps it. **Disabled** — the board takes a new flash chip — is drawn green, **Enabled** in the tone of a committed state. An image that keeps no such record reads **Not recorded in this image**.
-
 **OEM Public Key Hash** — the hash of the public key the manufacturer's signing key manifest is signed with, in the ME region: a SHA-384 on CSME 15 and later (96 hexadecimal digits) and a SHA-256 on CSME 12 to 14 (64 digits), each read out of the record its generation keeps it in. It is the value Flash Image Tool's *OEM Public Key Hash* setting carries and the repair tools print in their reports; two dumps of the same board carry the same hash, and it is what a key manifest is checked against. A key belongs to one manufacturer, so a value two vendors' images appear to share is a wrong reading by definition, and the row reads the field the value is stored in rather than searching the region for likely bytes.
 
 Where that field holds no key, the row says which of three findings it is, because they are three different states of a boot chain:
@@ -91,6 +89,17 @@ Where that field holds no key, the row says which of three findings it is, becau
 - **Not set (the area is erased)** — the field is `FF`: nothing was ever written there. This is what a region that was never configured looks like.
 - **Layout not recognized** — the field holds something else, or the area has no entry where this one expects it: the image's layout is not one this tool reads, and nothing is claimed about its key. An older generation whose area is laid out differently is reported this way, and so is a region with no such area at all.
 
+## RPMC Hardware Binding
+
+The row reports whether the platform binds the flash chip to the chipset: the setting Flash Image Tool calls *Hardware Binding Enabled*, a binding made through the chip's replay-protected monotonic counter (RPMC). It is read from the image's configuration, on CSME 13 and later, and takes these values:
+
+- **Disabled** — the chip is not bound to the chipset; this is the state in which the chip can be replaced. Drawn in green.
+- **Enabled** — the chip is bound to the chipset, and the board requires the binding; Flash Image Tool counts binding a new chip among the manufacturing steps. Drawn in the colour of **Initialized**.
+- **Unexpected value 0x…** — the file holds a byte Flash Image Tool has no name for; nothing is claimed about the binding.
+- **Not recorded in this image** — the image does not carry the file this setting lives in.
+
+Until the file table this file is found through has been downloaded, the row reads **Loading…**.
+
 ## Moving a region to another board
 
 A region in the **Initialized** state holds more than settings written by the engine on one particular board. The files of its [[term:mfs|MFS]] file system are protected by an [[term:integrity-table|integrity table]], and some of them are encrypted as well, integrity and confidentiality being protected by separate keys. Those keys derive from the [[term:svn|SVN]] and from a root secret held in the chipset's fuses, unique to the individual part; that secret is not in the image. The binding is established at initialization — at the first power-on of a board carrying a region in the **Configured** state.
@@ -98,7 +107,9 @@ A region in the **Initialized** state holds more than settings written by the en
 Moving an initialized region to another board is therefore incorrect in itself. Two limits apply, and they are independent of each other:
 
 - **The data are bound to one part.** A region transferred whole and unaltered remains another chipset's region: a different chipset derives different keys and does not accept the protected files. An identical board model and an identical chipset model make no difference — the secret is unique to the part, not to the model.
-- **Editing is detected separately.** The engine verifies integrity before it starts, so a region altered in place is rejected whoever it belongs to.
+- **Editing is detected separately.** The engine verifies its code and its protected files before it uses them, so either is rejected once altered in place, whoever the region belongs to.
+
+The bound data can be removed instead: the region returns to its factory state, and the new chipset creates its own data at the first power-on. See [[topic:tool-me|ME Analyzer]], “Cleaning the region”.
 
 The state in the row is the fact the tool reports. What a board will do with a foreign region is not: there is no single outcome, and it depends on the generation of the chipset, on the particular board and on its system configuration. The repair community reports a slow power-on, individual functions not working afterwards, a reset on a timer, and on current chipsets no power-on at all.
 
@@ -106,7 +117,7 @@ An **Unconfigured** region from a manufacturer's update package carries no per-b
 
 Intel's **Flash Image Tool**, part of the manufacturer's CSME kit, is the tool that produces a configured region from a firmware image and a configuration file. It is named here because the **Flash Image Tool** row reports its version, and because the `fitc.cfg` module it writes is one of the criteria above. It is not related to the [[term:fit|Firmware Interface Table]], which the [[topic:tool-fit|FIT Table]] panel reads, despite the shared abbreviation.
 
-! ByteRipper does not build ME regions, does not configure them and does not write to a board. It reports what the region in the open file contains.
+! ByteRipper does not build ME regions, does not configure them and does not write to a board. It reports what the region in the open file contains and can remove from it the data of the board it was read from.
 
 ## The Full Info tab
 

@@ -8,6 +8,7 @@ import {
 } from "@/firmware/uefi/rootLayout";
 import { displayName, type NameText } from "@/firmware/uefi/uefiNode";
 import type { RebuildTarget } from "@/firmware/uefi/uefiRebuild";
+import { type CandidateNode, UEFICodeCandidates } from "@/tools/uefi/uefiCodeCandidates";
 import { type OwnNameNode, ownName } from "@/tools/uefi/uefiTreeDisplay";
 import type { ZoneMap } from "@/tools/zone";
 
@@ -282,6 +283,64 @@ export function contentOf(node: CompressedSectionNode & ZonedNode): NodeContent 
   if ((node.children ?? []).length > 0 || node.isExpandable) return "node";
   if (node.header[1] > node.header[0] && nodeOpenTitle(node, true) !== undefined) return "body";
   return "node";
+}
+
+/**
+ * What a double click on a node opens: its code, where the node is an image whose bytes have a
+ * stored analysis, and otherwise what it holds (`contentOf`).
+ *
+ * @upstream Modules/UEFITool/Sources/UEFITool/UEFIPresenter.swift#UEFIPresenter.OpenChoice
+ */
+export type OpenChoice = "code" | NodeContent;
+
+/** @upstream Modules/UEFITool/Sources/UEFITool/UEFIPresenter.swift#UEFIPresenter.openChoice */
+export function openChoice(
+  node: CompressedSectionNode & ZonedNode & CandidateNode,
+  hasCode: boolean
+): OpenChoice {
+  if (hasCode && UEFICodeCandidates.isCandidate(node)) return "code";
+  return contentOf(node);
+}
+
+/**
+ * Whether the tree's menu offers the body-opening item. False for an analyzed image: **Open with
+ * Code** holds the same bytes plus the code. `Save Body…` is a different question and is not
+ * governed here.
+ *
+ * @upstream Modules/UEFITool/Sources/UEFITool/UEFIPresenter.swift#UEFIPresenter.offersBodyOpen
+ */
+export function offersBodyOpen(node: ZonedNode & CandidateNode, hasCode: boolean): boolean {
+  if (hasCode && UEFICodeCandidates.isCandidate(node)) return false;
+  return nodeOpenTitle(node, true) !== undefined;
+}
+
+/**
+ * What a Code panel opened on image `node` is called: the module the tree names, then the image's
+ * format — `SecCore ▸ PE32`. Nothing where no file holds the node.
+ *
+ * @upstream Modules/UEFITool/Sources/UEFITool/UEFIPresenter.swift#UEFIPresenter.codePartName
+ */
+export function codePartName(
+  node: PartNamedNode & { readonly id: readonly number[] },
+  roots: readonly PartNamedNode[],
+  bytes: Uint8Array
+): string | undefined {
+  const module = moduleName(node.id, roots);
+  if (module === undefined) return undefined;
+  return `${module} ▸ ${imageFormatOf(node, bytes)}`;
+}
+
+/**
+ * The image format as the section type says it, or as the bytes do for a file whose body is the
+ * image.
+ *
+ * @upstream Modules/UEFITool/Sources/UEFITool/UEFIPresenter.swift#UEFIPresenter.imageFormat
+ */
+export function imageFormatOf(
+  node: { readonly kind?: string | undefined; readonly subtype?: number | undefined },
+  bytes: Uint8Array
+): string {
+  return imageFormat(node) ?? (bytes[0] === 0x56 && bytes[1] === 0x5a ? "TE" : "PE32");
 }
 
 /**

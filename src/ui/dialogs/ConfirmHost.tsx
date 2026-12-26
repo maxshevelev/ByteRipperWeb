@@ -13,6 +13,8 @@ export function ConfirmHost() {
       message={asked?.message ?? ""}
       confirmLabel={asked?.confirmLabel}
       destructive={asked?.destructive}
+      otherLabel={asked?.otherLabel}
+      onOther={() => asked?.other?.()}
       onConfirm={() => asked?.answer(true)}
       onCancel={() => asked?.answer(false)}
     />

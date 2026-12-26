@@ -1,4 +1,5 @@
 import { L } from "@/core/localization/localization";
+import { codeScreenInFront } from "@/state/codeScreen";
 import { closeFirmware } from "@/state/firmwareStore";
 import {
   discardParkedStateFor,
@@ -225,12 +226,16 @@ export const isPanelVisible = (session: ToolSession): boolean =>
  * None.
  *
  * @upstream ByteRipperApp/Tools/ToolController.swift#ToolController.activate
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.activateTool
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.activateTool
  * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.tools
  */
 export function activate(identifier: string | undefined, surface = frontSurface()): void {
   const resolved =
     identifier !== undefined && toolById(identifier) !== undefined ? identifier : undefined;
+  // A code screen has no room for a tool-module: its function list is the structure. None still
+  // closes one, which is how a screen arriving takes the tool that was open away.
+  // @upstream ByteRipperApp/Tools/ToolController.swift#ToolController.allowsSelection
+  if (resolved !== undefined && !toolSelectionAllowed(surface)) return;
   const running = sessionOn(toolController.getSnapshot(), surface);
   if (resolved === running.activeIdentifier) return;
 
@@ -258,6 +263,17 @@ export function activate(identifier: string | undefined, surface = frontSurface(
   if (pane === undefined) {
     for (const one of surface === "panes" ? PANE_IDS : [surface]) closeFirmware(one);
   }
+}
+
+/**
+ * Whether a tool-module may be chosen for `surface`. A code screen is a fixed reader — its
+ * function list is the screen's own structure — so the Tools list is disabled over one: a Code
+ * panel, or the tab's own code screen.
+ *
+ * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.toolSelectionAllowed
+ */
+export function toolSelectionAllowed(surface: SurfaceId = frontSurface()): boolean {
+  return !codeScreenInFront(surface);
 }
 
 /**

@@ -6,7 +6,7 @@ import type { HandedPlace } from "@/state/workspace/paneTransfer";
  * What only the shell can do on an agent's behalf: show a place in a pane. Set by the app's
  * shell once it is up, as `editingHooks` are; absent under tests, which stand their own in.
  *
- * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.revealForTool
+ * @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.revealForTool
  * @upstream ByteRipperApp/Agent/AgentDesk.swift#AgentDesk.bringForward
  * @web-only the shell's reveal is React state; the service is not React
  */

@@ -1,4 +1,9 @@
-import { JoinEmpty, type JoinPosition } from "@/core/document/binaryDocument";
+import {
+  ContentChanged,
+  JoinEmpty,
+  type JoinPosition,
+  WritePastEnd,
+} from "@/core/document/binaryDocument";
 import {
   caretAt,
   clampedSelection,
@@ -423,6 +428,19 @@ export class SessionView {
     await this.ask({ kind: "overwrite", at, bytes: bytes.slice() });
   }
 
+  /**
+   * Every stretch of `writes` as one undo step, or none of them: one request, so nothing else
+   * comes between them (`BinaryDocument.overwriteAll`).
+   */
+  async overwriteAll(
+    writes: readonly { readonly at: number; readonly bytes: Uint8Array }[],
+    label: string,
+    generation?: number
+  ): Promise<void> {
+    const copies = writes.map(({ at, bytes }) => ({ at, bytes: bytes.slice() }));
+    await this.ask({ kind: "overwriteAll", writes: copies, label, generation });
+  }
+
   async insert(at: number, bytes: Uint8Array): Promise<void> {
     await this.ask({ kind: "insert", at, bytes: bytes.slice() });
   }
@@ -471,8 +489,10 @@ export class SessionView {
     return this.tellHost({ kind: "endEditGroup" });
   }
 
-  async cancelEditGroup(): Promise<void> {
-    await this.ask({ kind: "cancelEditGroup" });
+  /** Whether there was a group to cancel, as `BinaryDocument.cancelEditGroup` answers it. */
+  async cancelEditGroup(): Promise<boolean> {
+    const result = await this.ask({ kind: "cancelEditGroup" });
+    return result?.kind === "changed" && result.changed;
   }
 
   beginSeries(id: number): void {
@@ -562,7 +582,12 @@ export class SessionView {
   /** @internal */
   async ask(request: SessionRequest): Promise<SessionResult | undefined> {
     if (this.closedValue) throw new Error(`Session ${this.id} is closed.`);
-    const transfer = "bytes" in request ? [request.bytes.buffer] : [];
+    const transfer =
+      "bytes" in request
+        ? [request.bytes.buffer]
+        : request.kind === "overwriteAll"
+          ? request.writes.map((write) => write.bytes.buffer)
+          : [];
     return this.client.send(this.id, request, transfer).answer;
   }
 
@@ -638,6 +663,8 @@ export class SessionView {
 
 function errorOf(failure: SessionFailure): Error {
   if (failure.name === "JoinEmpty") return new JoinEmpty();
+  if (failure.name === "ContentChanged") return new ContentChanged();
+  if (failure.name === "WritePastEnd") return new WritePastEnd();
   const error = new Error(failure.message);
   error.name = failure.name;
   return error;

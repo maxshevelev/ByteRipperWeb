@@ -1,0 +1,17 @@
+{
+  "swift": "ByteRipperApp/Window/AppModal",
+  "web": [
+    "src/ui/dialogs/ConfirmDialog.tsx",
+    "src/ui/dialogs/AlertDialog.tsx"
+  ],
+  "status": "in-progress",
+  "note": [
+    "The modal run and its test seam (83530df9), formerly MainViewController.presentModal and modalResponder. The web's ConfirmDialog and AlertDialog."
+  ],
+  "unported": {
+    "ByteRipperApp/Window/AppModal.swift#AppModal.isRunningTests": "n/a — a test seam"
+  },
+  "files": {
+    "ByteRipperApp/Window/AppModal.swift": "src/ui/dialogs/ConfirmDialog.tsx"
+  }
+}

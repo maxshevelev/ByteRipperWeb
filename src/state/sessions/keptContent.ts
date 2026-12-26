@@ -39,6 +39,29 @@ export class KeptContentClient {
     })) as KeptContent | undefined;
   }
 
+  /** @upstream ByteRipperApp/Workspace/ContentKeeper.swift#ContentKeeper.hold */
+  async hold(files: Iterable<string>): Promise<void> {
+    await operateHost("keeper.hold", { folder: this.folder, files: [...files] });
+  }
+
+  /**
+   * Copies the kept files `files` into `to`, for a tab of its own to read them there; `required`,
+   * a file not there is not passed over: nothing is copied, and the files not there are answered.
+   */
+  async copyFiles(
+    to: KeptFolderRef,
+    files: Iterable<string>,
+    required = false
+  ): Promise<readonly string[]> {
+    const absent = await operateHost("keeper.copyFiles", {
+      from: this.folder,
+      to,
+      files: [...files],
+      ...(required ? { required } : {}),
+    });
+    return Array.isArray(absent) ? absent.filter((name) => typeof name === "string") : [];
+  }
+
   async hasPending(): Promise<boolean> {
     return (await operateHost("keeper.hasPending", { folder: this.folder })) === true;
   }
