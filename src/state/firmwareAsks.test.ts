@@ -1054,18 +1054,77 @@ describe("a change to the FIT", () => {
       expect(fakeWorkers).toHaveLength(made);
     }));
 
-  it("keeps a change for the tree being read as the last one closes", () =>
+  const opened = () => sent("openFirmware").map((one) => (one as { content?: Blob }).content?.size);
+
+  it("reads no tree for a panel that closed during its first parse", () =>
     hearing(async () => {
       await document().overwrite(0, Uint8Array.of(1));
       closeFirmware("a");
       const way = holdDelivery();
       const parsing = ensurePaneFirmware("a");
       await way.reading();
-      await document().overwrite(1, Uint8Array.of(1));
       closeFirmware("a");
+      const made = fakeWorkers.length;
       way.letGo();
       await parsing;
-      await vi.waitFor(() => expect(covered()).toEqual([[1, 2]]));
+      expect(fakeWorkers).toHaveLength(made);
+    }));
+
+  it("reads one tree for a panel opened again during its first parse, for both that wait", () =>
+    hearing(async () => {
+      await document().overwrite(0, Uint8Array.of(1));
+      closeFirmware("a");
+      posted = [];
+      const way = holdDelivery();
+      const first = ensurePaneFirmware("a").then(opened);
+      await way.reading();
+      closeFirmware("a");
+      const slower = holdDelivery();
+      const second = ensurePaneFirmware("a").then(opened);
+      way.letGo();
+      await turn();
+      slower.letGo();
+      expect(await Promise.all([first, second])).toEqual([[0x100], [0x100]]);
+      expect(sent("openFirmware")).toHaveLength(1);
+    }));
+
+  it("reads the file opened while the first parse was reading one that has gone", () =>
+    hearing(async () => {
+      await document().overwrite(0, Uint8Array.of(1));
+      closeFirmware("a");
+      posted = [];
+      const disk = failReads();
+      const parsing = ensurePaneFirmware("a");
+      await vi.waitFor(() => expect(disk.reads()).toBe(1));
+      openInPane("a", {
+        name: "other.bin",
+        size: 0x80,
+        lastModified: 0,
+        source: new Blob([new Uint8Array(0x80)]),
+      });
+      await parsing;
+      expect(opened()[0]).toBe(0x80);
+      expect(firmwareStore.getSnapshot().panes.a?.status).toBe("parsing");
+    }));
+
+  it("tries a change that failed once more by itself, with nobody asking", () =>
+    hearing(async () => {
+      const disk = failReads();
+      await document().overwrite(0, Uint8Array.of(1));
+      await vi.waitFor(() => expect(disk.reads()).toBe(1));
+      await turn();
+      await turn();
+      disk.mend();
+      await vi.waitFor(() => expect(covered()).toEqual([[0, 1]]));
+    }));
+
+  it("tries it no more than once", () =>
+    hearing(async () => {
+      const disk = failReads();
+      await document().overwrite(0, Uint8Array.of(1));
+      for (let delay = 0; delay < 4; delay++) await afterDelay();
+      expect(disk.reads()).toBe(2);
+      disk.mend();
     }));
 
   it("refuses an agent waiting for a tree that is closed", async () => {

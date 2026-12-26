@@ -1,6 +1,7 @@
 import { currentCatalogue, L, LocalizedText } from "@/core/localization/localization";
 import { type MaskedPattern, maskedToWire } from "@/core/search/maskedSearch";
 import type { OperationSpan } from "@/core/session/sessionProtocol";
+import type { SessionView } from "@/core/session/sessionView";
 import type { FITReport } from "@/firmware/fit/fitTable";
 import type { CleaningStage } from "@/firmware/me/cleaning/meRegionCleaner";
 import type { EFSVolume, MFSVolume } from "@/firmware/me/models/fileSystemFacts";
@@ -659,7 +660,16 @@ async function currentContent(pane: PaneId): Promise<Blob | undefined> {
  * @upstream ByteRipperApp/Pane/PaneUEFIState.swift#PaneUEFIState.tree
  */
 export async function parsePaneFirmware(pane: PaneId): Promise<void> {
-  const content = await currentContent(pane);
+  const closed = closings.get(pane);
+  let document: SessionView | undefined;
+  let content: Blob | undefined;
+  do {
+    document = paneState(pane)?.document;
+    content = await currentContent(pane);
+    // Closed while the bytes were read: nobody wants the tree, and one opened since reads its own.
+    if (closings.get(pane) !== closed) return;
+    // Another file was opened meanwhile: it is the one to read.
+  } while (paneState(pane)?.document !== document);
   if (content === undefined) return;
   // A part is read as what the parent's tree knew it to be: a decompressed
   // body read as an image is a scan that finds nothing.
@@ -691,8 +701,11 @@ export function ensurePaneFirmware(pane: PaneId): Promise<void> {
   }
   const underWay = treesOnTheirWay[pane];
   if (underWay !== undefined) return underWay;
-  const started = parsePaneFirmware(pane).finally(() => {
-    if (treesOnTheirWay[pane] === started) delete treesOnTheirWay[pane];
+  const started: Promise<void> = parsePaneFirmware(pane).finally(() => {
+    const now = treesOnTheirWay[pane];
+    if (now === started) delete treesOnTheirWay[pane];
+    // Closed and opened again meanwhile: the tree on its way is the other one.
+    else return now;
   });
   treesOnTheirWay[pane] = started;
   return started;
@@ -2135,6 +2148,8 @@ const CHANGE_DELAY = 300;
 /** A change waiting out its delay, or one that has just gone through. */
 interface PendingChange {
   change: ToolContentChange;
+  /** Whether it failed to go through once already, and this is its one more try. */
+  readonly retried: boolean;
   timer: ReturnType<typeof setTimeout> | undefined;
 }
 
@@ -2153,8 +2168,8 @@ const closings = new Map<PaneId, number>();
 const isBehind = (pane: PaneId): boolean => pendingChanges.has(pane) || deliveries.has(pane);
 
 /**
- * Whether a change could not be handed over, its bytes not being readable: it waits, with no timer
- * of its own, for the next edit or the next question to take it along.
+ * Whether a change could not be handed over, nor the second time, its bytes not being readable: it
+ * waits, with no timer of its own, for the next edit or the next question to take it along.
  */
 export const firmwareDeliveryFailed = (pane: PaneId): boolean => {
   const held = pendingChanges.get(pane);
@@ -2163,9 +2178,10 @@ export const firmwareDeliveryFailed = (pane: PaneId): boolean => {
 
 /**
  * Hands a change over, after the one already on its way or the parse still reading the content.
- * One that fails is held again with whatever came since, so the pane stays behind.
+ * One that fails is held again with whatever came since, so the pane stays behind, and is tried once
+ * more after the delay: with nobody asking, the old tree would stand on screen.
  */
-function deliver(pane: PaneId, change: ToolContentChange): Promise<void> {
+function deliver(pane: PaneId, change: ToolContentChange, retried = false): Promise<void> {
   const closed = closings.get(pane);
   const attempt = async (): Promise<void> => {
     if (closings.get(pane) !== closed) return;
@@ -2175,8 +2191,10 @@ function deliver(pane: PaneId, change: ToolContentChange): Promise<void> {
     } catch {
       if (workers[pane] !== worker) return;
       const since = pendingChanges.get(pane);
-      if (since === undefined) pendingChanges.set(pane, { change, timer: undefined });
-      else since.change = mergedWith(change, since.change);
+      if (since === undefined) {
+        if (retried) pendingChanges.set(pane, { change, retried, timer: undefined });
+        else holdChange(pane, change, true);
+      } else since.change = mergedWith(change, since.change);
     }
   };
   const before = deliveries.get(pane) ?? treesOnTheirWay[pane];
@@ -2186,6 +2204,16 @@ function deliver(pane: PaneId, change: ToolContentChange): Promise<void> {
   });
   deliveries.set(pane, under);
   return under;
+}
+
+/** Holds a change until its delay is out, and sends it on its way then. */
+function holdChange(pane: PaneId, change: ToolContentChange, retried = false): void {
+  const waiting: PendingChange = { change, retried, timer: undefined };
+  waiting.timer = setTimeout(() => {
+    pendingChanges.delete(pane);
+    void deliver(pane, waiting.change, retried);
+  }, CHANGE_DELAY);
+  pendingChanges.set(pane, waiting);
 }
 
 /**
@@ -2236,12 +2264,7 @@ export function noteFirmwareContentChange(pane: PaneId, change: ToolContentChang
     void deliver(pane, merged);
     return;
   }
-  const waiting: PendingChange = { change: merged, timer: undefined };
-  waiting.timer = setTimeout(() => {
-    pendingChanges.delete(pane);
-    void deliver(pane, waiting.change);
-  }, CHANGE_DELAY);
-  pendingChanges.set(pane, waiting);
+  holdChange(pane, merged);
 }
 
 /**
@@ -2261,7 +2284,7 @@ export async function settleFirmwareChanges(pane: PaneId): Promise<void> {
     if (held !== undefined) {
       if (held.timer !== undefined) clearTimeout(held.timer);
       pendingChanges.delete(pane);
-      void deliver(pane, held.change);
+      void deliver(pane, held.change, held.retried);
     }
     const under = deliveries.get(pane);
     if (under === undefined) return;
@@ -2349,14 +2372,13 @@ export function closeFirmware(pane: PaneId): void {
   // The next worker's trees are numbered from one again: what the helper was asked for this one's
   // is not asked for theirs.
   for (const key of helperAsked) if (key.startsWith(`${pane}:`)) helperAsked.delete(key);
-  // Changes on their way to this tree are not the next one's — unless that is being read already,
-  // and may have read past them.
-  if (treesOnTheirWay[pane] === undefined) {
-    closings.set(pane, (closings.get(pane) ?? 0) + 1);
-    clearTimeout(pendingChanges.get(pane)?.timer);
-    pendingChanges.delete(pane);
-    deliveries.delete(pane);
-  }
+  // Neither the parse still reading for this tree nor the changes on their way to it are the next
+  // one's, which reads the content as it is then.
+  closings.set(pane, (closings.get(pane) ?? 0) + 1);
+  delete treesOnTheirWay[pane];
+  clearTimeout(pendingChanges.get(pane)?.timer);
+  pendingChanges.delete(pane);
+  deliveries.delete(pane);
   // The worker is gone: whatever was asked of it is answered now, or never.
   endAsks(pane, { kind: "closed" });
   firmwareStore.update((state) => ({ panes: { ...state.panes, [pane]: undefined } }));
