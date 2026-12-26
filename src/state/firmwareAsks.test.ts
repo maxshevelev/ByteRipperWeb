@@ -63,22 +63,36 @@ const workerOf = (request: FirmwareWorkerRequest | undefined) => {
 const {
   analyzePaneMe,
   askFirmwarePart,
+  askFirmwareProtectedRanges,
+  askFirmwareRebuild,
   askUefiAgent,
+  checksumPaneMe,
   closeFirmware,
   editPaneFit,
+  ensurePaneFirmware,
   expandFirmwareNode,
   expandFirmwareNodeAndWait,
+  fileNamesPaneMe,
+  findFirmwareNodeAt,
   firmwareStore,
+  fixFirmwareChecksum,
   fixPaneFitChecksum,
+  heldFirmwareBytes,
   heldPaneFit,
+  isPaneMeClean,
   noteFirmwareOperations,
   openFirmware,
+  paneFitFile,
+  planPaneFit,
   reachFirmwarePaths,
   readCodeDependencies,
+  readCodeImageNode,
   readPaneFit,
   readSpaceBytes,
+  searchFirmwareContents,
 } = await import("@/state/firmwareStore");
 const { editingHooks, openInPane, workspaceStore } = await import("@/state/workspaceStore");
+const { askKindNames, failAsk } = await import("@/state/paneAsks");
 const { contentStamp } = await import("@/state/toolEdits");
 
 const reply = (response: unknown) => {
@@ -535,6 +549,209 @@ describe("branches reached for", () => {
   });
 });
 
+/**
+ * Every kind of ask the store keeps, each left without an answer. A kind made and not put here
+ * fails the first case.
+ */
+describe("every kind of ask", () => {
+  const CHANGED = "The file was changed in the meantime. Try again.";
+  const module = { digest: "00", size: 16, source: {} };
+  const AS_AN_IMAGE = { layout: { kind: "image" }, rebuild: undefined };
+  const removal = { kind: "remove", index: 1 } as const;
+  /** What is asked, the request it sends, and what it comes to when the tree is replaced or closed. */
+  const kinds: Record<
+    string,
+    {
+      readonly ask: () => Promise<unknown>;
+      readonly request: string;
+      readonly replaced?: unknown;
+      readonly closed?: unknown;
+      /** Answered over whatever tree there is: a replaced one leaves it waiting for its answer. */
+      readonly outlivesTree?: true;
+    }
+  > = {
+    reach: { ask: () => reachFirmwarePaths("a", [[0, 1]]), request: "firmwareReach" },
+    contentSearch: {
+      ask: () => searchFirmwareContents("a", [], [], () => {}).answer,
+      request: "firmwareContentSearch",
+    },
+    nodeAtOffset: { ask: () => findFirmwareNodeAt("a", 4), request: "firmwareNodeAtOffset" },
+    spaceBytes: { ask: () => readSpaceBytes("a", [0x10]), request: "firmwareSpaceBytes" },
+    layout: {
+      ask: () => askFirmwarePart("a", { range: [0, 8] }),
+      request: "firmwareLayout",
+      replaced: AS_AN_IMAGE,
+      closed: AS_AN_IMAGE,
+    },
+    rebuild: {
+      ask: () => askFirmwareRebuild("a", new Uint8Array(1), { space: [], range: undefined }),
+      request: "firmwareRebuild",
+    },
+    repair: {
+      ask: () => fixFirmwareChecksum("a", [0]),
+      request: "firmwareRepair",
+      replaced: CHANGED,
+      closed: CHANGED,
+    },
+    fitRead: { ask: () => readPaneFit("a"), request: "fitRead" },
+    fitEdit: {
+      ask: async () => (await planPaneFit("a", removal, true))?.problem,
+      request: "fitEdit",
+      replaced: "The file changed while the change was being worked out. Nothing was written.",
+      closed: "The file was closed while the change was being worked out. Nothing was written.",
+    },
+    meAnalyze: {
+      ask: () => analyzePaneMe("a", "db", undefined, undefined),
+      request: "meAnalyze",
+    },
+    meChecksums: { ask: () => checksumPaneMe("a"), request: "meChecksums" },
+    meFileNames: {
+      ask: () =>
+        fileNamesPaneMe("a", {
+          mfs: undefined,
+          efs: undefined,
+          configIDs: [],
+          platform: 0,
+          dictionary: 0,
+          databaseText: undefined,
+          huffmanText: undefined,
+          fileTableText: undefined,
+        }),
+      request: "meFileNames",
+    },
+    meClean: { ask: () => isPaneMeClean("a"), request: "meIsClean" },
+    codeDependencies: {
+      ask: () => readCodeDependencies("a", module, "dump.bin"),
+      request: "firmwareCodeDependencies",
+    },
+    codeImageNode: {
+      ask: () => readCodeImageNode("a", module, "dump.bin"),
+      request: "firmwareCodeImageNode",
+    },
+    heldBytes: {
+      ask: () => heldFirmwareBytes("a"),
+      request: "firmwareHeldBytes",
+      closed: 0,
+      outlivesTree: true,
+    },
+    agentUefi: {
+      ask: async () =>
+        (
+          await askUefiAgent("a", {
+            query: "uefi_tree",
+            values: {},
+            answerBound: 0,
+            contentVersion: 0,
+          })
+        ).error,
+      request: "agentUefi",
+      closed: "The document was closed before the tree answered.",
+      outlivesTree: true,
+    },
+  };
+  const names = Object.keys(kinds);
+  const NEVER = "never answered";
+
+  /** The kind's ask on its way to the worker, and what it came to, or that it came to nothing. */
+  const asked = async (name: string) => {
+    const kind = kinds[name];
+    if (kind === undefined) throw new Error(`no ${name}`);
+    const answer = kind.ask();
+    await vi.waitFor(() => expect(sent(kind.request)).toHaveLength(1));
+    // Less than the wait for a busy worker's held bytes, which ends of itself.
+    const outcome = () =>
+      Promise.race([answer, new Promise((resolve) => setTimeout(() => resolve(NEVER), 100))]);
+    return { kind, outcome };
+  };
+
+  it("is among these", () => {
+    expect([...askKindNames()].sort()).toEqual([...names].sort());
+  });
+
+  it.each(names)("ends when its panel closes: %s", async (name) => {
+    const { kind, outcome } = await asked(name);
+    closeFirmware("a");
+    expect(await outcome()).toEqual(kind.closed);
+  });
+
+  it.each(names)("ends when the tree is replaced, unless it outlives it: %s", async (name) => {
+    const { kind, outcome } = await asked(name);
+    openFirmware("a", new Blob([new Uint8Array(0x80)]));
+    expect(await outcome()).toEqual(kind.outlivesTree ? NEVER : kind.replaced);
+  });
+
+  const ofTheTree = names.filter((name) => !name.startsWith("me"));
+  it.each(ofTheTree)(
+    "ends alone when it fails in the worker, and the tree stands: %s",
+    async (name) => {
+      const { kind, outcome } = await asked(name);
+      reply({ kind: "firmwareFailed", id: sent(kind.request)[0]?.id, problem: "It broke." });
+      const came = await outcome();
+      expect(came).not.toBe(NEVER);
+      if (["repair", "fitEdit", "agentUefi"].includes(name)) expect(came).toBe("It broke.");
+      expect(firmwareStore.getSnapshot().panes.a?.status).toBe("ready");
+    }
+  );
+
+  it("stops the Contents search in the worker with the tree it searched, and asks no closed one", async () => {
+    await asked("contentSearch");
+    const search = sent("firmwareContentSearch")[0];
+    openFirmware("a", new Blob([new Uint8Array(0x80)]));
+    expect(sent("cancel").map((one) => one.id)).toEqual([search?.id]);
+    await readyPane();
+    const { stop } = searchFirmwareContents("a", [], [], () => {});
+    closeFirmware("a");
+    const made = fakeWorkers.length;
+    stop();
+    expect(sent("cancel")).toEqual([]);
+    expect(fakeWorkers).toHaveLength(made);
+  });
+
+  // The two workers count each for itself: a failure in the tree's is no ME ask's.
+  it("leaves an ME ask alone on a failure of the same number in the tree's worker", async () => {
+    const { outcome } = await asked("meChecksums");
+    expect(failAsk("a", sent("meChecksums")[0]?.id ?? -1, "It broke.")).toBe(false);
+    expect(await outcome()).toBe(NEVER);
+  });
+
+  it("answers two repairs of one node at once", async () => {
+    const first = fixFirmwareChecksum("a", [0]);
+    const second = fixFirmwareChecksum("a", [0]);
+    await vi.waitFor(() => expect(sent("firmwareRepair")).toHaveLength(2));
+    for (const one of sent("firmwareRepair")) {
+      reply({ kind: "firmwareRepair", id: one.id, node: [0], writes: [] });
+    }
+    expect(await Promise.race([Promise.all([first, second]), soonNever()])).toEqual([
+      "There was nothing to put back.",
+      "There was nothing to put back.",
+    ]);
+  });
+  const soonNever = () => new Promise((resolve) => setTimeout(() => resolve(NEVER), 100));
+
+  it("takes nothing a closed worker still had to say for the next one's", async () => {
+    const late = workerOf((await asked("fitRead")) && sent("fitRead")[0]);
+    closeFirmware("a");
+    await readyPane();
+    // The next worker counts from one: as many asks as bring it to the same number.
+    const { outcome } = await asked("spaceBytes");
+    const id = sent("firmwareSpaceBytes")[0]?.id;
+    late({ kind: "firmwareSpaceBytes", id, bytes: new Uint8Array([9]) });
+    expect(await outcome()).toBe(NEVER);
+  });
+
+  it("asks for the protected ranges again of a tree read after a close", async () => {
+    const ranges = () => sent("firmwareProtectedRanges").length;
+    closeFirmware("a");
+    await readyPane();
+    askFirmwareProtectedRanges("a");
+    await vi.waitFor(() => expect(ranges()).toBe(1));
+    closeFirmware("a");
+    await readyPane();
+    askFirmwareProtectedRanges("a");
+    await vi.waitFor(() => expect(ranges()).toBe(1));
+  });
+});
+
 /** What was worked out for one content is written over that content alone. */
 describe("a change to the FIT", () => {
   const CHANGED = "The file was changed in the meantime. Try again.";
@@ -588,6 +805,155 @@ describe("a change to the FIT", () => {
     expect(done.problem).toBe(CHANGED);
     expect(await byte()).toBe(0);
   });
+
+  /** The pane's reads of its whole content held until let go: a change stays on its way. */
+  const holdDelivery = () => {
+    const slow = document();
+    const read = slow.read.bind(slow);
+    let letGo = () => {};
+    const gate = new Promise<void>((resolve) => {
+      letGo = resolve;
+    });
+    let held = 0;
+    slow.read = async (at, length) => {
+      if (at === 0 && length === slow.size) {
+        held += 1;
+        await gate;
+      }
+      return read(at, length);
+    };
+    return { letGo, reading: () => vi.waitFor(() => expect(held).toBeGreaterThan(0)) };
+  };
+  const turn = () => new Promise((resolve) => setTimeout(resolve, 20));
+  /** The changes the app tells the store of, for one case. */
+  const hearing = async (work: () => Promise<void>) => {
+    editingHooks.onContentChange = noteFirmwareOperations;
+    try {
+      await work();
+    } finally {
+      editingHooks.onContentChange = undefined;
+    }
+  };
+  const order = () =>
+    posted
+      .map((one) => one.kind)
+      .filter((kind) => kind === "fitEdit" || kind === "firmwareInvalidate");
+
+  it("is planned only once a change on its way has reached the worker", () =>
+    hearing(async () => {
+      const way = holdDelivery();
+      await document().overwrite(0, Uint8Array.of(1));
+      // One caller sends it on; the next finds nothing waiting out its delay.
+      void planPaneFit("a", { kind: "remove", index: 1 });
+      await way.reading();
+      const editing = editPaneFit("a", { kind: "remove", index: 1 });
+      await turn();
+      expect(order()).toEqual([]);
+      way.letGo();
+      await vi.waitFor(() => expect(sent("fitEdit")).toHaveLength(2));
+      expect(order()).toEqual(["firmwareInvalidate", "fitEdit", "fitEdit"]);
+      closeFirmware("a");
+      await editing;
+    }));
+
+  it("waits for an edit made while the first was on its way", () =>
+    hearing(async () => {
+      const way = holdDelivery();
+      await document().overwrite(0, Uint8Array.of(1));
+      const planning = planPaneFit("a", { kind: "remove", index: 1 });
+      await way.reading();
+      await document().overwrite(1, Uint8Array.of(1));
+      way.letGo();
+      await vi.waitFor(() => expect(sent("fitEdit")).toHaveLength(1));
+      expect(order()).toEqual(["firmwareInvalidate", "firmwareInvalidate", "fitEdit"]);
+      closeFirmware("a");
+      await planning;
+    }));
+
+  it("puts no checksum right from a table read while an edit was on its way", () =>
+    hearing(async () => {
+      const way = holdDelivery();
+      await document().overwrite(0, Uint8Array.of(1));
+      // The delay runs out and the change is on its way, waiting for the bytes.
+      await way.reading();
+      const behind = await read();
+      expect(heldPaneFit("a")).toBeUndefined();
+      expect(await fixPaneFitChecksum("a", behind, fix)).toBe(CHANGED);
+      expect(await byte()).toBe(0);
+      way.letGo();
+    }));
+
+  it("hears an edit made while the first parse was gathering the bytes", () =>
+    hearing(async () => {
+      await document().overwrite(0, Uint8Array.of(1));
+      // That one has gone through: nothing is waiting when the panel closes.
+      await vi.waitFor(() => expect(sent("firmwareInvalidate")).toHaveLength(1));
+      closeFirmware("a");
+      posted = [];
+      const way = holdDelivery();
+      const parsing = ensurePaneFirmware("a");
+      await way.reading();
+      await document().overwrite(1, Uint8Array.of(1));
+      // Past the delay: the change waits for the parse rather than finding nobody to tell.
+      await new Promise((resolve) => setTimeout(resolve, 350));
+      way.letGo();
+      await parsing;
+      await vi.waitFor(() => expect(sent("firmwareInvalidate")).toHaveLength(1));
+      expect(posted.map((one) => one.kind).filter((kind) => kind !== "speakLanguage")).toEqual([
+        "openFirmware",
+        "firmwareInvalidate",
+      ]);
+    }));
+
+  it("says why when an edit replaces the tree under its plan", async () => {
+    const editing = editPaneFit("a", { kind: "remove", index: 1 });
+    await vi.waitFor(() => expect(sent("fitEdit")).toHaveLength(1));
+    openFirmware("a", new Blob([new Uint8Array(0x100)]));
+    expect((await editing).problem).toBe(
+      "It changed while the update was being worked out. Nothing was written."
+    );
+  });
+
+  it("says nothing in a panel that has closed", async () => {
+    const editing = editPaneFit("a", { kind: "remove", index: 1 });
+    await vi.waitFor(() => expect(sent("fitEdit")).toHaveLength(1));
+    closeFirmware("a");
+    expect(await editing).toEqual({ problem: undefined, summary: undefined, kind: undefined });
+  });
+
+  it("starts no worker for a panel that closed while a change went through", () =>
+    hearing(async () => {
+      const way = holdDelivery();
+      await document().overwrite(0, Uint8Array.of(1));
+      const planning = planPaneFit("a", { kind: "remove", index: 1 }, true);
+      const fixing = fixFirmwareChecksum("a", [0]);
+      await way.reading();
+      closeFirmware("a");
+      const made = fakeWorkers.length;
+      way.letGo();
+      expect((await planning)?.problem).toBe(
+        "The file was closed while the change was being worked out. Nothing was written."
+      );
+      expect(await fixing).toBe(CHANGED);
+      expect(fakeWorkers).toHaveLength(made);
+    }));
+
+  // A row's number is of the file its table was read of, whatever the pane shows by the time.
+  it("is not planned for a row of a file replaced while a change went through", () =>
+    hearing(async () => {
+      const asked = paneFitFile(await read());
+      expect(asked?.document).toBe(document());
+      const way = holdDelivery();
+      await document().overwrite(0, Uint8Array.of(1));
+      const editing = editPaneFit("a", { kind: "remove", index: 1 }, () => false, asked);
+      await way.reading();
+      openAnother();
+      way.letGo();
+      expect((await editing).problem).toBe(
+        "It changed while the update was being worked out. Nothing was written."
+      );
+      expect(sent("fitEdit")).toEqual([]);
+    }));
 
   it("is not planned for a row chosen in another file", async () => {
     const asked = { document: document() };

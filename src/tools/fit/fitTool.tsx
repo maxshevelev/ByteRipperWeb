@@ -13,6 +13,7 @@ import {
   firmwareStore,
   fixPaneFitChecksum,
   heldPaneFit,
+  paneFitFile,
   readPaneFit,
 } from "@/state/firmwareStore";
 import { useLargeDetailOf, useLargeDetailReturningTo } from "@/state/largeDetailStore";
@@ -501,7 +502,7 @@ function FitToolView({ context }: { readonly context: ToolContext }) {
    * what was done is said where the work was waited for.
    */
   const runEdit = useCallback(
-    async (edit: FitEdit, asked?: ContentStamp) => {
+    async (edit: FitEdit, asked: ContentStamp | undefined) => {
       setBusy(true);
       await changeMicrocode(context, { kind: edit.kind }, (cancelled) =>
         editPaneFit(pane, edit, cancelled, asked)
@@ -672,7 +673,11 @@ function FitToolView({ context }: { readonly context: ToolContext }) {
           openReplace(command.index);
           return;
         case "removeMicrocode":
-          void runEdit({ kind: "remove", index: command.index });
+          // The row is of the file its table was read of.
+          void runEdit(
+            { kind: "remove", index: command.index },
+            report === undefined ? undefined : paneFitFile(report)
+          );
           return;
       }
     },

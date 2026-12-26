@@ -10,6 +10,7 @@ import { IMAGE_LAYOUT, type UEFIRootLayout } from "@/firmware/uefi/rootLayout";
 import type { RebuildCaution, RebuildTarget } from "@/firmware/uefi/uefiRebuild";
 import { fileTableStore, loadFileTable } from "@/state/fileTableStore";
 import { settled } from "@/state/meData";
+import { type AskEnd, endAsks, failAsk, PaneAsks } from "@/state/paneAsks";
 import { discardParkedStateFor } from "@/state/parkedToolState";
 import { languageStore } from "@/state/settingsStore";
 import { createStore } from "@/state/store";
@@ -50,7 +51,6 @@ import type {
   MeChecksumsResponse,
   MeCleanRequest,
   MeCleanResponse,
-  MeCleanStageResponse,
   MeFileNamesRequest,
   MeFileNamesResponse,
   MeIsCleanRequest,
@@ -252,7 +252,10 @@ function ensureMeWorker(pane: PaneId): PaneMeWorker {
   return held;
 }
 
-/** An ME ask, under a job of its own kind, with the pane's image first when the worker lacks it. */
+/**
+ * An ME ask, under a job of its own kind, with the pane's image first when the worker lacks it.
+ * `hold` is given the job before it is sent.
+ */
 function askMeWorker(
   pane: PaneId,
   request:
@@ -260,8 +263,9 @@ function askMeWorker(
     | Omit<MeChecksumsRequest, "id">
     | Omit<MeFileNamesRequest, "id">
     | Omit<MeCleanRequest, "id">
-    | Omit<MeIsCleanRequest, "id">
-): number {
+    | Omit<MeIsCleanRequest, "id">,
+  hold: (job: number) => void
+): void {
   const held = ensureMeWorker(pane);
   const content = workers[pane]?.content;
   if (content !== undefined && content !== held.content) {
@@ -270,47 +274,42 @@ function askMeWorker(
   }
   meJob += 1;
   held.latest.set(request.kind, meJob);
+  hold(meJob);
   held.worker.postMessage({ ...request, id: meJob as JobId } as MeWorkerRequest);
-  return meJob;
 }
 
 /** What the ME worker found, taken up when it answers the latest ask of its kind. */
 function meAnswered(pane: PaneId, held: PaneMeWorker, response: MeWorkerResponse): void {
   if (meWorkers[pane] !== held) return;
   // Asked by the panel and by an agent at once: each is answered by its own job.
-  if (
-    response.kind === "meCleanStage" ||
-    response.kind === "meClean" ||
-    response.kind === "meIsClean"
-  ) {
-    cleaningAsks.get(response.id)?.answered(response);
+  if (response.kind === "meCleanStage") {
+    cleaningStages.get(response.id)?.(response.stage);
+    return;
+  }
+  if (response.kind === "meClean" || response.kind === "meIsClean") {
+    cleaningAsks.answer(pane, response.id, response);
     return;
   }
   if (held.latest.get(response.kind) !== response.id) return;
   switch (response.kind) {
-    case "meAnalyze": {
-      meWaiters.get(pane)?.(response);
-      meWaiters.delete(pane);
+    case "meAnalyze":
+      meAsks.answer(pane, response.id, response);
       return;
-    }
-    case "meChecksums": {
-      checksumWaiters.get(pane)?.(response);
-      checksumWaiters.delete(pane);
+    case "meChecksums":
+      checksumAsks.answer(pane, response.id, response);
       return;
-    }
     case "meFileNames": {
       // The three name tables are values with behaviour, and a structured
       // clone carries only their fields: what arrives has the right shape and
       // none of the methods the rows call. They are put back together here,
       // at the boundary, rather than by every panel that asks.
-      meFileNamesWaiters.get(pane)?.({
+      meFileNamesAsks.answer(pane, response.id, {
         ...response,
         mfs: response.mfs === undefined ? undefined : MFSFileNames.received(response.mfs),
         efs: response.efs === undefined ? undefined : EFSFileNames.received(response.efs),
         config:
           response.config === undefined ? undefined : ConfigRecordPaths.received(response.config),
       });
-      meFileNamesWaiters.delete(pane);
       return;
     }
   }
@@ -354,6 +353,8 @@ function ensureWorker(pane: PaneId): PaneWorker {
   const held: PaneWorker = { worker, job: 0, tree: 0, latest: new Map(), content: undefined };
   teachLanguage(held);
   worker.addEventListener("message", (event: MessageEvent<FirmwareWorkerResponse>) => {
+    // What a closed worker still had to say: its numbers are not the next one's.
+    if (workers[pane] !== held) return;
     const response = event.data;
     // A reply to a superseded job is an answer to an old question — and what
     // supersedes a one-at-a-time ask is *another ask of its own kind*, not any
@@ -362,44 +363,32 @@ function ensureWorker(pane: PaneId): PaneWorker {
     // still running when the panel asked for the same image's file names had
     // its reply thrown away and its waiter left for ever, which is the "Reading
     // ME…" that never finished on a dump whose names are fetched.
-    // An agent's question has an id of its own and is never superseded by the pane's jobs.
-    if (response.kind === "agentUefi") {
-      agentAsks.get(response.id)?.resolve(response);
-      agentAsks.delete(response.id);
-      return;
-    }
-    if (response.kind === "firmwareCodeDependencies") {
-      dependencyAsks.get(response.id)?.resolve(response.dependencies);
-      dependencyAsks.delete(response.id);
-      return;
-    }
-    if (response.kind === "firmwareCodeImageNode") {
-      imageNodeAsks.get(response.id)?.resolve(response.node);
-      imageNodeAsks.delete(response.id);
-      return;
-    }
-    // A buffer's bytes, each ask answered by its own id: two asks at once are both answered.
-    if (response.kind === "firmwareSpaceBytes" || response.kind === "firmwareFailed") {
-      // By this pane's own number: each pane's worker counts its jobs for itself.
-      const asks = spaceBytesAsks.get(pane);
-      const ask = asks?.get(response.id);
-      if (ask !== undefined) {
-        asks?.delete(response.id);
-        ask(response.kind === "firmwareSpaceBytes" ? response.bytes : undefined);
+    //
+    // These are answered by their own number, whatever else was asked since.
+    switch (response.kind) {
+      case "agentUefi":
+        agentAsks.answer(pane, response.id, response);
         return;
-      }
-      if (response.kind === "firmwareSpaceBytes") return;
-    }
-    if (response.kind === "firmwareHeldBytes") {
-      heldBytesKnown[pane] = response.bytes;
-      heldBytesAsks.get(response.id)?.(response.bytes);
-      heldBytesAsks.delete(response.id);
-      return;
-    }
-    // A reach that failed answers its askers with the tree as it is: the tree itself stands.
-    if (response.kind === "firmwareFailed" && response.id === held.latest.get("firmwareReach")) {
-      settleReaches(pane);
-      return;
+      case "firmwareCodeDependencies":
+        dependencyAsks.answer(pane, response.id, response.dependencies);
+        return;
+      case "firmwareCodeImageNode":
+        imageNodeAsks.answer(pane, response.id, response.node);
+        return;
+      case "firmwareSpaceBytes":
+        spaceBytesAsks.answer(pane, response.id, response.bytes);
+        return;
+      case "firmwareRepair":
+        repairAsks.answer(pane, response.id, response.writes);
+        return;
+      case "firmwareHeldBytes":
+        heldBytesKnown[pane] = response.bytes;
+        heldBytesAsks.answer(pane, response.id, response.bytes);
+        return;
+      case "firmwareFailed":
+        // One ask that failed ends alone: the tree stands. The tree's own failure is below.
+        if (failAsk(pane, response.id, response.problem)) return;
+        break;
     }
     const latest = held.latest.get(response.kind);
     if (latest === undefined ? response.id !== held.tree : response.id !== latest) return;
@@ -468,20 +457,15 @@ function ensureWorker(pane: PaneId): PaneWorker {
           roots: response.roots,
           diagnostics: [...current.diagnostics, ...response.diagnostics],
         });
-        offsetWaiters.get(pane)?.(response.path);
-        offsetWaiters.delete(pane);
+        offsetAsks.answer(pane, response.id, response.path);
         return;
       }
-      case "fitEdit": {
-        fitEditWaiters.get(pane)?.(response);
-        fitEditWaiters.delete(pane);
+      case "fitEdit":
+        fitEditAsks.answer(pane, response.id, response);
         return;
-      }
-      case "fitReport": {
-        fitWaiters.get(pane)?.(response.report);
-        fitWaiters.delete(pane);
+      case "fitReport":
+        fitAsks.answer(pane, response.id, response.report);
         return;
-      }
       case "firmwareAddresses":
         update(pane, { addressDiff: response.addressDiff });
         return;
@@ -489,7 +473,7 @@ function ensureWorker(pane: PaneId): PaneWorker {
         update(pane, { detail: response });
         return;
       case "firmwareLayout":
-        layoutWaiters.get(pane)?.({
+        layoutAsks.answer(pane, response.id, {
           layout: response.layout,
           rebuild:
             response.rebuild === undefined
@@ -503,14 +487,13 @@ function ensureWorker(pane: PaneId): PaneWorker {
                       }),
                 },
         });
-        layoutWaiters.delete(pane);
         return;
       case "firmwareRebuildProgress":
         rebuildProgress.get(pane)?.(LocalizedText.from(response.phase), response.fraction);
         return;
       case "firmwareReach": {
         update(pane, { roots: response.roots });
-        settleReaches(pane);
+        reachAsks.answer(pane, response.id, true);
         return;
       }
       case "firmwareContentSearchProgress":
@@ -520,16 +503,11 @@ function ensureWorker(pane: PaneId): PaneWorker {
         // The worker's tree is the truth, and the search has opened every branch of it; taking it
         // whole lets the panel show any match's node.
         if (response.roots.length > 0) update(pane, { roots: response.roots });
-        const waiter = contentWaiters.get(pane);
-        contentWaiters.delete(pane);
-        contentProgress.delete(pane);
-        waiter?.(response);
+        contentAsks.answer(pane, response.id, response);
         return;
       }
       case "firmwareRebuild":
-        rebuildWaiters.get(pane)?.(response);
-        rebuildWaiters.delete(pane);
-        rebuildProgress.delete(pane);
+        rebuildAsks.answer(pane, response.id, response);
         return;
       case "firmwareProtectedRanges":
         // The reading's own complaints join the panel's list: what the lists
@@ -553,16 +531,10 @@ function ensureWorker(pane: PaneId): PaneWorker {
         update(pane, { codeModules: new Map([...held, ...response.found]) });
         return;
       }
-      case "firmwareRepair": {
-        const waiting = repairWaiters.get(pathKey(response.node));
-        repairWaiters.delete(pathKey(response.node));
-        waiting?.(response.writes);
-        return;
-      }
       case "firmwareFailed":
         // Whoever was waiting on this worker is told so rather than left
         // holding a promise that will never settle.
-        dropAsks(pane, { id: response.id, problem: response.problem });
+        dropAsks(pane, { kind: "failed", problem: response.problem });
         update(pane, { status: "failed", problem: response.problem });
         return;
     }
@@ -576,67 +548,39 @@ function send(pane: PaneId, request: FirmwareWorkerRequest): void {
 }
 
 /**
- * A one-at-a-time ask — a buffer's bytes, a part's reading, a rebuild plan, a
+ * A one-at-a-time ask — a part's reading, a rebuild plan, a
  * node's path, a FIT table or edit, an ME analysis or digests — supersedes the
  * pane's previous one, so it takes a job of its own: the reply to the one it
- * supersedes then carries a job that is no longer current and is dropped,
- * rather than settling the waiter that has just replaced it. The many-at-a-time
- * asks (a node's children, the addresses, a detail, a repair) keep the shared
- * job, because several of them run at once and none supersedes another.
+ * supersedes then carries a job that is no longer current and is dropped. An ask
+ * answered by its number alone — a buffer's bytes, a repair, an agent's question
+ * — takes one too (`nextJob`) and supersedes none. A node's children, the
+ * addresses and a detail keep the tree's job: nobody waits on their replies, and
+ * several run at once.
  */
 /**
- * Settles every one-at-a-time ask this pane has outstanding.
+ * Ends every ask this pane made of the tree (`PaneAsks`).
  *
- * Called where the pane's job moves on without an answer: the worker failed, or
- * the tree it was asked about has been replaced — a parse or an invalidation
- * takes the job with it, so the reply to a question asked of the old tree is
- * dropped on arrival and the caller would wait for ever. None of them can be
- * answered now, and saying so is what lets the caller give up and say why.
+ * Called where the pane's job moves on without an answer: the image could not be read, or the tree
+ * it was asked about has been replaced — a parse or an invalidation takes the job with it, so the
+ * reply to a question asked of the old tree is dropped on arrival and the caller would wait for
+ * ever. None of them can be answered now, and saying so is what lets the caller give up and say
+ * why.
  */
-function dropAsks(pane: PaneId, failure?: { readonly id: number; readonly problem: string }): void {
+function dropAsks(pane: PaneId, end: AskEnd): void {
   // The freshest job of every kind goes with them. Each of those asks was about
   // a tree that is being replaced, so its reply must be dropped on arrival —
   // which is the stale-session guard, and it only holds while nothing still
   // calls itself the freshest of its kind.
   workers[pane]?.latest.clear();
   meWorkers[pane]?.latest.clear();
-  fitWaiters.get(pane)?.(undefined);
-  fitWaiters.delete(pane);
-  settleSpaceBytesAsks(pane);
-  layoutWaiters.get(pane)?.({ layout: IMAGE_LAYOUT, rebuild: undefined });
-  layoutWaiters.delete(pane);
-  offsetWaiters.get(pane)?.(undefined);
-  offsetWaiters.delete(pane);
-  rebuildWaiters.get(pane)?.(undefined);
-  rebuildWaiters.delete(pane);
-  rebuildProgress.delete(pane);
-  // The one ask with something to say beyond "no": a failed edit carries the
-  // worker's own reason, which the panel shows.
-  fitEditWaiters.get(pane)?.(
-    failure === undefined
-      ? undefined
-      : {
-          kind: "fitEdit",
-          id: failure.id,
-          name: undefined,
-          writes: [],
-          problem: failure.problem,
-          summary: undefined,
-          outcomeKind: undefined,
-          landed: undefined,
-        }
-  );
-  fitEditWaiters.delete(pane);
-  meWaiters.get(pane)?.(undefined);
-  meWaiters.delete(pane);
-  checksumWaiters.get(pane)?.(undefined);
-  checksumWaiters.delete(pane);
-  meFileNamesWaiters.get(pane)?.(undefined);
-  meFileNamesWaiters.delete(pane);
-  settleCleaningAsks(pane);
-  settleReaches(pane);
-  // A module's dependency expression was looked for in the tree being replaced.
-  settleDependencyAsks(pane);
+  endAsks(pane, end);
+}
+
+/** A number of the pane's own for an ask, from the count its parses take theirs from. */
+function nextJob(pane: PaneId): number {
+  const held = ensureWorker(pane);
+  held.job += 1;
+  return held.job;
 }
 
 /**
@@ -645,10 +589,9 @@ function dropAsks(pane: PaneId, failure?: { readonly id: number; readonly proble
  * worker answers under another (`fitRead` comes back as a `fitReport`).
  */
 function nextAskJob(pane: PaneId, answeredBy: string): number {
-  const held = ensureWorker(pane);
-  held.job += 1;
-  held.latest.set(answeredBy, held.job);
-  return held.job;
+  const job = nextJob(pane);
+  ensureWorker(pane).latest.set(answeredBy, job);
+  return job;
 }
 
 /**
@@ -665,7 +608,7 @@ export function openFirmware(pane: PaneId, content: Blob, layout?: UEFIRootLayou
   held.content = content;
   // The job this bump supersedes may have been somebody's question; its reply
   // is dropped on arrival, so the asker is told now rather than left waiting.
-  dropAsks(pane);
+  dropAsks(pane, { kind: "replaced" });
   update(pane, {
     status: "parsing",
     fraction: 0,
@@ -697,7 +640,13 @@ async function currentContent(pane: PaneId): Promise<Blob | undefined> {
   const slot = paneState(pane);
   if (slot === undefined) return undefined;
   if (!slot.document.isDirty && slot.file.source instanceof Blob) return slot.file.source;
-  return new Blob([await slot.document.read(0, slot.document.size)]);
+  try {
+    return new Blob([await slot.document.read(0, slot.document.size)]);
+  } catch (error) {
+    // The file was closed, or another opened, under the read: these bytes are nobody's now.
+    if (paneState(pane)?.document !== slot.document) return undefined;
+    throw error;
+  }
 }
 
 /**
@@ -834,28 +783,13 @@ export function resolveFirmwareAddresses(pane: PaneId): void {
   send(pane, { kind: "firmwareAddresses", id: workers[pane]?.tree ?? 0 });
 }
 
-const offsetWaiters = new Map<PaneId, (path: readonly number[] | undefined) => void>();
-
-/**
- * The path of the innermost node covering `offset`, once every branch on the
- * way to it is open — or nothing when no node covers it.
- */
 /**
  * What a pane's reach is waiting for: everyone who asked since the last answer, and every path they
  * asked for. A request asks for them all, and its answer lets them all go together — one that
  * superseded another is answered for both, and no branch an earlier asker wanted stays shut.
  */
-const reachWaiters = new Map<
-  PaneId,
-  { readonly resolves: (() => void)[]; readonly paths: Map<string, readonly number[]> }
->();
-
-/** Lets every reach of `pane` go: answered, or never to be. */
-function settleReaches(pane: PaneId): void {
-  const waiting = reachWaiters.get(pane);
-  reachWaiters.delete(pane);
-  for (const resolve of waiting?.resolves ?? []) resolve();
-}
+const reachAsks = new PaneAsks<true>("reach");
+const reachPaths = new Map<PaneId, Map<string, readonly number[]>>();
 
 /**
  * Opens the branches down to each of `paths` in the worker's tree and takes the tree back, so
@@ -868,27 +802,23 @@ export function reachFirmwarePaths(
   const current = firmwareFor(pane);
   if (current === undefined || current.status !== "ready") return Promise.resolve();
   return new Promise((resolve) => {
-    const waiting = reachWaiters.get(pane) ?? {
-      resolves: [] as (() => void)[],
-      paths: new Map<string, readonly number[]>(),
-    };
-    reachWaiters.set(pane, waiting);
-    waiting.resolves.push(() => resolve());
-    for (const path of paths) waiting.paths.set(pathKey(path), path);
-    send(pane, {
-      kind: "firmwareReach",
-      id: nextAskJob(pane, "firmwareReach"),
-      paths: [...waiting.paths.values()],
+    const id = nextAskJob(pane, "firmwareReach");
+    // This ask goes on for those before it: its answer, or its end, is theirs.
+    const before = reachAsks.take(pane);
+    const wanted = reachPaths.get(pane) ?? new Map<string, readonly number[]>();
+    for (const path of paths) wanted.set(pathKey(path), path);
+    reachPaths.set(pane, wanted);
+    reachAsks.hold(pane, id, () => {
+      reachPaths.delete(pane);
+      for (const told of before) told(true);
+      resolve();
     });
+    send(pane, { kind: "firmwareReach", id, paths: [...wanted.values()] });
   });
 }
 
-const contentWaiters = new Map<
-  PaneId,
-  (response: FirmwareContentSearchResponse | undefined) => void
->();
+const contentAsks = new PaneAsks<FirmwareContentSearchResponse>("contentSearch");
 const contentProgress = new Map<PaneId, (fraction: number) => void>();
-const contentJobs = new Map<PaneId, number>();
 
 /**
  * The UEFI panel's Contents search, run where the tree is: each attempt in turn until one finds
@@ -910,12 +840,15 @@ export function searchFirmwareContents(
   if (current === undefined || current.status !== "ready") {
     return { answer: Promise.resolve(undefined), stop: () => undefined };
   }
-  stopFirmwareContentSearch(pane);
   const id = nextAskJob(pane, "firmwareContentSearch");
   ensureWorker(pane).latest.set("firmwareContentSearchProgress", id);
-  contentJobs.set(pane, id);
   const answer = new Promise<FirmwareContentSearchResponse | undefined>((resolve) => {
-    contentWaiters.set(pane, resolve);
+    contentAsks.holdAlone(pane, id, (response) => {
+      contentProgress.delete(pane);
+      // It outlives a turn of the worker's loop: one nobody waits for is told to stop.
+      if (response === undefined) workers[pane]?.worker.postMessage({ kind: "cancel", id });
+      resolve(response);
+    });
     contentProgress.set(pane, onProgress);
     send(pane, {
       kind: "firmwareContentSearch",
@@ -927,22 +860,22 @@ export function searchFirmwareContents(
   return {
     answer,
     stop: () => {
-      if (contentJobs.get(pane) === id) stopFirmwareContentSearch(pane);
+      contentAsks.endOne(pane, id, { kind: "superseded" });
     },
   };
 }
 
 /** Stops the pane's Contents search, if one runs; its waiter is told nothing was found. */
 export function stopFirmwareContentSearch(pane: PaneId): void {
-  const id = contentJobs.get(pane);
-  if (id === undefined) return;
-  contentJobs.delete(pane);
-  send(pane, { kind: "cancel", id });
-  contentWaiters.get(pane)?.(undefined);
-  contentWaiters.delete(pane);
-  contentProgress.delete(pane);
+  contentAsks.end(pane, { kind: "superseded" });
 }
 
+const offsetAsks = new PaneAsks<readonly number[] | undefined>("nodeAtOffset");
+
+/**
+ * The path of the innermost node covering `offset`, once every branch on the
+ * way to it is open — or nothing when no node covers it.
+ */
 export function findFirmwareNodeAt(
   pane: PaneId,
   offset: number
@@ -951,13 +884,9 @@ export function findFirmwareNodeAt(
   if (current === undefined || current.status !== "ready") return Promise.resolve(undefined);
   return new Promise((resolve) => {
     // A second ask supersedes the first, which is then told nothing was found.
-    offsetWaiters.get(pane)?.(undefined);
-    offsetWaiters.set(pane, resolve);
-    send(pane, {
-      kind: "firmwareNodeAtOffset",
-      id: nextAskJob(pane, "firmwareNodeAtOffset"),
-      offset,
-    });
+    const id = nextAskJob(pane, "firmwareNodeAtOffset");
+    offsetAsks.holdAlone(pane, id, resolve);
+    send(pane, { kind: "firmwareNodeAtOffset", id, offset });
   });
 }
 
@@ -1120,18 +1049,10 @@ export async function readSpaceBytes(
 ): Promise<Uint8Array | undefined> {
   const current = firmwareFor(pane);
   if (current === undefined || current.status !== "ready") return undefined;
-  const held = ensureWorker(pane);
-  // An id of its own, from the pane's job counter so no other job's answer can be taken for it,
-  // and recorded as no kind's latest: an ask is answered by its id, never superseded by another.
-  held.job += 1;
-  const id = held.job;
+  // A number of its own: an ask is answered by it, never superseded by another.
+  const id = nextJob(pane);
   return new Promise<Uint8Array | undefined>((resolve) => {
-    let asks = spaceBytesAsks.get(pane);
-    if (asks === undefined) {
-      asks = new Map();
-      spaceBytesAsks.set(pane, asks);
-    }
-    asks.set(id, resolve);
+    spaceBytesAsks.hold(pane, id, resolve);
     send(pane, { kind: "firmwareSpaceBytes", id, space, range });
   });
 }
@@ -1180,9 +1101,11 @@ export async function askFirmwarePart(
   }
   return new Promise<PartReading>((resolve) => {
     // A second ask supersedes the first, which is then told the image as-is.
-    layoutWaiters.get(pane)?.({ layout: IMAGE_LAYOUT, rebuild: undefined });
-    layoutWaiters.set(pane, resolve);
-    send(pane, { kind: "firmwareLayout", id: nextAskJob(pane, "firmwareLayout"), ...target });
+    const id = nextAskJob(pane, "firmwareLayout");
+    layoutAsks.holdAlone(pane, id, (reading) =>
+      resolve(reading ?? { layout: IMAGE_LAYOUT, rebuild: undefined })
+    );
+    send(pane, { kind: "firmwareLayout", id, ...target });
   });
 }
 
@@ -1212,12 +1135,15 @@ export async function askFirmwareRebuild(
   if (content === undefined) return undefined;
   return new Promise<FirmwareRebuildResponse | undefined>((resolve) => {
     // A second ask supersedes the first, which is then told nothing was planned.
-    rebuildWaiters.get(pane)?.(undefined);
-    rebuildWaiters.set(pane, resolve);
+    const id = nextAskJob(pane, "firmwareRebuild");
+    rebuildAsks.holdAlone(pane, id, (response) => {
+      rebuildProgress.delete(pane);
+      resolve(response);
+    });
     if (onProgress !== undefined) rebuildProgress.set(pane, onProgress);
     send(pane, {
       kind: "firmwareRebuild",
-      id: nextAskJob(pane, "firmwareRebuild"),
+      id,
       content,
       bytes,
       target: {
@@ -1340,14 +1266,16 @@ export async function fixFirmwareChecksum(
   const over = contentStamp(pane);
   if (over?.document !== slot.document) return nothing();
 
-  const writes = await new Promise<readonly { offset: number; bytes: Uint8Array }[]>((resolve) => {
-    repairWaiters.set(pathKey(path), resolve);
-    send(pane, {
-      kind: "firmwareRepair",
-      id: workers[pane]?.tree ?? 0,
-      node: path,
-    });
+  // The panel may have closed while the change went through, and the tree with it.
+  if (workers[pane] === undefined) return changedMeanwhile();
+
+  const id = nextJob(pane);
+  const answer = await new Promise<RepairWrites | AskEnd>((resolve) => {
+    repairAsks.hold(pane, id, (writes, end) => resolve(writes ?? end ?? []));
+    send(pane, { kind: "firmwareRepair", id, node: path });
   });
+  if ("kind" in answer) return answer.kind === "failed" ? answer.problem : changedMeanwhile();
+  const writes = answer;
   if (writes.length === 0) return nothing();
   // An edit made while the sum was worked out leaves it a sum of other bytes.
   if (!contentIsStill(pane, over)) return nothing();
@@ -1384,21 +1312,24 @@ export function readPaneFit(pane: PaneId): Promise<FITReport | undefined> {
   if (current === undefined || current.status !== "ready") return Promise.resolve(undefined);
   const generation = contentGenerationOf(pane);
   const over = contentStamp(pane);
-  // A change still waiting out its delay has bumped the generation and has not
-  // reached the worker: what it answers now is of the bytes before it, and is
+  // A change still waiting out its delay, or on its way, has bumped the generation
+  // and has not reached the worker: what it answers now is of the bytes before it, and is
   // not kept as a reading of these.
-  const behind = pendingChanges.has(pane);
+  const behind = pendingChanges.has(pane) || deliveries.has(pane);
   return new Promise((resolve) => {
     // A second ask supersedes the first, which is then told no table was read.
-    fitWaiters.get(pane)?.(undefined);
-    fitWaiters.set(pane, (report) => {
+    const id = nextAskJob(pane, "fitReport");
+    fitAsks.holdAlone(pane, id, (report) => {
+      if (report !== undefined && over !== undefined) {
+        fitReportFile.set(report, { document: over.document });
+      }
       if (report !== undefined && !behind && over !== undefined) fitReportContent.set(report, over);
       if (report !== undefined && !behind && generation === contentGenerationOf(pane)) {
         fitTableCache.set(pane, { report, generation });
       }
       resolve(report);
     });
-    send(pane, { kind: "fitRead", id: nextAskJob(pane, "fitReport") });
+    send(pane, { kind: "fitRead", id });
   });
 }
 
@@ -1426,6 +1357,13 @@ const fitTableCache = new Map<PaneId, CachedFitTable>();
 
 /** The content each table was read of; none for one read of bytes an edit had already left. */
 const fitReportContent = new WeakMap<FITReport, ContentStamp>();
+
+/** The file each table was read of, whichever of its bytes. */
+const fitReportFile = new WeakMap<FITReport, ContentStamp>();
+
+/** The file `report`'s rows are of: what a change to one of them is asked of (`editPaneFit`). */
+export const paneFitFile = (report: FITReport): ContentStamp | undefined =>
+  fitReportFile.get(report);
 
 /**
  * Writes the checksum `report` found wrong — `fix`, worked out from it — as one step to undo, only
@@ -1481,8 +1419,8 @@ function forgetFitTable(pane: PaneId): void {
  * `cancelled` is asked once the plan is in hand and before anything is written:
  * a plan that was abandoned is dropped, and nothing about it is said.
  *
- * `asked` is the document the change was chosen for, where choosing took a while — a microcode
- * downloaded for a row: a row's number means nothing in another file. An edit to the same file
+ * `asked` is the document the change was chosen for: a row's number means nothing in another file,
+ * and one can be opened while a microcode is downloaded or an edit goes through to the worker. An edit to the same file
  * does not stop it: the plan is made over the file as it is.
  */
 export async function editPaneFit(
@@ -1498,7 +1436,7 @@ export async function editPaneFit(
   if (current === undefined || current.status !== "ready") {
     return { problem: L("That image has not been read yet."), summary: undefined, kind: undefined };
   }
-  const planned = await planPaneFit(pane, edit);
+  const planned = await planPaneFit(pane, edit, false, asked);
   if (planned === undefined || cancelled()) {
     return { problem: undefined, summary: undefined, kind: undefined };
   }
@@ -1515,7 +1453,7 @@ export async function editPaneFit(
 
 /**
  * The worker's plan of a change to the pane's FIT table, with nothing written: what the edit would
- * write, or why it cannot be made. `undefined` when a newer plan superseded it.
+ * write, or why it cannot be made. `undefined` when a newer plan superseded it, or the panel closed.
  *
  * What an agent's edit is made of: the module only works the change out, and the agent service
  * applies it through its one door.
@@ -1526,7 +1464,8 @@ export async function editPaneFit(
 export async function planPaneFit(
   pane: PaneId,
   edit: FitEditRequest["edit"],
-  english = false
+  english = false,
+  asked?: ContentStamp
 ): Promise<(FitEditResponse & { readonly over: ContentStamp }) | undefined> {
   // The worker plans against the bytes it was last handed, and a change still
   // waiting out its delay has not been handed over: a plan made now would be of
@@ -1539,33 +1478,56 @@ export async function planPaneFit(
   await settleFirmwareChanges(pane);
   const over = contentStamp(pane);
   if (over === undefined) return undefined;
-  const planned = await new Promise<FitEditResponse | undefined>((resolve) => {
+  /** A plan that came to nothing, and why. */
+  const refused = (id: number, problem: string) => ({
+    over,
+    kind: "fitEdit" as const,
+    id,
+    name: undefined,
+    writes: [],
+    problem,
+    summary: undefined,
+    outcomeKind: undefined,
+    landed: undefined,
+  });
+  const changed = () =>
+    english
+      ? "The file changed while the change was being worked out. Nothing was written."
+      : L("It changed while the update was being worked out. Nothing was written.");
+  // A closed panel says nothing; an agent's call is told why it ends.
+  const closed = (id: number) =>
+    english
+      ? refused(
+          id,
+          "The file was closed while the change was being worked out. Nothing was written."
+        )
+      : undefined;
+  // The wait was long enough for another file, whose rows are others, or for the panel to close.
+  if (asked !== undefined && !contentIsStill(pane, asked)) return refused(0, changed());
+  if (workers[pane] === undefined) return closed(0);
+  const id = nextAskJob(pane, "fitEdit");
+  const planned = await new Promise<FitEditResponse | AskEnd>((resolve) => {
     // A second edit supersedes the first, which is then told it did not happen:
     // the newer one is the one that counts, and its plan is the one applied.
-    fitEditWaiters.get(pane)?.(undefined);
-    fitEditWaiters.set(pane, resolve);
-    send(pane, { kind: "fitEdit", id: nextAskJob(pane, "fitEdit"), edit, english });
+    fitEditAsks.holdAlone(pane, id, (plan, end) => resolve(plan ?? end ?? { kind: "superseded" }));
+    send(pane, { kind: "fitEdit", id, edit, english });
   });
+  switch (planned.kind) {
+    case "superseded":
+      return undefined;
+    case "replaced":
+      return refused(id, changed());
+    case "closed":
+      return closed(id);
+    case "failed":
+      return refused(id, planned.problem);
+    case "fitEdit":
+      break;
+  }
   // And an edit made while the plan was being worked out leaves it a plan of
   // other bytes: it is refused whole rather than written over them.
-  if (planned !== undefined && planned.problem === undefined) {
-    if (!contentIsStill(pane, over)) {
-      return {
-        over,
-        kind: "fitEdit",
-        id: planned.id,
-        name: undefined,
-        writes: [],
-        problem: english
-          ? "The file changed while the change was being worked out. Nothing was written."
-          : L("It changed while the update was being worked out. Nothing was written."),
-        summary: undefined,
-        outcomeKind: undefined,
-        landed: undefined,
-      };
-    }
-  }
-  return planned === undefined ? undefined : { ...planned, over };
+  if (planned.problem === undefined && !contentIsStill(pane, over)) return refused(id, changed());
+  return { ...planned, over };
 }
 
 /**
@@ -1769,14 +1731,9 @@ export function analyzePaneMe(
   }
   const promise = new Promise<MeAnalyzeResponse | undefined>((resolve) => {
     // A second ask supersedes the first, which is then told nothing was analysed.
-    meWaiters.get(pane)?.(undefined);
-    meWaiters.set(pane, resolve);
-    askMeWorker(pane, {
-      kind: "meAnalyze",
-      databaseText,
-      huffmanText,
-      fileTableText,
-    });
+    askMeWorker(pane, { kind: "meAnalyze", databaseText, huffmanText, fileTableText }, (job) =>
+      meAsks.holdAlone(pane, job, resolve)
+    );
   }).then((response) => {
     // Only the ask that started it clears it: an edit may have dropped this
     // marker and a later ask put its own in its place.
@@ -1826,7 +1783,7 @@ export function readPaneMe(
 }
 
 /** Who is waiting for an ME analysis, by pane. */
-const meWaiters = new Map<PaneId, (response: MeAnalyzeResponse | undefined) => void>();
+const meAsks = new PaneAsks<MeAnalyzeResponse>("meAnalyze", { of: "me" });
 
 /**
  * The ME region's digests — asked for only when somebody looks at them, since
@@ -1848,9 +1805,7 @@ export function checksumPaneMe(pane: PaneId): Promise<MeChecksumsResponse | unde
   const flight = meChecksumsInFlight.get(pane);
   if (flight?.generation === generation) return flight.promise;
   const promise = new Promise<MeChecksumsResponse | undefined>((resolve) => {
-    checksumWaiters.get(pane)?.(undefined);
-    checksumWaiters.set(pane, resolve);
-    askMeWorker(pane, { kind: "meChecksums" });
+    askMeWorker(pane, { kind: "meChecksums" }, (job) => checksumAsks.holdAlone(pane, job, resolve));
   }).then((response) => {
     if (meChecksumsInFlight.get(pane)?.promise === promise) meChecksumsInFlight.delete(pane);
     if (response !== undefined && contentGenerationOf(pane) === generation) {
@@ -1899,7 +1854,7 @@ function forgetMeAnalysis(pane: PaneId): void {
 }
 
 /** Who is waiting for the ME region's digests, by pane. */
-const checksumWaiters = new Map<PaneId, (response: MeChecksumsResponse | undefined) => void>();
+const checksumAsks = new PaneAsks<MeChecksumsResponse>("meChecksums", { of: "me" });
 
 /**
  * The names an analysis cannot give itself, looked up in `FileTable.dat` off
@@ -1966,17 +1921,19 @@ export function fileNamesPaneMe(
   }
   const promise = new Promise<MeFileNamesResponse | undefined>((resolve) => {
     // A second ask supersedes the first, which is then told nothing was named.
-    meFileNamesWaiters.get(pane)?.(undefined);
-    meFileNamesWaiters.set(pane, resolve);
-    askMeWorker(pane, {
-      kind: "meFileNames",
-      mfs: options.mfs,
-      efs: options.efs,
-      configIDs: options.configIDs,
-      platform: options.platform,
-      dictionary: options.dictionary,
-      fileTableText: options.fileTableText,
-    });
+    askMeWorker(
+      pane,
+      {
+        kind: "meFileNames",
+        mfs: options.mfs,
+        efs: options.efs,
+        configIDs: options.configIDs,
+        platform: options.platform,
+        dictionary: options.dictionary,
+        fileTableText: options.fileTableText,
+      },
+      (job) => meFileNamesAsks.holdAlone(pane, job, resolve)
+    );
   }).then((response) => {
     // Only the ask that started it clears it: an edit may have dropped this
     // marker and a later ask put its own in its place.
@@ -2006,23 +1963,13 @@ export function fileNamesPaneMe(
 }
 
 /**
- * The asks about the region's factory state under way, by job. An ask is answered with nothing when
- * the image it was about is replaced.
+ * The asks about the region's factory state: the panel and an agent can ask at once, and each is
+ * answered.
  */
-const cleaningAsks = new Map<
-  number,
-  {
-    readonly pane: PaneId;
-    readonly answered: (
-      response: MeCleanStageResponse | MeCleanResponse | MeIsCleanResponse | undefined
-    ) => void;
-  }
->();
+const cleaningAsks = new PaneAsks<MeCleanResponse | MeIsCleanResponse>("meClean", { of: "me" });
 
-/** Answers the pane's asks about the factory state with nothing: its worker or its image went. */
-function settleCleaningAsks(pane: PaneId): void {
-  for (const ask of [...cleaningAsks.values()]) if (ask.pane === pane) ask.answered(undefined);
-}
+/** Who hears how far a cleaning has got, by its job. */
+const cleaningStages = new Map<number, (stage: CleaningStage) => void>();
 
 /**
  * One ask about the region's factory state, over the pane's bytes as they are now: an edit still
@@ -2036,17 +1983,12 @@ async function askAboutCleaning(
   await settleFirmwareChanges(pane);
   if (workers[pane]?.content === undefined) return undefined;
   return new Promise((resolve) => {
-    const job = askMeWorker(pane, request);
-    cleaningAsks.set(job, {
-      pane,
-      answered: (response) => {
-        if (response?.kind === "meCleanStage") {
-          stage(response.stage);
-          return;
-        }
-        cleaningAsks.delete(job);
+    askMeWorker(pane, request, (job) => {
+      cleaningStages.set(job, stage);
+      cleaningAsks.hold(pane, job, (response) => {
+        cleaningStages.delete(job);
         resolve(response);
-      },
+      });
     });
   });
 }
@@ -2115,43 +2057,34 @@ export async function isPaneMeClean(pane: PaneId): Promise<boolean | undefined> 
   return response?.kind === "meIsClean" ? response.isClean : undefined;
 }
 
-/** Who is waiting for an analysis's names, by pane. */
-const meFileNamesWaiters = new Map<PaneId, (response: MeFileNamesResponse | undefined) => void>();
+/** Who is waiting for an analysis's names. */
+const meFileNamesAsks = new PaneAsks<MeFileNamesResponse>("meFileNames", { of: "me" });
 
-/** Who is waiting for a planned FIT edit, by pane; nothing when it was superseded. */
-const fitEditWaiters = new Map<PaneId, (planned: FitEditResponse | undefined) => void>();
+/** Who is waiting for a planned FIT edit. */
+const fitEditAsks = new PaneAsks<FitEditResponse>("fitEdit");
 
-/** Who is waiting for a FIT report, by pane. One panel asks at a time. */
-const fitWaiters = new Map<PaneId, (report: FITReport | undefined) => void>();
+/** Who is waiting for a FIT report. One panel asks at a time. */
+const fitAsks = new PaneAsks<FITReport>("fitRead");
 
 /**
- * The asks for a buffer's bytes under way, by pane and then by id — the pane's own job number,
- * which another pane's worker counts for itself: several at once — an agent's two calls, a panel's
- * command beside them — each answered with its own bytes.
+ * The asks for a buffer's bytes: several at once — an agent's two calls, a panel's command beside
+ * them — each answered with its own bytes.
  */
-const spaceBytesAsks = new Map<PaneId, Map<number, (bytes: Uint8Array | undefined) => void>>();
-
-/** Answers the pane's asks for bytes with nothing: its worker failed, or its tree was replaced. */
-function settleSpaceBytesAsks(pane: PaneId): void {
-  const asks = spaceBytesAsks.get(pane);
-  spaceBytesAsks.delete(pane);
-  for (const resolve of asks?.values() ?? []) resolve(undefined);
-}
+const spaceBytesAsks = new PaneAsks<Uint8Array | undefined>("spaceBytes");
 
 /** Who is waiting to be told what a part of this image would be read as. */
-const layoutWaiters = new Map<PaneId, (reading: PartReading) => void>();
+const layoutAsks = new PaneAsks<PartReading>("layout");
 
-/** Who is waiting for a rebuild plan, by pane. One update runs at a time. */
-const rebuildWaiters = new Map<PaneId, (response: FirmwareRebuildResponse | undefined) => void>();
+/** Who is waiting for a rebuild plan. One update runs at a time. */
+const rebuildAsks = new PaneAsks<FirmwareRebuildResponse>("rebuild");
 
 /** Where a running rebuild's progress goes, by pane. */
 const rebuildProgress = new Map<PaneId, (phase: LocalizedText, fraction: number) => void>();
 
-/** Who is waiting for a repair, by the node it is about. */
-const repairWaiters = new Map<
-  string,
-  (writes: readonly { offset: number; bytes: Uint8Array }[]) => void
->();
+type RepairWrites = readonly { offset: number; bytes: Uint8Array }[];
+
+/** Who is waiting for the writes that put a node's checksums right. */
+const repairAsks = new PaneAsks<RepairWrites>("repair");
 
 /**
  * How long after the last keystroke a session is told what changed.
@@ -2173,6 +2106,26 @@ interface PendingChange {
 }
 
 const pendingChanges = new Map<PaneId, PendingChange>();
+
+/**
+ * The change on its way to each pane's worker: the content is read before it is handed over, and
+ * until it is, the worker's bytes are older than the document's count says.
+ */
+const deliveries = new Map<PaneId, Promise<void>>();
+
+/** Hands a change over, after the one already on its way or the parse still reading the content. */
+function deliver(pane: PaneId, change: ToolContentChange): Promise<void> {
+  const before = deliveries.get(pane) ?? treesOnTheirWay[pane];
+  const run =
+    before === undefined
+      ? deliverContentChange(pane, change)
+      : before.catch(() => undefined).then(() => deliverContentChange(pane, change));
+  const under = run.finally(() => {
+    if (deliveries.get(pane) === under) deliveries.delete(pane);
+  });
+  deliveries.set(pane, under);
+  return under;
+}
 
 /**
  * Told that the bytes of `pane` changed, and holds the news briefly.
@@ -2207,8 +2160,9 @@ export function noteFirmwareContentChange(pane: PaneId, change: ToolContentChang
   }
   // Nothing is reading this pane's tree, so there is nothing to tell — and a
   // tree opened later is read from the content as it is then. Without this the
-  // map below would hold a change for every pane anyone has ever edited.
-  if (workers[pane] === undefined) return;
+  // map below would hold a change for every pane anyone has ever edited. A first
+  // parse still gathering the content is a reader too: it may have read past here.
+  if (workers[pane] === undefined && treesOnTheirWay[pane] === undefined) return;
   const held = pendingChanges.get(pane);
   const merged = held === undefined ? change : mergedWith(held.change, change);
   if (held?.timer !== undefined) clearTimeout(held.timer);
@@ -2218,19 +2172,20 @@ export function noteFirmwareContentChange(pane: PaneId, change: ToolContentChang
   // goes straight through.
   if (merged.kind === "reloaded") {
     pendingChanges.delete(pane);
-    void deliverContentChange(pane, merged);
+    void deliver(pane, merged);
     return;
   }
   const waiting: PendingChange = { change: merged, timer: undefined };
   waiting.timer = setTimeout(() => {
     pendingChanges.delete(pane);
-    void deliverContentChange(pane, waiting.change);
+    void deliver(pane, waiting.change);
   }, CHANGE_DELAY);
   pendingChanges.set(pane, waiting);
 }
 
 /**
- * Hands over a change that is still waiting out its delay, now, and waits until it has gone through.
+ * Hands over a change that is still waiting out its delay, now, and waits until it — and any other
+ * already on its way — has gone through.
  *
  * What an agent's question is asked after: its edit and its next question can be a moment apart, and
  * the tree it asks must be about the bytes it just wrote. The worker answers in the order it was
@@ -2239,11 +2194,18 @@ export function noteFirmwareContentChange(pane: PaneId, change: ToolContentChang
  * @web-only upstream's tree reads the pane's bytes where they are, so there is no change to wait for
  */
 export async function settleFirmwareChanges(pane: PaneId): Promise<void> {
-  const held = pendingChanges.get(pane);
-  if (held === undefined) return;
-  if (held.timer !== undefined) clearTimeout(held.timer);
-  pendingChanges.delete(pane);
-  await deliverContentChange(pane, held.change);
+  for (;;) {
+    const held = pendingChanges.get(pane);
+    if (held !== undefined) {
+      if (held.timer !== undefined) clearTimeout(held.timer);
+      pendingChanges.delete(pane);
+      void deliver(pane, held.change);
+    }
+    const under = deliveries.get(pane);
+    if (under === undefined) return;
+    // Another edit may have landed while this one went through: it is waited for as well.
+    await under;
+  }
 }
 
 /**
@@ -2294,7 +2256,7 @@ async function deliverContentChange(pane: PaneId, change: ToolContentChange): Pr
   held.content = content;
   // Nothing that was being read is being read against this tree any more —
   // including the one-at-a-time asks, whose replies this bump drops.
-  dropAsks(pane);
+  dropAsks(pane, { kind: "replaced" });
   update(pane, { expanding: new Set() });
   held.worker.postMessage({
     kind: "firmwareInvalidate",
@@ -2321,20 +2283,11 @@ export function closeFirmware(pane: PaneId): void {
   forgetFitTable(pane);
   codeScanModules.delete(pane);
   codeSourcesReached.delete(pane);
+  // The next worker's trees are numbered from one again: what the helper was asked for this one's
+  // is not asked for theirs.
+  for (const key of helperAsked) if (key.startsWith(`${pane}:`)) helperAsked.delete(key);
   // The worker is gone: whatever was asked of it is answered now, or never.
-  settleDependencyAsks(pane);
-  settleSpaceBytesAsks(pane);
-  settleCleaningAsks(pane);
-  settleReaches(pane);
-  for (const [id, ask] of agentAsks) {
-    if (ask.pane !== pane) continue;
-    agentAsks.delete(id);
-    ask.resolve({
-      kind: "agentUefi",
-      id,
-      error: "The document was closed before the tree answered.",
-    });
-  }
+  endAsks(pane, { kind: "closed" });
   firmwareStore.update((state) => ({ panes: { ...state.panes, [pane]: undefined } }));
 }
 
@@ -2377,8 +2330,7 @@ function replaceChildren(
 
 /** What each pane's worker last said its tree holds beyond its nodes. */
 const heldBytesKnown: Partial<Record<PaneId, number>> = {};
-const heldBytesAsks = new Map<number, (bytes: number) => void>();
-let heldBytesAskId = 0;
+const heldBytesAsks = new PaneAsks<number>("heldBytes", { outlivesTree: true });
 /** How long a busy worker is waited for before its last answer stands in for this one. */
 const HELD_BYTES_WAIT = 250;
 
@@ -2394,47 +2346,23 @@ const HELD_BYTES_WAIT = 250;
 export function heldFirmwareBytes(pane: PaneId): Promise<number> {
   const held = workers[pane];
   if (held === undefined) return Promise.resolve(0);
-  heldBytesAskId += 1;
-  const id = heldBytesAskId;
+  const id = nextJob(pane);
   return new Promise((resolve) => {
-    const timer = setTimeout(() => {
-      heldBytesAsks.delete(id);
-      resolve(heldBytesKnown[pane] ?? 0);
-    }, HELD_BYTES_WAIT);
-    heldBytesAsks.set(id, (bytes) => {
+    const timer = setTimeout(
+      () => heldBytesAsks.endOne(pane, id, { kind: "superseded" }),
+      HELD_BYTES_WAIT
+    );
+    heldBytesAsks.hold(pane, id, (bytes) => {
       clearTimeout(timer);
-      resolve(bytes);
+      resolve(bytes ?? heldBytesKnown[pane] ?? 0);
     });
     held.worker.postMessage({ kind: "firmwareHeldBytes", id });
   });
 }
 
-/** The dependency asks under way, by id, with the pane whose worker was asked. */
-const dependencyAsks = new Map<
-  number,
-  { readonly pane: PaneId; readonly resolve: (outline: DependencyOutline | undefined) => void }
->();
-let dependencyAskId = 0;
-
-/** Answers the pane's dependency asks with nothing: its tree went, or was replaced. */
-function settleDependencyAsks(pane: PaneId): void {
-  for (const [id, ask] of dependencyAsks) {
-    if (ask.pane !== pane) continue;
-    dependencyAsks.delete(id);
-    ask.resolve(undefined);
-  }
-  for (const [id, ask] of imageNodeAsks) {
-    if (ask.pane !== pane) continue;
-    imageNodeAsks.delete(id);
-    ask.resolve(undefined);
-  }
-}
-
-/** The image-node asks under way, by id, with the pane whose worker was asked. */
-const imageNodeAsks = new Map<
-  number,
-  { readonly pane: PaneId; readonly resolve: (node: readonly number[] | undefined) => void }
->();
+/** Who is waiting for a module's dependency expression, and for its image's node. */
+const dependencyAsks = new PaneAsks<DependencyOutline | undefined>("codeDependencies");
+const imageNodeAsks = new PaneAsks<readonly number[] | undefined>("codeImageNode");
 
 /**
  * The image node in the pane's tree whose bytes are the module `module` was made from, once the
@@ -2452,10 +2380,9 @@ export async function readCodeImageNode(
   if (!(await firmwareReady(pane))) return undefined;
   const held = workers[pane];
   if (held === undefined) return undefined;
-  dependencyAskId += 1;
-  const id = dependencyAskId;
+  const id = nextJob(pane);
   return new Promise<readonly number[] | undefined>((resolve) => {
-    imageNodeAsks.set(id, { pane, resolve });
+    imageNodeAsks.hold(pane, id, resolve);
     held.worker.postMessage({ kind: "firmwareCodeImageNode", id, module, fileName });
   });
 }
@@ -2482,21 +2409,16 @@ export async function readCodeDependencies(
   if (!wanted()) return undefined;
   const held = workers[pane];
   if (held === undefined) return undefined;
-  dependencyAskId += 1;
-  const id = dependencyAskId;
+  const id = nextJob(pane);
   const outline = await new Promise<DependencyOutline | undefined>((resolve) => {
-    dependencyAsks.set(id, { pane, resolve });
+    dependencyAsks.hold(pane, id, resolve);
     held.worker.postMessage({ kind: "firmwareCodeDependencies", id, module, fileName });
   });
   return wanted() ? outline : undefined;
 }
 
-/** The agent's asks under way, by id, with the pane whose worker was asked. */
-const agentAsks = new Map<
-  number,
-  { readonly pane: PaneId; readonly resolve: (response: AgentUefiResponse) => void }
->();
-let agentAskId = 0;
+/** The agent's asks: answered over the tree as it is by then, so an edit ends none of them. */
+const agentAsks = new PaneAsks<AgentUefiResponse>("agentUefi", { outlivesTree: true });
 
 /**
  * A question an agent asks of the pane's tree, answered where the tree is. Refused in words when
@@ -2509,10 +2431,20 @@ export function askUefiAgent(
   request: Omit<AgentUefiRequest, "kind" | "id">
 ): Promise<AgentUefiResponse> {
   const held = ensureWorker(pane);
-  agentAskId += 1;
-  const id = agentAskId;
+  const id = nextJob(pane);
   return new Promise((resolve) => {
-    agentAsks.set(id, { pane, resolve });
+    agentAsks.hold(pane, id, (response, end) =>
+      resolve(
+        response ?? {
+          kind: "agentUefi",
+          id,
+          error:
+            end?.kind === "failed"
+              ? end.problem
+              : "The document was closed before the tree answered.",
+        }
+      )
+    );
     held.worker.postMessage({ kind: "agentUefi", id, ...request });
   });
 }

@@ -4,7 +4,7 @@ import { LocalizedText, withEnglish } from "@/core/localization/localization";
 import type { FITReport } from "@/firmware/fit/fitTable";
 import { microcodeCpuid } from "@/firmware/uefi/microcodeParser";
 import { readyFirmware } from "@/state/firmwareReady";
-import { heldPaneFit, planPaneFit, readPaneFit } from "@/state/firmwareStore";
+import { firmwareFor, heldPaneFit, planPaneFit, readPaneFit } from "@/state/firmwareStore";
 import {
   downloadMicrocode,
   loadMicrocodeCatalogue,
@@ -54,9 +54,15 @@ import type {
 async function tableOf(host: ToolReadHost): Promise<FITReport> {
   await readyFirmware(host.pane);
   const held = heldPaneFit(host.pane);
+  if (held === undefined && firmwareFor(host.pane)?.status !== "ready") {
+    throw new AgentToolError("This document has no firmware image to read a FIT from.");
+  }
   const report = held ?? (await readPaneFit(host.pane));
   if (report === undefined) {
-    throw new AgentToolError("This document has no firmware image to read a FIT from.");
+    // The reading was cut short, which says nothing of a FIT.
+    throw new AgentToolError(
+      "The FIT was not read: the file changed, was closed or was asked again meanwhile. Try again."
+    );
   }
   return report;
 }

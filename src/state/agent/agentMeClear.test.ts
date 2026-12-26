@@ -9,6 +9,7 @@ import {
   applyPaneMeCleaning,
   closeFirmware,
   isPaneMeClean,
+  parsePaneFirmware,
   planPaneMeCleaning,
 } from "@/state/firmwareStore";
 import type { PaneId } from "@/state/paneId";
@@ -107,6 +108,24 @@ describe("me_clear", () => {
     const refused = await agent.call("me_clear");
     expect(refused.isError).toBe(true);
     expect(refused.text).toContain("nothing was written");
+    expect(same(await bytesNow(), used)).toBe(true);
+  });
+
+  it.each([
+    ["the panel closes", () => closeFirmware("a")],
+    ["an edit replaces the tree", () => void parsePaneFirmware("a")],
+  ])("ends with a reason, and writes nothing, when %s under it", async (_, act) => {
+    agent.open(used);
+    agent.service.setEditsAllowed(true);
+    agent.answerInstead((request) => {
+      if (request.kind === "meClean") act();
+      return undefined;
+    });
+    const refused = await agent.call("me_clear");
+    expect(refused.isError).toBe(true);
+    expect(refused.text).toBe(
+      "The file changed while the change was being worked out. Nothing was written."
+    );
     expect(same(await bytesNow(), used)).toBe(true);
   });
 });

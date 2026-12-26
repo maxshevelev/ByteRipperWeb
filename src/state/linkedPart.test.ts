@@ -583,3 +583,58 @@ describe("the link of a part let go on a pane", () => {
     expect(paneState("b")?.origin?.sourceRange).toEqual(origin?.sourceRange);
   });
 });
+
+/**
+ * A comparison begun while an update was being taken, and ended after it was put back: its verdict
+ * is on bytes the link no longer holds.
+ *
+ * @web-only upstream's comparison has no wait in it
+ */
+describe("a verdict overtaken by an update", () => {
+  /** `view`'s next read held until let go. */
+  const holdRead = (view: { read(at: number, length: number): Promise<Uint8Array> }) => {
+    const read = view.read.bind(view);
+    let letGo = () => {};
+    const gate = new Promise<void>((resolve) => {
+      letGo = resolve;
+    });
+    view.read = async (at, length) => {
+      view.read = read;
+      await gate;
+      return read(at, length);
+    };
+    return letGo;
+  };
+
+  it("is asked again, of the parent and of the part", async () => {
+    await fileInA();
+    const part = await partOfA(0x10, 0x20);
+    const origin = paneState(part)?.origin;
+    const child = paneState(part)?.document;
+    const parent = origin?.parentView;
+    if (origin === undefined || child === undefined || parent === undefined)
+      throw new Error("no part");
+
+    const other = Uint8Array.of(0xaa);
+    let snapshot = origin.adopt(other, other, [0x10, 0x11]);
+    let letGo = holdRead(parent);
+    const state = origin.state();
+    await Promise.resolve();
+    await Promise.resolve();
+    origin.restore(snapshot);
+    letGo();
+    expect(await state).toBe("intact");
+    expect(await origin.state()).toBe("intact");
+
+    // The same size, so that the part is read at all.
+    const same = new Uint8Array(0x10).fill(0xaa);
+    snapshot = origin.adopt(same, await parent.read(0x10, 0x10), [0x10, 0x20]);
+    letGo = holdRead(child);
+    const changes = origin.hasChanges(child);
+    await Promise.resolve();
+    origin.restore(snapshot);
+    letGo();
+    expect(await changes).toBe(false);
+    expect(await origin.hasChanges(child)).toBe(false);
+  });
+});

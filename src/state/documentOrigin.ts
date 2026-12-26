@@ -464,7 +464,10 @@ export class DocumentOrigin {
     const generation = document.contentGeneration;
     const checked = this.checked;
     if (checked !== undefined && checked.generation === generation) return checked.state;
-    const found = await same(document, this.source[0], this.source[1], this.sourceBytes, undefined);
+    const { source, sourceBytes } = this;
+    const found = await same(document, source[0], source[1], sourceBytes, undefined);
+    // An update adopted, or put back, meanwhile: the verdict is on bytes the link no longer holds.
+    if (this.sourceBytes !== sourceBytes || this.source !== source) return this.state();
     const state: OriginState = found.same ? "intact" : "sourceChanged";
     this.checked = { generation, state };
     return state;
@@ -521,7 +524,9 @@ export class DocumentOrigin {
   async hasChanges(child: SessionView): Promise<boolean> {
     const generation = child.contentGeneration;
     if (this.childChecked?.generation !== generation) {
-      const found = await same(child, 0, child.size, this.content, this.childDifference);
+      const content = this.content;
+      const found = await same(child, 0, child.size, content, this.childDifference);
+      if (this.content !== content) return this.hasChanges(child);
       this.childDifference = found.difference;
       this.childChecked = { generation, differs: !found.same };
     }
