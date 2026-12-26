@@ -52,7 +52,8 @@
       "src/tools/me/meaCleaning.test.ts",
       "src/tools/me/meaDescriptorUnlock.test.ts"
     ],
-    "Sources/MEATool/MEADescriptorUnlock.swift": "src/tools/me/meaDescriptorUnlock.ts"
+    "Sources/MEATool/MEADescriptorUnlock.swift": "src/tools/me/meaDescriptorUnlock.ts",
+    "Sources/MEAToolUI/MEAUnlockedAlert.swift": "src/tools/me/MeaUnlockedDialog.tsx"
   },
   "unported": {
     "Modules/MEATool/Sources/MEATool/MEASummary.swift#MEASummaryRow.init": "n/a — an object literal",

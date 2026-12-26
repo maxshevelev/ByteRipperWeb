@@ -12,7 +12,12 @@ import { TintedSymbol } from "@/ui/theme/TintedSymbol";
 export type CleaningDialogState =
   | { readonly kind: "working"; readonly step: CleaningStep }
   | { readonly kind: "asking"; readonly lines: readonly CleaningLine[] }
-  | { readonly kind: "refused"; readonly reason: string };
+  | {
+      readonly kind: "refused";
+      readonly reason: string;
+      /** The step the work stopped at. */
+      readonly step?: CleaningStep | undefined;
+    };
 
 /** @upstream Modules/MEATool/Sources/MEAToolUI/MEACleaningAlert.swift#MEACleaningAlert.Words */
 export interface CleaningWords {
@@ -44,8 +49,8 @@ export const unlockWords = localized(
 
 /**
  * The dialog of Clear ME and of Unlock FD: the steps while the changes are worked out, where there
- * are any to show, then the question in the same place, or why nothing is changed. Nothing is
- * written while it is up.
+ * are any to show, then the question under them, or why nothing is changed. The steps stay: they
+ * are often done before they can be read. Nothing is written while it is up.
  *
  * The action is there from the start and cannot be pressed until there is a question.
  *
@@ -54,6 +59,7 @@ export const unlockWords = localized(
  * @upstream Modules/MEATool/Sources/MEAToolUI/MEACleaningAlert.swift#MEACleaningAlert.present
  * @upstream Modules/MEATool/Sources/MEAToolUI/MEACleaningAlert.swift#MEACleaningAlert.alert
  * @upstream Modules/MEATool/Sources/MEAToolUI/MEACleaningAlert.swift#MEACleaningAlert.refuse
+ * @upstream Modules/MEATool/Sources/MEAToolUI/MEACleaningAlert.swift#MEACleaningAlert.fill
  * @upstream-differs the plate every question of this app is asked on, with the icon of its weight
  * and Cancel first, where upstream's is an `NSAlert` with the app's icon
  */
@@ -83,13 +89,17 @@ export function MeaCleaningDialog({
               state.kind === "working" ? "info" : state.kind === "asking" ? "caution" : "problem"
             }
           />
-          {state.kind === "working" ? (
-            <Steps steps={steps} current={steps.indexOf(state.step)} />
-          ) : state.kind === "asking" ? (
-            <Question lines={state.lines} />
-          ) : (
-            <p className="dialog-message me-clean-rows">{state.reason}</p>
-          )}
+          <div className="me-clean-body">
+            <Steps marks={cleaningStepMarks(steps, state)} />
+            {steps.length === 0 || state.kind === "working" ? null : (
+              <hr className="me-clean-line" />
+            )}
+            {state.kind === "asking" ? (
+              <Question lines={state.lines} />
+            ) : state.kind === "refused" ? (
+              <p className="dialog-message">{state.reason}</p>
+            ) : null}
+          </div>
         </div>
         <div className="dialog-actions">
           <button type="button" className="toolbar-button" onClick={() => onAnswer(false)}>
@@ -111,27 +121,51 @@ export function MeaCleaningDialog({
   );
 }
 
+/** How a step stands: done, running, the one the work stopped at, or still to come. */
+export type CleaningStepMark = "done" | "running" | "failed" | "later";
+
 /**
- * The steps, the one running with a spinner: the ones before it are done.
+ * The steps as they stand: the ones before the one reached are done, all of them once there is a
+ * question.
  *
+ * @upstream Modules/MEATool/Sources/MEAToolUI/MEACleaningAlert.swift#MEACleaningAlert.stepsDone
  * @upstream Modules/MEATool/Sources/MEAToolUI/MEACleaningAlert.swift#MEACleaningAlert.showStep
  */
-function Steps({
-  steps,
-  current,
-}: {
-  readonly steps: readonly CleaningStep[];
-  readonly current: number;
-}) {
+export function cleaningStepMarks(
+  steps: readonly CleaningStep[],
+  state: CleaningDialogState
+): readonly { readonly step: CleaningStep; readonly mark: CleaningStepMark }[] {
+  const stepsDone =
+    state.kind === "asking"
+      ? steps.length
+      : Math.max(0, state.step === undefined ? 0 : steps.indexOf(state.step));
+  return steps.map((step, index) => ({
+    step,
+    mark:
+      index < stepsDone
+        ? "done"
+        : index > stepsDone
+          ? "later"
+          : state.kind === "working"
+            ? "running"
+            : "failed",
+  }));
+}
+
+/** @upstream Modules/MEATool/Sources/MEAToolUI/MEACleaningAlert.swift#MEACleaningAlert.stepRows */
+function Steps({ marks }: { readonly marks: ReturnType<typeof cleaningStepMarks> }) {
+  if (marks.length === 0) return null;
   return (
     <ul className="me-clean-rows">
-      {steps.map((step, index) => (
-        <li key={step} className="me-clean-row" data-later={index > current ? "" : undefined}>
+      {marks.map(({ step, mark }) => (
+        <li key={step} className="me-clean-row" data-mark={mark}>
           <span className="me-clean-mark">
-            {index < current ? (
+            {mark === "done" ? (
               <TintedSymbol name="checkmark" color="var(--text-muted)" />
-            ) : index === current ? (
+            ) : mark === "running" ? (
               <span className="microcode-spinner" role="presentation" />
+            ) : mark === "failed" ? (
+              <TintedSymbol name="xmark" color="var(--semantic-bad)" />
             ) : (
               <span className="me-clean-later" />
             )}

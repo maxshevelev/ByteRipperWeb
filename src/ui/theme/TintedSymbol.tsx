@@ -9,7 +9,8 @@ export type TintedSymbolName =
   | "checkmark.circle"
   | "exclamationmark.octagon.fill"
   | "exclamationmark.triangle.fill"
-  | "info.circle.fill";
+  | "info.circle.fill"
+  | "xmark";
 
 const GLYPHS: Record<TintedSymbolName, { readonly path: string; readonly filled: boolean }> = {
   checkmark: { path: "M3.2 8.6 6.4 11.8 12.8 4.6", filled: false },
@@ -34,6 +35,8 @@ const GLYPHS: Record<TintedSymbolName, { readonly path: string; readonly filled:
     path: "M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM7.2 7H8.8V11.8H7.2ZM7.2 4.2H8.8V5.8H7.2Z",
     filled: true,
   },
+  // Where a run of steps stopped.
+  xmark: { path: "M3.8 3.8 12.2 12.2M12.2 3.8 3.8 12.2", filled: false },
 };
 
 /**

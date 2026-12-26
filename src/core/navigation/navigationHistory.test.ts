@@ -69,4 +69,14 @@ describe("the navigation history", () => {
     expect(history.forwardStack).toEqual([9]);
     expect(history.goForward(1, everywhere)).toBe(9);
   });
+
+  // @upstream ByteRipperTests/NavigationHistoryTests.swift#NavigationHistoryModelTests.testThePlaceKeepsHowItWasLeftLast
+  it("keeps how a place was left last", () => {
+    const history = new NavigationHistory<{ readonly at: number; readonly way: string }>(
+      (left, right) => left.at === right.at
+    );
+    history.record({ at: 1, way: "first" });
+    history.record({ at: 1, way: "second" });
+    expect(history.backStack.map(({ way }) => way)).toEqual(["second"]);
+  });
 });

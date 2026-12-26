@@ -1228,16 +1228,16 @@ export function gridColumns(count: number, wraps: number | undefined): string {
  * @upstream-differs a cap on the last column's width, where upstream's compression priority
  * makes it give way to whatever the list leaves
  */
-function DetailTableView({
+export function DetailTableView({
   table,
   onSelectNode,
   onOutlineRange,
   onFollowLink,
 }: {
   readonly table: DetailTable;
-  readonly onSelectNode: ((path: readonly number[]) => void) | undefined;
-  readonly onOutlineRange: ((start: number, end: number, name: string) => void) | undefined;
-  readonly onFollowLink: ((target: unknown) => void) | undefined;
+  readonly onSelectNode?: ((path: readonly number[]) => void) | undefined;
+  readonly onOutlineRange?: ((start: number, end: number, name: string) => void) | undefined;
+  readonly onFollowLink?: ((target: unknown) => void) | undefined;
 }) {
   const linkColumn = table.linkColumn ?? 1;
   // A table that folds is folded at first, and stays as the reader left it while the
@@ -1626,6 +1626,24 @@ export function DoneMark() {
  */
 const positional = (index: number, what: string): string => `${index}\u0000${what}`;
 
+/**
+ * A block's heading, its glyph before it, as a table has over it: for a block that has none.
+ */
+export function DetailTableHeading({
+  title,
+  symbol,
+}: {
+  readonly title: string;
+  readonly symbol: DetailSymbol;
+}) {
+  return (
+    <h4 className="tool-detail-table-title">
+      <Glyph symbol={symbol} />
+      {title}
+    </h4>
+  );
+}
+
 /** Upstream's system symbols, drawn as the same idea in a line glyph. */
 function Glyph({ symbol }: { readonly symbol: DetailSymbol }) {
   const paths: Record<DetailSymbol, string> = {
@@ -1647,6 +1665,9 @@ function Glyph({ symbol }: { readonly symbol: DetailSymbol }) {
     "text.alignleft": "M2.5 3.5h11M2.5 6.2h7M2.5 8.9h11M2.5 11.6h7",
     "person.text.rectangle":
       "M2.5 3h11v10h-11ZM5.6 6.2a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2ZM4 11c.3-1 1-1.6 1.6-1.6S6.9 10 7.2 11M9 6.4h2.8M9 8.4h2.8M9 10.4h2",
+    // The toothed ring and the hub: eight short teeth round a circle.
+    gearshape:
+      "M8 3.8a4.2 4.2 0 1 0 0 8.4 4.2 4.2 0 0 0 0-8.4ZM8 6.2a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6ZM8 1.8v2M8 12.2v2M1.8 8h2M12.2 8h2M3.6 3.6 5 5M11 11l1.4 1.4M3.6 12.4 5 11M11 5l1.4-1.4",
     cpu: "M4.5 4.5h7v7h-7ZM6.5 2v2.5M9.5 2v2.5M6.5 11.5V14M9.5 11.5V14M2 6.5h2.5M2 9.5h2.5M11.5 6.5H14M11.5 9.5H14",
     "cable.connector": "M5 2.5h6v5H5ZM6.8 2.5V1.2M9.2 2.5V1.2M8 7.5v3.2c0 1.6-1.2 2.8-2.8 2.8H3",
     "square.grid.4x3.fill":

@@ -42,13 +42,15 @@ export const zoneHooks: {
 /**
  * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolHost.swift#ToolHost.publish
  *
+ * `leavesDump` for a zone the reader did not just ask to see: it is drawn, and the dump stays.
+ *
  * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.toolZonesChanged
  * @upstream ByteRipperApp/Minimap/SurfaceMinimapController.swift#SurfaceMinimapController.syncZones
  * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.setZones
  * @upstream ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.publish
  * @upstream ByteRipperApp/Tools/ToolController.swift#ToolController.publish
  */
-export function publishZones(pane: PaneId, zones: ZoneMap): void {
+export function publishZones(pane: PaneId, zones: ZoneMap, leavesDump = false): void {
   // Repaired against the file as it is now: the map is a re-read behind an
   // edit that may have shortened it.
   const size = paneState(pane)?.document.size;
@@ -60,7 +62,7 @@ export function publishZones(pane: PaneId, zones: ZoneMap): void {
   // A focus naming nothing that survived the repair above is not one — nothing
   // can be pointed at that the file no longer contains.
   const focus = drawable.focus;
-  if (focus === undefined || focus === previousFocus) return;
+  if (focus === undefined || focus === previousFocus || leavesDump) return;
   const zone = drawable.zones.find((one) => one.id === focus);
   if (zone === undefined) return;
   // A scattered zone begins at its first stretch in the owner's order.

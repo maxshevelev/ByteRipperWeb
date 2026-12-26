@@ -36,6 +36,13 @@ export interface ShowItemWish {
    * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.focusItem
    */
   readonly focus?: boolean | undefined;
+  /**
+   * With `focus`: the node's details opened in the large view.
+   *
+   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolSession.swift#ToolSession.showItemDetails
+   * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.showItemDetails
+   */
+  readonly enlarged?: boolean | undefined;
 }
 
 /**
@@ -60,6 +67,13 @@ export function wishShowItemAt(pane: PaneId, start: number, end?: number): void 
 export function wishFocusItemAt(pane: PaneId, offset: number): void {
   showItemWishes.update((wishes) =>
     new Map(wishes).set(pane, { start: offset, end: undefined, focus: true })
+  );
+}
+
+/** The panel on `pane` is to put the node at `offset` in focus and open its details large. */
+export function wishItemDetailsAt(pane: PaneId, offset: number): void {
+  showItemWishes.update((wishes) =>
+    new Map(wishes).set(pane, { start: offset, end: undefined, focus: true, enlarged: true })
   );
 }
 

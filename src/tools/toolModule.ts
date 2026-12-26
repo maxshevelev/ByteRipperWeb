@@ -118,6 +118,12 @@ export interface ToolContext {
    */
   readonly restored: ToolSessionState | undefined;
   /**
+   * Back or Forward opened the panel: the row it comes up with leaves the dump where they put it.
+   *
+   * @web-only see `ToolSession.openedByHistory`
+   */
+  readonly openedByHistory?: boolean;
+  /**
    * Shows a range in the dump, and selects it — or, with `select` false, moves the
    * caret to its start and leaves the selection alone: looking is not selecting,
    * and a user may be part-way through something in the dump. Selecting is the
@@ -129,6 +135,16 @@ export interface ToolContext {
    * @upstream ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.reveal
    */
   readonly reveal: (start: number, end: number, select?: boolean) => void;
+  /**
+   * Leaves this panel for the UEFI Structure on the same file, with the item that holds the byte
+   * at `offset` chosen in it and its details in the large view. The session that asked is over by
+   * then. A step of the navigation history: Back opens this panel again, and Forward the UEFI
+   * Structure, unless the reader has changed or closed the panel since.
+   *
+   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolHost.swift#ToolHost.showInStructure
+   * @upstream ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.showInStructure
+   */
+  readonly showInStructure: (offset: number) => void;
   /**
    * Something the panel just did, said in the bound pane's own line for a
    * moment: an edit that landed, a write that was refused.

@@ -104,6 +104,14 @@ export interface ToolSession {
    */
   readonly restored: ToolSessionState | undefined;
   /**
+   * Back or Forward opened it, and has put the dump where it belongs: the row the panel comes up
+   * with is not to take the dump to its zone.
+   *
+   * @web-only the panel comes up after the place is put back; upstream's does before, so what it
+   * moves is put right by the place
+   */
+  readonly openedByHistory: boolean;
+  /**
    * The panel's width in CSS pixels, which is this surface's own: a drag on a
    * panel's own splitter must not move the window's tool panel behind it.
    *
@@ -122,6 +130,7 @@ export const IDLE_SESSION: ToolSession = {
   activeIdentifier: undefined,
   boundPane: undefined,
   restored: undefined,
+  openedByHistory: false,
   width: storedWidth(),
 };
 
@@ -222,14 +231,19 @@ export const isPanelVisible = (session: ToolSession): boolean =>
  * Makes `identifier` the active tool-module, or closes the current one when it
  * is nothing. Picking the one already active is not a toggle: the menu is a
  * radio group, and choosing the checked row means "yes, this one". The session
- * starts on the active pane, and with no file there the choice falls back to
- * None.
+ * starts on `on` where a pane is named and on the active pane otherwise, and with
+ * no file there the choice falls back to None.
  *
  * @upstream ByteRipperApp/Tools/ToolController.swift#ToolController.activate
  * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.activateTool
  * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.tools
  */
-export function activate(identifier: string | undefined, surface = frontSurface()): void {
+export function activate(
+  identifier: string | undefined,
+  surface = frontSurface(),
+  on?: PaneId,
+  byHistory = false
+): void {
   const resolved =
     identifier !== undefined && toolById(identifier) !== undefined ? identifier : undefined;
   // A code screen has no room for a tool-module: its function list is the structure. None still
@@ -240,10 +254,10 @@ export function activate(identifier: string | undefined, surface = frontSurface(
   if (resolved === running.activeIdentifier) return;
 
   endSession(surface, running.boundPane);
-  // Which pane the session starts on: the workspace's active one, or the part
+  // Which pane the session starts on: the one named, or the workspace's active one, or the part
   // itself, a panel having one pane and no other to choose between.
   const { activePane } = workspaceStore.getSnapshot();
-  const candidate: PaneId = surface === "panes" ? activePane : surface;
+  const candidate: PaneId = surface === "panes" ? (on ?? activePane) : surface;
   const pane = resolved !== undefined && paneState(candidate) !== undefined ? candidate : undefined;
   // Consumed rather than copied: from here the session owns it, and what comes
   // back next time is whatever this session decides to leave.
@@ -257,6 +271,7 @@ export function activate(identifier: string | undefined, surface = frontSurface(
     activeIdentifier: pane === undefined ? undefined : resolved,
     boundPane: pane,
     restored,
+    openedByHistory: byHistory,
   }));
 
   // @web-only The parsed tree is the largest thing this application holds; it is kept while any tool shows it and dropped with None.
@@ -385,7 +400,12 @@ export function selectPane(pane: PaneId): void {
   // the new pane held for this tool, if anything, is this session's.
   const restored = takeParkedToolState(activeIdentifier, pane);
   forgetSessionParkedState(pane);
-  updateSession(surface, (session) => ({ ...session, boundPane: pane, restored }));
+  updateSession(surface, (session) => ({
+    ...session,
+    boundPane: pane,
+    restored,
+    openedByHistory: false,
+  }));
 }
 
 /**

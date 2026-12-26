@@ -1,0 +1,14 @@
+{
+  "swift": "Packages/DescriptorTables",
+  "web": [
+    "src/tools/descriptorAccessTables.ts"
+  ],
+  "status": "ported",
+  "note": [
+    "The access rights of a flash descriptor as two tables, taken out of the UEFI Structure's detail in de691fb3 so that the ME Analyzer's dialog after Unlock FD shows the same ones. Shared code here too: a tool never depends on another. One table type serves every panel in the web, so there is no kind of link to choose."
+  ],
+  "files": {
+    "Sources/DescriptorTables/DescriptorAccessTables.swift": "src/tools/descriptorAccessTables.ts",
+    "Tests/DescriptorTablesTests/DescriptorAccessTablesTests.swift": "src/tools/descriptorAccessTables.test.ts"
+  }
+}

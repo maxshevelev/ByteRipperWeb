@@ -7,6 +7,7 @@ import { askNote } from "@/state/noteFormStore";
 import { showNotice } from "@/state/noticeStore";
 import { openCodePart, openLinkedPart } from "@/state/openLinkedPart";
 import { beginFileDrag, draggedPaneId, endDrag, paneDragStore } from "@/state/paneDragStore";
+import { showInStructure } from "@/state/showInStructure";
 import {
   activate,
   activeModule,
@@ -242,7 +243,9 @@ export function ToolPanel({
     // and the width come from: it is the host that took it out of the box, and
     // the panel draws the session it belongs to.
     restored: session.restored,
+    openedByHistory: session.openedByHistory,
     reveal,
+    showInStructure: (offset) => showInStructure(boundPane, offset),
     // What the panel just did, in the line of the pane it is about — the same
     // two seconds and the same restore the window's own messages get.
     report: (text) => showTransientMessage(boundPane, text),

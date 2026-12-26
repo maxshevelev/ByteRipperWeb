@@ -113,6 +113,7 @@
     "ByteRipperApp__Window__PaneMenus",
     "ByteRipperApp__Window__PaneDialogs",
     "ByteRipperApp__Window__AppAlert",
-    "ByteRipperApp__Window__AppModal"
+    "ByteRipperApp__Window__AppModal",
+    "Packages__DescriptorTables"
   ]
 }

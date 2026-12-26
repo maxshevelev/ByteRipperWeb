@@ -2638,6 +2638,12 @@
 "Unlock FD" = "Unlock FD";
 "Unlock the flash descriptor?" = "Відкрити дескриптор флеш-пам’яті?";
 "The flash descriptor was not changed" = "Дескриптор флеш-пам’яті не змінено";
+"Show Descriptor" = "Показати дескриптор";
+"ME configuration" = "Конфігурація ME";
+"EOM on First Boot: Enabled → Disabled" = "EOM on First Boot: Enabled → Disabled";
+"No changes: EOM on First Boot was already off." = "Змін немає: налаштування EOM on First Boot уже було вимкнено.";
+"No changes: the EOM setting was not found." = "Змін немає: налаштування EOM не знайдено.";
+"The copy of the setting in the ME's working data is not changed." = "Копію налаштування в робочих даних ME не змінено.";
 "Flash Descriptor Unlocked" = "Дескриптор відкрито";
 "Open the region access rights in the flash descriptor and turn off EOM on First Boot" = "Відкрити права доступу до регіонів у дескрипторі та вимкнути закриття EOM під час першого ввімкнення";
 "All flash regions become readable and writable." = "Усі регіони флеш-пам’яті стануть доступними для читання й запису.";
@@ -2659,10 +2665,10 @@
 "Read the ME region" = "Читання ME-регіону";
 "Load the EFS layout table" = "Завантаження таблиці розташування файлів EFS";
 "Check the firmware version and the file system" = "Перевірка версії прошивки та файлової системи";
-"Erase the board's data outside the file system" = "Видалення даних плати поза файловою системою";
-"Rebuild the MFS volume" = "Повторне створення тому MFS";
-"Rebuild the EFS volume" = "Повторне створення тому EFS";
-"Compare with the original" = "Порівняння з початковим регіоном";
+"Find the ME's working data outside the file system" = "Пошук робочих даних ME поза файловою системою";
+"Prepare a clean MFS volume" = "Підготовка чистого тому MFS";
+"Prepare a clean EFS volume" = "Підготовка чистого тому EFS";
+"Check that only the ME's working data changes" = "Перевірка: зміняться лише робочі дані ME";
 "Areas that change: %1$@." = "Зміняться області: %1$@.";
 "The firmware and the OEM settings are kept." = "Прошивка й налаштування OEM збережуться.";
 "The first boot closes End of Manufacturing. This cannot be undone." = "Під час першого ввімкнення закриється End of Manufacturing. Це незворотно.";

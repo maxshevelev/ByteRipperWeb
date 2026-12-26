@@ -52,6 +52,35 @@ export function unlockConfirmation(
   return lines;
 }
 
+/**
+ * What the unlocking has done to the ME configuration.
+ *
+ * @upstream Modules/MEATool/Sources/MEATool/MEADescriptorUnlock.swift#MEADescriptorUnlock.changes
+ */
+export function unlockChanges(
+  outcome: Pick<UnlockSummary, "eom" | "isInitialized">
+): readonly CleaningLine[] {
+  const lines: CleaningLine[] = [];
+  switch (outcome.eom) {
+    case "cleared":
+      lines.push({ text: L("EOM on First Boot: Enabled → Disabled"), isWarning: false });
+      break;
+    case "alreadyOff":
+      lines.push({ text: L("No changes: EOM on First Boot was already off."), isWarning: false });
+      break;
+    case "notFound":
+      lines.push({ text: L("No changes: the EOM setting was not found."), isWarning: true });
+      break;
+  }
+  if (outcome.isInitialized) {
+    lines.push({
+      text: L("The copy of the setting in the ME's working data is not changed."),
+      isWarning: true,
+    });
+  }
+  return lines;
+}
+
 const VERIFICATION_NAMES: readonly string[] = ["FdvEnabled", "fdv_en", "FDV_EN"];
 
 /**

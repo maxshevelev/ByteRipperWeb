@@ -6,6 +6,6 @@
     "  python3 Skills/port-from-byteripper/scripts/port_report.py --set-base <sha>"
   ],
   "sourceRepo": "https://github.com/maxshevelev/ByteRipper",
-  "baseCommit": "3b70d20e4a186dec31abe78ef3173bbe66c48ee8",
-  "baselineNote": "Unlock FD: the ME Analyzer opens the flash descriptor's access rights and takes EOM on First Boot out of the ME configuration, for CSME 11-16, 18 and 19; me_unlock_descriptor for agents. Clear ME refuses a damaged partition table, unknown bounds and areas it cannot reset, changes nothing outside its areas, and no longer calls a region with traces of a board clean (2026-12-26)"
+  "baseCommit": "96fb3e507c13b2537ce7ffa325d52cf98a1e307f",
+  "baselineNote": "Back after Unlock FD's Show Descriptor opens the ME Analyzer again, and Forward the UEFI Structure: only over that step, a tool changed or closed by hand stays. A step out to the Annotations window keeps how its place was come to. Read by Coder2 (GO) (2026-12-26)"
 }

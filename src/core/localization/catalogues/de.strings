@@ -2639,6 +2639,12 @@
 "Unlock FD" = "Unlock FD";
 "Unlock the flash descriptor?" = "Flash-Descriptor entsperren?";
 "The flash descriptor was not changed" = "Der Flash-Descriptor wurde nicht geändert";
+"Show Descriptor" = "Descriptor anzeigen";
+"ME configuration" = "ME-Konfiguration";
+"EOM on First Boot: Enabled → Disabled" = "EOM on First Boot: Enabled → Disabled";
+"No changes: EOM on First Boot was already off." = "Keine Änderungen: EOM on First Boot war bereits deaktiviert.";
+"No changes: the EOM setting was not found." = "Keine Änderungen: Die EOM-Einstellung wurde nicht gefunden.";
+"The copy of the setting in the ME's working data is not changed." = "Die Kopie der Einstellung in den Arbeitsdaten der ME bleibt unverändert.";
 "Flash Descriptor Unlocked" = "Flash-Descriptor entsperrt";
 "Open the region access rights in the flash descriptor and turn off EOM on First Boot" = "Zugriffsrechte auf die Regionen im Flash-Descriptor öffnen und EOM beim ersten Start ausschalten";
 "All flash regions become readable and writable." = "Alle Flash-Regionen werden les- und schreibbar.";
@@ -2660,10 +2666,10 @@
 "Read the ME region" = "ME-Region lesen";
 "Load the EFS layout table" = "EFS-Belegungstabelle laden";
 "Check the firmware version and the file system" = "Firmware-Version und Dateisystem prüfen";
-"Erase the board's data outside the file system" = "Daten der Platine außerhalb des Dateisystems löschen";
-"Rebuild the MFS volume" = "MFS-Volume neu aufbauen";
-"Rebuild the EFS volume" = "EFS-Volume neu aufbauen";
-"Compare with the original" = "Mit dem Original vergleichen";
+"Find the ME's working data outside the file system" = "Arbeitsdaten der ME außerhalb des Dateisystems ermitteln";
+"Prepare a clean MFS volume" = "Sauberes MFS-Volume vorbereiten";
+"Prepare a clean EFS volume" = "Sauberes EFS-Volume vorbereiten";
+"Check that only the ME's working data changes" = "Prüfen, ob sich nur die Arbeitsdaten der ME ändern";
 "Areas that change: %1$@." = "Geänderte Bereiche: %1$@.";
 "The firmware and the OEM settings are kept." = "Firmware und OEM-Einstellungen bleiben erhalten.";
 "The first boot closes End of Manufacturing. This cannot be undone." = "Der erste Start schließt End of Manufacturing. Das lässt sich nicht rückgängig machen.";
