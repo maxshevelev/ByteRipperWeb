@@ -20,7 +20,9 @@ import type { ManufacturingState } from "@/firmware/me/models/manufacturingFacts
  */
 
 /**
- * What the dialog lists while the changes are worked out, in this order.
+ * What the dialog lists while the changes are worked out, in this order. Worded as what they are,
+ * preparation: nothing is written to the file before the user agrees, and the steps stay in sight
+ * beside the question.
  *
  * @upstream Modules/MEATool/Sources/MEATool/MEACleaning.swift#MEACleaning.Step
  */
@@ -36,13 +38,13 @@ export function cleaningStepTitle(step: CleaningStep): string {
     case "checking":
       return L("Check the firmware version and the file system");
     case "erasing":
-      return L("Erase the board's data outside the file system");
+      return L("Find the ME's working data outside the file system");
     case "buildingMFS":
-      return L("Rebuild the MFS volume");
+      return L("Prepare a clean MFS volume");
     case "buildingEFS":
-      return L("Rebuild the EFS volume");
+      return L("Prepare a clean EFS volume");
     case "comparing":
-      return L("Compare with the original");
+      return L("Check that only the ME's working data changes");
   }
 }
 

@@ -35,10 +35,15 @@ import {
   reachFirmwarePaths,
   readSpaceBytes,
   scanFirmwareCode,
+  settleFirmwareChanges,
   verifyFirmwareChecksums,
 } from "@/state/firmwareStore";
 import { cancelGuidCatalogue, catalogueStore, loadGuidCatalogue } from "@/state/guidCatalogue";
-import { useLargeDetailOf, useLargeDetailReturningTo } from "@/state/largeDetailStore";
+import {
+  showLargeDetail,
+  useLargeDetailOf,
+  useLargeDetailReturningTo,
+} from "@/state/largeDetailStore";
 import { showItemWishes, takeOpensTopLevelRows, takeShowItemAt } from "@/state/opensTopLevelRows";
 import type { ToolSessionState } from "@/state/parkedToolState";
 import { setDumpActions } from "@/state/toolDumpActions";
@@ -165,7 +170,7 @@ import {
   useColumnWidths,
 } from "@/ui/toolPanel/columnWidths";
 import { DisclosureChevron } from "@/ui/toolPanel/DisclosureChevron";
-import { detailSplitProps, useFocusLeavesFold } from "@/ui/toolPanel/detailFold";
+import { detailHasRows, detailSplitProps, useFocusLeavesFold } from "@/ui/toolPanel/detailFold";
 import { RowCodeBadge, RowMarksIcons, rowMarkTitle, rowPaintAttrs } from "@/ui/toolPanel/RowMarks";
 import { useRoomBeforeOpening } from "@/ui/toolPanel/roomBeforeOpening";
 import { ToolBadge } from "@/ui/toolPanel/ToolBadge";
@@ -571,6 +576,7 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
     reset(forFile: boolean): void;
   }>({ forget: () => undefined, readerChose: () => undefined, reset: () => undefined });
   const [scrollTarget, setScrollTarget] = useState<string | undefined>(undefined);
+  const [enlarging, setEnlarging] = useState<string | undefined>(undefined);
   /** A row to bring into view with what it holds, once its branch is there. */
   const [showStretchOf, setShowStretchOf] = useState<string | undefined>(undefined);
   /**
@@ -1953,10 +1959,10 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
 
   /** The node a reveal found, shown: the branches on the way open, its row selected, its detail up. */
   const showRevealed = useCallback(
-    (path: readonly number[], crossedHalves: boolean) => {
+    (path: readonly number[], crossedHalves: boolean, isStep = true) => {
       // The reveal of the node under the caret is the reader's choice: a step for the history.
       // @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.revealNodeAtCaret
-      context.noteNavigationStep();
+      if (isStep) context.noteNavigationStep();
       setOpen((current) => {
         const next = new Set(current);
         for (let length = 1; length < path.length; length++) {
@@ -2086,14 +2092,14 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
    * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.onFollowNode
    */
   const followLink = useCallback(
-    async (path: readonly number[]) => {
+    async (path: readonly number[], isStep = true) => {
       for (let length = 1; length < path.length; length++) {
         await expandFirmwareNodeAndWait(context.pane, path.slice(0, length));
       }
       const nodes = firmwareFor(context.pane)?.roots ?? [];
       const found = firmwareNodeAt(nodes, path);
       if (found === undefined) return;
-      showRevealed(path, false);
+      showRevealed(path, false, isStep);
       choose(found, nodes);
     },
     [context.pane, showRevealed, choose]
@@ -2280,13 +2286,39 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
     if (wish === undefined) return;
     if (wish.focus === true) {
       // An entry of a block opened decoded: its node put in focus as a click on its row would —
-      // opened, selected, and its zone published.
+      // opened, selected, and its zone published. Whoever wished it recorded the step.
       // @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.focusItem
-      void findFirmwareNodeAt(context.pane, wish.start).then((path) => {
-        if (path !== undefined) void followLink(path);
-      });
+      const focusWished = async () => {
+        // An edit made a moment ago — Unlock FD's, before Show Descriptor — has to reach the tree
+        // first: landing after the question, it would leave it without an answer.
+        await settleFirmwareChanges(context.pane);
+        const path = await findFirmwareNodeAt(context.pane, wish.start);
+        if (path === undefined) return;
+        await followLink(path, false);
+        if (wish.enlarged === true) setEnlarging(pathKey(path));
+      };
+      void focusWished();
     } else void revealNode(wish.start, wish.end);
   }, [status, roots, context.pane, revealNode, followLink, showItemWish]);
+
+  /**
+   * The node whose details are to open in the large view once they are read: opened by code, so
+   * not counted as the reader's. Another node chosen meanwhile drops it.
+   *
+   * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.enlargeDetails
+   */
+  const detailRead = state?.detail;
+  useEffect(() => {
+    if (enlarging === undefined) return;
+    if (selected !== enlarging) {
+      setEnlarging(undefined);
+    } else if (detailRead !== undefined && pathKey(detailRead.node) === enlarging) {
+      setEnlarging(undefined);
+      // The keyboard goes to the table, so the arrows move its selection while the card is out.
+      const shown = showLargeDetail(detailHasRows(detailRead.detail), scrollRef.current);
+      if (shown) scrollRef.current?.focus();
+    }
+  }, [enlarging, selected, detailRead]);
 
   /**
    * The title row's button: the node under the caret — the start of a selection.

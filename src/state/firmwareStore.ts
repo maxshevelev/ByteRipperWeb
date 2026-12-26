@@ -2,10 +2,14 @@ import { currentCatalogue, L, LocalizedText } from "@/core/localization/localiza
 import { type MaskedPattern, maskedToWire } from "@/core/search/maskedSearch";
 import type { OperationSpan } from "@/core/session/sessionProtocol";
 import type { SessionView } from "@/core/session/sessionView";
+import { sourceOver } from "@/firmware/byteSource";
 import type { FITReport } from "@/firmware/fit/fitTable";
+import { ImageReader } from "@/firmware/imageReader";
+import { DESCRIPTOR_LENGTH } from "@/firmware/me/cleaning/descriptorUnlocker";
 import type { CleaningStage } from "@/firmware/me/cleaning/meRegionCleaner";
 import type { EFSVolume, MFSVolume } from "@/firmware/me/models/fileSystemFacts";
 import type { DellSetupCatalogue } from "@/firmware/uefi/dellSetupForms";
+import { type DescriptorInfo, readDescriptorInfo } from "@/firmware/uefi/descriptorInfo";
 import type { DMIStore } from "@/firmware/uefi/dmiStore";
 import { IMAGE_LAYOUT, type UEFIRootLayout } from "@/firmware/uefi/rootLayout";
 import type { RebuildCaution, RebuildTarget } from "@/firmware/uefi/uefiRebuild";
@@ -2154,6 +2158,26 @@ export function applyPaneDescriptorUnlock(
   plan: MeCleaningPlan
 ): Promise<string | undefined> {
   return applyPaneMeWrites(pane, L("Unlock FD"), plan);
+}
+
+/**
+ * What the flash descriptor of the file `plan` was written to says as the file stands. Nothing where
+ * it cannot be read, or the pane holds another file by now.
+ *
+ * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolModule.swift#MEAToolSession.showUnlocked
+ */
+export async function readPaneDescriptor(
+  pane: PaneId,
+  plan: MeCleaningPlan
+): Promise<DescriptorInfo | undefined> {
+  const document = paneState(pane)?.document;
+  if (document === undefined || document !== plan.over.document) return undefined;
+  try {
+    const bytes = await document.read(0, Math.min(DESCRIPTOR_LENGTH, document.size));
+    return readDescriptorInfo(0, new ImageReader(sourceOver(bytes)));
+  } catch {
+    return undefined;
+  }
 }
 
 /**

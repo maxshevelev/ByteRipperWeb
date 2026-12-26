@@ -2638,6 +2638,12 @@
 "Unlock FD" = "Unlock FD";
 "Unlock the flash descriptor?" = "Открыть дескриптор флеш-памяти?";
 "The flash descriptor was not changed" = "Дескриптор флеш-памяти не изменён";
+"Show Descriptor" = "Показать дескриптор";
+"ME configuration" = "Конфигурация ME";
+"EOM on First Boot: Enabled → Disabled" = "EOM on First Boot: Enabled → Disabled";
+"No changes: EOM on First Boot was already off." = "Изменений нет: настройка EOM on First Boot уже была выключена.";
+"No changes: the EOM setting was not found." = "Изменений нет: настройка EOM не найдена.";
+"The copy of the setting in the ME's working data is not changed." = "Копия настройки в рабочих данных ME не изменена.";
 "Flash Descriptor Unlocked" = "Дескриптор открыт";
 "Open the region access rights in the flash descriptor and turn off EOM on First Boot" = "Открыть права доступа к регионам в дескрипторе и отключить закрытие EOM при первом включении";
 "All flash regions become readable and writable." = "Все регионы флеш-памяти станут доступны для чтения и записи.";
@@ -2659,10 +2665,10 @@
 "Read the ME region" = "Чтение ME-региона";
 "Load the EFS layout table" = "Загрузка таблицы расположения файлов EFS";
 "Check the firmware version and the file system" = "Проверка версии прошивки и файловой системы";
-"Erase the board's data outside the file system" = "Удаление данных платы вне файловой системы";
-"Rebuild the MFS volume" = "Пересоздание тома MFS";
-"Rebuild the EFS volume" = "Пересоздание тома EFS";
-"Compare with the original" = "Сравнение с исходным регионом";
+"Find the ME's working data outside the file system" = "Поиск рабочих данных ME вне файловой системы";
+"Prepare a clean MFS volume" = "Подготовка чистого тома MFS";
+"Prepare a clean EFS volume" = "Подготовка чистого тома EFS";
+"Check that only the ME's working data changes" = "Проверка: изменятся только рабочие данные ME";
 "Areas that change: %1$@." = "Изменятся области: %1$@.";
 "The firmware and the OEM settings are kept." = "Прошивка и настройки OEM сохранятся.";
 "The first boot closes End of Manufacturing. This cannot be undone." = "При первом включении закроется End of Manufacturing. Это необратимо.";

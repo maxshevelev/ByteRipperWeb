@@ -128,6 +128,7 @@ import {
   timeText,
   type VSSVariable,
 } from "@/firmware/uefi/vssVariable";
+import { descriptorBiosAccess, descriptorMasters } from "@/tools/descriptorAccessTables";
 import {
   cell,
   type DetailCell,
@@ -137,7 +138,6 @@ import {
   type DetailTableTarget,
   field,
   type NodeDetail,
-  permission,
   tonedField,
 } from "@/tools/toolDetail";
 import { amdFirmwareDetail } from "@/tools/uefi/amdFirmwareDetail";
@@ -2099,35 +2099,18 @@ function descriptorTables(descriptor: DescriptorInfo, imageSize: number): Detail
       ]),
     });
   }
-  const mask = (value: number) => `0x${bareHexNumber(value).padStart(descriptor.maskDigits, "0")}`;
-  if (descriptor.masters.length > 0) {
-    tables.push({
-      title: L("Region access settings"),
-      symbol: "key",
-      columns: [L("Master"), L("Read"), L("Write")],
-      rows: descriptor.masters.map((master) => [
-        cell(master.name),
-        cell(mask(master.read)),
-        cell(mask(master.write)),
-      ]),
-    });
-  }
-  if (descriptor.biosAccess.length > 0) {
+  const masters = descriptorMasters(descriptor);
+  if (masters !== undefined) tables.push(masters);
+  const access = descriptorBiosAccess(descriptor);
+  if (access !== undefined) {
     // The masks are a grid of facts; what they add up to is the question a bench asks
     // first — is this an image that lets the host rewrite the whole chip, or one that
     // holds it in? It is a sign and not the End of Manufacturing setting: early Flash
     // Image Tool versions did not touch the masks when that setting changed, so the line
     // says "usually" and never that the two agree.
-    const open = descriptor.biosAccess.every((access) => access.read && access.write);
+    const open = descriptor.biosAccess.every(({ read, write }) => read && write);
     tables.push({
-      title: L("BIOS access table"),
-      symbol: "lock.shield",
-      columns: [L("Region"), L("Read"), L("Write")],
-      rows: descriptor.biosAccess.map((access) => [
-        cell(access.region),
-        permission(access.read),
-        permission(access.write),
-      ]),
+      ...access,
       note: open
         ? L("The host may read and write every region, as a service image is usually built.")
         : L(

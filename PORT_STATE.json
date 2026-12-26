@@ -6,6 +6,6 @@
     "  python3 Skills/port-from-byteripper/scripts/port_report.py --set-base <sha>"
   ],
   "sourceRepo": "https://github.com/maxshevelev/ByteRipper",
-  "baseCommit": "3b70d20e4a186dec31abe78ef3173bbe66c48ee8",
-  "baselineNote": "Unlock FD: the ME Analyzer opens the flash descriptor's access rights and takes EOM on First Boot out of the ME configuration, for CSME 11-16, 18 and 19; me_unlock_descriptor for agents. Clear ME refuses a damaged partition table, unknown bounds and areas it cannot reset, changes nothing outside its areas, and no longer calls a region with traces of a board clean (2026-12-26)"
+  "baseCommit": "14934ae87495316f14f10712ddcfa4d537d1a5a5",
+  "baselineNote": "The restore window keeps its margin under the last line: a row aligned at the top did not hold its bottom inset. Read by Coder2 (GO) (2026-12-26)"
 }

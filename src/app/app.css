@@ -5141,10 +5141,20 @@ button.uefi-title {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  width: 320px;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.me-clean-body {
+  width: 320px;
+}
+
+/* Between the steps and what is under them. */
+.me-clean-line {
+  margin: 10px 0;
+  border: 0;
+  border-top: 1px solid var(--border);
 }
 
 .me-clean-row {
@@ -5154,7 +5164,7 @@ button.uefi-title {
   line-height: 16px;
 }
 
-.me-clean-row[data-later] {
+.me-clean-row[data-mark="later"] {
   color: var(--text-faint);
 }
 
@@ -5178,6 +5188,36 @@ button.uefi-title {
   height: 12px;
   border: 1.5px dotted currentColor;
   border-radius: 50%;
+}
+
+/* What Unlock FD has done: the ME configuration, then the two tables of the rights side by side,
+   the dialog as wide as they are.
+
+   @upstream Modules/MEATool/Sources/MEAToolUI/MEAUnlockedAlert.swift#MEAUnlockedAlert.make */
+.me-unlocked-dialog {
+  max-width: 90vw;
+}
+
+.me-unlocked {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 320px;
+}
+
+.me-unlocked p,
+.me-unlocked .tool-detail-table,
+.me-unlocked > .tool-detail-table-title {
+  margin: 0;
+}
+
+.me-unlocked-tables {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px 24px;
+  margin-top: 10px;
+  line-height: 1.2;
 }
 
 .me-content {
@@ -10742,6 +10782,8 @@ body[data-pulling-panel] * {
 /* The window over the app while a restore runs (desktop shell; `RestoreProgressWindow.tsx`):
    upstream's panel — the icon, the title, the steps, a bar and the document being opened. A
    window of its own with no frame, moved by its background, at the one size it keeps. */
+/* The window is as tall as this comes to (`desktop/restoreProgress.cjs`), the same margin under the
+   last line as over the first. */
 .restore-window {
   display: flex;
   align-items: flex-start;

@@ -4,6 +4,7 @@ import { TOPIC } from "@/core/help/helpIds";
 import { L, localized } from "@/core/localization/localization";
 import { huffmanDictionariesWanted } from "@/firmware/me/engine/huffmanNeed";
 import type { FirmwareAnalysis } from "@/firmware/me/models/firmwareAnalysis";
+import type { DescriptorInfo } from "@/firmware/uefi/descriptorInfo";
 import { writeImage, writeRichText } from "@/platform/clipboard/richClipboard";
 import { downloadBlob } from "@/platform/files/download";
 import { fileTableStore, loadFileTable } from "@/state/fileTableStore";
@@ -19,6 +20,7 @@ import {
   paneUnlockAvailability,
   planPaneDescriptorUnlock,
   planPaneMeCleaning,
+  readPaneDescriptor,
   readPaneMe,
   type UnlockAvailability,
 } from "@/state/firmwareStore";
@@ -53,6 +55,7 @@ import {
   MeaCleaningDialog,
   unlockWords,
 } from "@/tools/me/MeaCleaningDialog";
+import { MeaUnlockedDialog } from "@/tools/me/MeaUnlockedDialog";
 import { cleaningConfirmation, cleaningExplanation, cleaningSteps } from "@/tools/me/meaCleaning";
 import {
   buildConfiguration,
@@ -60,7 +63,11 @@ import {
   type MEAConfigurationBlock,
   type MEAConfigurationRow,
 } from "@/tools/me/meaConfiguration";
-import { unlockConfirmation, unlockExplanation } from "@/tools/me/meaDescriptorUnlock";
+import {
+  type UnlockSummary,
+  unlockConfirmation,
+  unlockExplanation,
+} from "@/tools/me/meaDescriptorUnlock";
 import {
   buildSummary,
   isEmphasized,
@@ -914,9 +921,23 @@ function MeToolView({ context }: { readonly context: ToolContext }) {
         readonly major: number;
         readonly dialog?: CleaningDialogState;
         readonly plan?: MeCleaningPlan;
+        /** What an unlocking that was agreed to will have done. */
+        readonly unlocks?: UnlockSummary;
       }
     | undefined
   >(undefined);
+  /** What an unlocking has done, with the rights read back from the file. */
+  const [unlocked, setUnlocked] = useState<
+    { readonly outcome: UnlockSummary; readonly descriptor: DescriptorInfo | undefined } | undefined
+  >(undefined);
+  /** Whether the panel is still on screen, for what lands after the reader has left it. */
+  const isShown = useRef(true);
+  useEffect(() => {
+    isShown.current = true;
+    return () => {
+      isShown.current = false;
+    };
+  }, []);
   /** Which cleaning a step or a plan belongs to: one whose dialog was closed is dropped. */
   const cleaningJob = useRef(0);
 
@@ -938,14 +959,19 @@ function MeToolView({ context }: { readonly context: ToolContext }) {
       if (job !== cleaningJob.current) return;
       setCleaning({ change: "clean", major, dialog, ...(plan === undefined ? {} : { plan }) });
     };
-    const plan = await planPaneMeCleaning(pane, major, (step) => show({ kind: "working", step }));
+    // Where the work stands: what a refusal marks.
+    let step = cleaningSteps(major)[0];
+    const refuse = (reason: string) => show({ kind: "refused", reason, step });
+    const plan = await planPaneMeCleaning(pane, major, (running) => {
+      step = running;
+      show({ kind: "working", step: running });
+    });
     if (plan === undefined) {
-      show({ kind: "refused", reason: L("The file was changed in the meantime. Try again.") });
+      refuse(L("The file was changed in the meantime. Try again."));
     } else if (plan.refusal !== undefined) {
-      show({ kind: "refused", reason: cleaningExplanation(plan.refusal) });
+      refuse(cleaningExplanation(plan.refusal));
     } else if (plan.outcome === undefined) {
-      const problem = plan.problem ?? "";
-      show({ kind: "refused", reason: L("Could not read the file: %1$@", problem) });
+      refuse(L("Could not read the file: %1$@", plan.problem ?? ""));
     } else {
       const { outcome, over } = plan;
       const lines = cleaningConfirmation(outcome, analysis.manufacturingState);
@@ -968,9 +994,12 @@ function MeToolView({ context }: { readonly context: ToolContext }) {
     const unlocking = { change: "unlock", major: analysis.version.major } as const;
     const job = ++cleaningJob.current;
     setCleaning(unlocking);
-    const show = (dialog: CleaningDialogState, plan?: MeCleaningPlan) => {
+    const show = (
+      dialog: CleaningDialogState,
+      agreed: { readonly plan?: MeCleaningPlan; readonly unlocks?: UnlockSummary } = {}
+    ) => {
       if (job !== cleaningJob.current) return;
-      setCleaning({ ...unlocking, dialog, ...(plan === undefined ? {} : { plan }) });
+      setCleaning({ ...unlocking, dialog, ...agreed });
     };
     const plan = await planPaneDescriptorUnlock(pane);
     if (plan === undefined) {
@@ -983,8 +1012,27 @@ function MeToolView({ context }: { readonly context: ToolContext }) {
     } else {
       const { outcome, over } = plan;
       const lines = unlockConfirmation(outcome, analysis);
-      show({ kind: "asking", lines }, { writes: outcome.writes, over });
+      show({ kind: "asking", lines }, { plan: { writes: outcome.writes, over }, unlocks: outcome });
     }
+  };
+
+  /**
+   * What has changed, with the rights read back from the file.
+   *
+   * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolModule.swift#MEAToolSession.showUnlocked
+   */
+  const showUnlocked = async (outcome: UnlockSummary, plan: MeCleaningPlan) => {
+    const descriptor = await readPaneDescriptor(pane, plan);
+    if (isShown.current) setUnlocked({ outcome, descriptor });
+    // The panel left while it was written: there is nothing to put the dialog over.
+    else showNotice("unlocked", [L("Flash Descriptor Unlocked"), L("Undo takes it back.")]);
+  };
+
+  /** That dialog was answered. */
+  const unlockedAnswered = (showsDescriptor: boolean) => {
+    setUnlocked(undefined);
+    // This panel goes with the switch, and the large view needs the window without its dialog.
+    if (showsDescriptor) setTimeout(() => context.showInStructure(0));
   };
 
   /**
@@ -996,14 +1044,15 @@ function MeToolView({ context }: { readonly context: ToolContext }) {
   const finishCleaning = async (agreed: boolean) => {
     const plan = agreed ? cleaning?.plan : undefined;
     const unlocks = cleaning?.change === "unlock";
+    const outcome = cleaning?.unlocks;
     cleaningJob.current += 1;
     setCleaning(undefined);
     if (plan === undefined) return;
     const problem = await (unlocks ? applyPaneDescriptorUnlock : applyPaneMeCleaning)(pane, plan);
     if (problem !== undefined) {
       context.reportResult((unlocks ? unlockWords() : cleanWords()).refusal, problem, true);
-    } else if (unlocks) {
-      showNotice("unlocked", [L("Flash Descriptor Unlocked"), L("Undo takes it back.")]);
+    } else if (outcome !== undefined) {
+      await showUnlocked(outcome, plan);
     } else showNotice("cleaned", [L("ME Region Cleaned"), L("Undo takes it back.")]);
   };
 
@@ -1143,6 +1192,9 @@ function MeToolView({ context }: { readonly context: ToolContext }) {
           state={cleaning.dialog}
           onAnswer={(agreed) => void finishCleaning(agreed)}
         />
+      )}
+      {unlocked === undefined ? null : (
+        <MeaUnlockedDialog {...unlocked} onAnswer={unlockedAnswered} />
       )}
 
       <div

@@ -95,7 +95,8 @@ export type DetailSymbol =
   | "text.alignleft"
   | "person.text.rectangle"
   | "cable.connector"
-  | "square.grid.4x3.fill";
+  | "square.grid.4x3.fill"
+  | "gearshape";
 
 /** @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/DetailTable.swift#DetailTable */
 export interface DetailTable {

@@ -130,6 +130,15 @@ export interface ToolContext {
    */
   readonly reveal: (start: number, end: number, select?: boolean) => void;
   /**
+   * Leaves this panel for the UEFI Structure on the same file, with the item that holds the byte
+   * at `offset` chosen in it and its details in the large view. The session that asked is over by
+   * then. A step of the navigation history.
+   *
+   * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/ToolHost.swift#ToolHost.showInStructure
+   * @upstream ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.showInStructure
+   */
+  readonly showInStructure: (offset: number) => void;
+  /**
    * Something the panel just did, said in the bound pane's own line for a
    * moment: an edit that landed, a write that was refused.
    *

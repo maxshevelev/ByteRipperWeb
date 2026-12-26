@@ -222,14 +222,18 @@ export const isPanelVisible = (session: ToolSession): boolean =>
  * Makes `identifier` the active tool-module, or closes the current one when it
  * is nothing. Picking the one already active is not a toggle: the menu is a
  * radio group, and choosing the checked row means "yes, this one". The session
- * starts on the active pane, and with no file there the choice falls back to
- * None.
+ * starts on `on` where a pane is named and on the active pane otherwise, and with
+ * no file there the choice falls back to None.
  *
  * @upstream ByteRipperApp/Tools/ToolController.swift#ToolController.activate
  * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.activateTool
  * @upstream ByteRipperApp/Window/MainViewController.swift#MainViewController.tools
  */
-export function activate(identifier: string | undefined, surface = frontSurface()): void {
+export function activate(
+  identifier: string | undefined,
+  surface = frontSurface(),
+  on?: PaneId
+): void {
   const resolved =
     identifier !== undefined && toolById(identifier) !== undefined ? identifier : undefined;
   // A code screen has no room for a tool-module: its function list is the structure. None still
@@ -240,10 +244,10 @@ export function activate(identifier: string | undefined, surface = frontSurface(
   if (resolved === running.activeIdentifier) return;
 
   endSession(surface, running.boundPane);
-  // Which pane the session starts on: the workspace's active one, or the part
+  // Which pane the session starts on: the one named, or the workspace's active one, or the part
   // itself, a panel having one pane and no other to choose between.
   const { activePane } = workspaceStore.getSnapshot();
-  const candidate: PaneId = surface === "panes" ? activePane : surface;
+  const candidate: PaneId = surface === "panes" ? (on ?? activePane) : surface;
   const pane = resolved !== undefined && paneState(candidate) !== undefined ? candidate : undefined;
   // Consumed rather than copied: from here the session owns it, and what comes
   // back next time is whatever this session decides to leave.

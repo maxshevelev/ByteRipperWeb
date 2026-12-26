@@ -134,7 +134,9 @@ function restoreWindow({
 }) {
   const window = new BrowserWindow({
     width: 492,
-    height: 206,
+    // What its page comes to (`.restore-window`), so the margin under the last line is the one over
+    // the first.
+    height: 210,
     useContentSize: true,
     frame: false,
     resizable: false,
