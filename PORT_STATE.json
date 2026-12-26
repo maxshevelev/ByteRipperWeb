@@ -6,6 +6,6 @@
     "  python3 Skills/port-from-byteripper/scripts/port_report.py --set-base <sha>"
   ],
   "sourceRepo": "https://github.com/maxshevelev/ByteRipper",
-  "baseCommit": "7f25ae063c0184d26b9b775fc1a8529dbe0cba2b",
-  "baselineNote": "A restore shows its progress in one window over the app: the steps, the document, a bar; it goes by itself, and the warning follows. A silent analysis server is asked once per restore. Open Recent from a tab with no dump opens a new tab (2026-12-26)"
+  "baseCommit": "9300a685a37eb144b5908d1a3a5deb9d488bf1ba",
+  "baselineNote": "UEFI Structure's buttons shrink with the panel: the DMI badge is cut with an ellipsis, then buttons leave from the right end. ToolButtonRow is shared; the ME Analyzer takes it with its next commit. Read by Coder2 (GO) (2026-12-26)"
 }

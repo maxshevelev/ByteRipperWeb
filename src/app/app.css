@@ -3434,9 +3434,11 @@ textarea,
   grid-template-rows: auto auto minmax(0, 1fr) auto;
 }
 
+/* The title gives way first: a long image name truncates before the buttons shrink, down to a
+   few letters it keeps (`ToolButtonRow`). It takes what the row leaves. */
 .uefi-title {
-  flex: 1 1 auto;
-  min-width: 0;
+  flex: 1 1 0;
+  min-width: 60px;
   margin: 0;
   padding: 0;
   overflow: hidden;
@@ -3681,6 +3683,11 @@ button.uefi-title {
 .tool-badge {
   box-sizing: border-box;
   display: block;
+  /* A word wider than the button is cut with an ellipsis. */
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   height: 17px;
   padding: 0 5px;
   border: 1px solid currentColor;
@@ -10857,4 +10864,43 @@ body[data-pulling-panel] * {
   overflow: hidden;
   white-space: pre;
   text-overflow: ellipsis;
+}
+
+/* The buttons at the right end of a tool panel's top bar (`ToolButtonRow.tsx`): as wide as its
+   buttons and no wider, and narrower when the bar is. Each button is placed in a slot the row
+   sizes; a badge's button fills its slot, its word cut with an ellipsis; a slot without room is
+   hidden. */
+.tool-button-row {
+  display: flex;
+  flex: 0 1 auto;
+  justify-content: flex-end;
+  align-items: center;
+  min-width: 0;
+  /* A glyph's height, with no button left too: the row's height changing as the last one goes
+     would call its observer again from within itself, which the window reports as an error. */
+  min-height: 22px;
+}
+
+.tool-button-row-item {
+  display: flex;
+  flex: none;
+  min-width: 0;
+}
+
+/* A button without room is out of the layout and out of Tab's reach. */
+.tool-button-row-item[hidden] {
+  display: none;
+}
+
+.tool-button-row-item[data-badge] > .menu-root {
+  width: 100%;
+  min-width: 0;
+}
+
+.tool-button-row-item[data-badge] > button,
+.tool-button-row-item[data-badge] > .menu-root > button {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
 }

@@ -20,7 +20,8 @@
   "status": "in-progress",
   "note": [
     "The tool seam: ToolModule and ToolSession are a module object and its View component; ToolHost is the ToolContext plus the stores a tool reads; transactions and zones are ported with their tests, and the seam is both ways — `ToolSession.zoneSelected` comes back as a request left in a store (toolZoneSelection.ts) because a React panel cannot be called. The row marks a firmware panel dresses its rows with, and the legend that explains them, are here too (ROW_MARKS.md): ToolRowMarks and ToolRowMarkStyle are the value, the catalogue and the symbols (toolRowMarks.ts, toolRowMarkStyle.ts), the legend is a React component that takes its room in the panel's own pane (ToolRowMarksLegend.tsx), and what upstream draws in ToolPanelRowView and ToolPanelTable becomes attributes on the row element and icons inside it (RowMarks.tsx, RowMarkIcon.tsx) read by the rules in src/app/app.css.",
-    "Upstream's 56dcd621 moved the half of this seam without AppKit into Packages/ToolModuleCore (its own module in this map): the detail table, the agent's queries, the row marks, the transaction, the zones, a value's tone, a field's help, the read host, the content change and the session's kept state. What stays here draws them — ToolRowMarkStyle, ToolValueToneStyle — and ToolAgentAction, which a panel runs."
+    "Upstream's 56dcd621 moved the half of this seam without AppKit into Packages/ToolModuleCore (its own module in this map): the detail table, the agent's queries, the row marks, the transaction, the zones, a value's tone, a field's help, the read host, the content change and the session's kept state. What stays here draws them — ToolRowMarkStyle, ToolValueToneStyle — and ToolAgentAction, which a panel runs.",
+    "ToolButtonRow (9300a685), the buttons of a tool panel's top bar: src/ui/toolPanel/ToolButtonRow.tsx, the widths in toolButtonWidths.ts. A panel puts <ToolButtonRow spacing={4} entries={…}/> after its title in a flex line, the title flex: 1 1 0 with a minimum of 60 px, and lists the buttons it has a use for now, left to right, each { key, badge?, node } — a badge is a button holding a ToolBadge; leaving an entry out is setShown(false). Badges shrink in proportion with an ellipsis, then buttons leave from the right end, hidden out of the layout and of Tab's order. UEFI Structure uses it; the ME Analyzer takes it with 3b70d20e."
   ],
   "unported": {
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolOutlineMotion.swift#ToolOutlineMotion*": "n/a — the web has always had one motion for every tree, useTreeMotion (treeMotion.ts): it measures each change after it lands and plays it from where the rows were, so no queue of changes, no held key and no held height are needed; a fold near the end keeps its fading rows in the list (exitingExtent) and glides to the new end with them",
@@ -188,6 +189,10 @@
     "Packages/ToolModuleKit/Sources/ToolModuleKit/CodeReadinessDisplay.swift": "src/tools/codeReadinessDisplay.ts",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgentAction.swift": "src/tools/toolAgent.ts",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolValueToneStyle.swift": "src/ui/toolPanel/ToolDetail.tsx",
-    "Sources/ToolModuleKit/ToolBadgeButton.swift": "src/ui/toolPanel/ToolBadge.tsx"
+    "Sources/ToolModuleKit/ToolBadgeButton.swift": "src/ui/toolPanel/ToolBadge.tsx",
+    "Sources/ToolModuleKit/ToolButtonRow.swift": [
+      "src/ui/toolPanel/ToolButtonRow.tsx",
+      "src/ui/toolPanel/toolButtonWidths.ts"
+    ]
   }
 }

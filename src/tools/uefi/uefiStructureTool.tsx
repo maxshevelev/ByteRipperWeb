@@ -169,6 +169,7 @@ import { detailSplitProps, useFocusLeavesFold } from "@/ui/toolPanel/detailFold"
 import { RowCodeBadge, RowMarksIcons, rowMarkTitle, rowPaintAttrs } from "@/ui/toolPanel/RowMarks";
 import { useRoomBeforeOpening } from "@/ui/toolPanel/roomBeforeOpening";
 import { ToolBadge } from "@/ui/toolPanel/ToolBadge";
+import { ToolButtonRow } from "@/ui/toolPanel/ToolButtonRow";
 import { forgetTableFolds, ToolDetail, toggleLargeDetailByUser } from "@/ui/toolPanel/ToolDetail";
 import {
   type ModuleSummaryCode,
@@ -2744,119 +2745,151 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
             {summary(state.roots, state.protectedRanges?.ranges.length ?? 0)}
           </button>
         )}
-        {/* Goes to where the image keeps the board's identity, and is here only when the image
-            has one: a button that can only say "none here" would be on every dump of every
-            other board. One store is gone to at once; between several the reader picks from a
-            menu, each by what it is and where. */}
-        {/* help: panel.uefi.dmi-area */}
-        {/* @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.dmiButton */}
-        {/* @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.showDMIStores */}
-        {/* @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.dmiClicked */}
-        {/* @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.dmiStoreChosen */}
-        {dmiStores.length === 0 ? null : dmiStores.length === 1 ? (
-          <button
-            type="button"
-            className="uefi-dmi"
-            onClick={() => {
-              recordUse("dmi");
-              void showDMIStore(0);
-            }}
-            title={L(
-              "Show in the tree where the image keeps the board's serial number, UUID and model"
-            )}
-            aria-label={L("Show DMI Area")}
-          >
-            <ToolBadge title={dmiButtonTitle(dmiStores)} />
-          </button>
-        ) : (
-          <MenuButton
-            label={<ToolBadge title={dmiButtonTitle(dmiStores)} />}
-            title={L(
-              "Show in the tree where the image keeps the board's serial number, UUID and model"
-            )}
-            ariaLabel={L("Show DMI Area")}
-            hangsFromRight
-            className="uefi-dmi"
-            entries={dmiStores.map((store, index) => ({
-              label: dmiStoreTitle(store),
-              // @upstream-differs counted when a store is chosen, not when the button opens the
-              // menu: the shared menu button says nothing of its opening, so a menu dismissed
-              // without a choice is not counted
-              onSelect: () => {
-                recordUse("dmi");
-                void showDMIStore(index);
-              },
-            }))}
-          />
-        )}
-        {/* The search: a magnifier left of the filter, the same quiet icon. */}
-        {/* help: panel.uefi.search */}
-        <button
-          type="button"
-          className={`uefi-search-toggle${searchState.isOpen ? " is-open" : ""}`}
-          onClick={() => search.setOpen(!searchState.isOpen)}
-          title={L("Look for a node by its name, its GUID or its type")}
-          aria-label={L("Search the tree")}
-          aria-pressed={searchState.isOpen}
-        >
-          <svg viewBox="0 0 16 16" aria-hidden="true">
-            <circle cx="6.8" cy="6.8" r="4.4" />
-            <path d="M10.2 10.2 14 14" />
-          </svg>
-        </button>
-        {/* What the tree leaves out — empty padding, the copies later entries
-            replaced — as a menu under one icon, tinted while the tree lists anything it
-            leaves out by default, so a longer tree than usual says why. */}
-        {/* help: panel.uefi.filter */}
-        <MenuButton
-          label={
-            <svg viewBox="0 0 16 16" aria-hidden="true" className="uefi-filter-glyph">
-              <path d="M8 1.8a6.2 6.2 0 1 0 0 12.4A6.2 6.2 0 0 0 8 1.8ZM4.6 5.6h6.8M5.9 8h4.2M7.1 10.4h1.8" />
-            </svg>
-          }
-          title={L("Choose what the tree lists")}
-          ariaLabel={L("Filter")}
-          hangsFromRight
-          className={`uefi-filter${showsEmptyPadding || showsSuperseded ? " is-tinted" : ""}`}
+        {/* The buttons at the row's right end: the DMI badge shrinks with the panel, its word cut
+            with an ellipsis, then buttons leave from the right end. */}
+        {/* @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.titleActions */}
+        <ToolButtonRow
+          spacing={4}
           entries={[
+            /* Goes to where the image keeps the board's identity, and is here only when the image
+                has one: a button that can only say "none here" would be on every dump of every
+                other board. One store is gone to at once; between several the reader picks from a
+                menu, each by what it is and where. */
+            /* help: panel.uefi.dmi-area */
+            /* @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.dmiButton */
+            /* @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.showDMIStores */
+            /* @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.dmiClicked */
+            /* @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.dmiStoreChosen */
+            ...(dmiStores.length === 0
+              ? []
+              : [
+                  {
+                    key: "dmi",
+                    badge: true,
+                    node:
+                      dmiStores.length === 1 ? (
+                        <button
+                          type="button"
+                          className="uefi-dmi"
+                          onClick={() => {
+                            recordUse("dmi");
+                            void showDMIStore(0);
+                          }}
+                          title={L(
+                            "Show in the tree where the image keeps the board's serial number, UUID and model"
+                          )}
+                          aria-label={L("Show DMI Area")}
+                        >
+                          <ToolBadge title={dmiButtonTitle(dmiStores)} />
+                        </button>
+                      ) : (
+                        <MenuButton
+                          label={<ToolBadge title={dmiButtonTitle(dmiStores)} />}
+                          title={L(
+                            "Show in the tree where the image keeps the board's serial number, UUID and model"
+                          )}
+                          ariaLabel={L("Show DMI Area")}
+                          hangsFromRight
+                          className="uefi-dmi"
+                          entries={dmiStores.map((store, index) => ({
+                            label: dmiStoreTitle(store),
+                            // @upstream-differs counted when a store is chosen, not when the button opens the
+                            // menu: the shared menu button says nothing of its opening, so a menu dismissed
+                            // without a choice is not counted
+                            onSelect: () => {
+                              recordUse("dmi");
+                              void showDMIStore(index);
+                            },
+                          }))}
+                        />
+                      ),
+                  },
+                ]),
+            /* The search: a magnifier left of the filter, the same quiet icon. */
+            /* help: panel.uefi.search */
             {
-              label: L("Show Empty Padding"),
-              checked: showsEmptyPadding,
-              tooltip: L("List empty padding — erased bytes between structures"),
-              onSelect: () => {
-                changeShowsEmptyPadding(!showsEmptyPadding);
-                recordUse("filter", "empty_padding", !showsEmptyPadding);
-              },
-            },
-            {
-              // help: panel.uefi.superseded-entries
-              label: L("Show Superseded Entries"),
-              checked: showsSuperseded,
-              tooltip: L(
-                "List the copies of variables that later entries replaced — their history is in the detail of the copy that stands"
+              key: "search",
+              node: (
+                <button
+                  type="button"
+                  className={`uefi-search-toggle${searchState.isOpen ? " is-open" : ""}`}
+                  onClick={() => search.setOpen(!searchState.isOpen)}
+                  title={L("Look for a node by its name, its GUID or its type")}
+                  aria-label={L("Search the tree")}
+                  aria-pressed={searchState.isOpen}
+                >
+                  <svg viewBox="0 0 16 16" aria-hidden="true">
+                    <circle cx="6.8" cy="6.8" r="4.4" />
+                    <path d="M10.2 10.2 14 14" />
+                  </svg>
+                </button>
               ),
-              onSelect: () => {
-                changeShowsSuperseded(!showsSuperseded);
-                recordUse("filter", "superseded_entries", !showsSuperseded);
-              },
+            },
+            /* What the tree leaves out — empty padding, the copies later entries
+                replaced — as a menu under one icon, tinted while the tree lists anything it
+                leaves out by default, so a longer tree than usual says why. */
+            /* help: panel.uefi.filter */
+            {
+              key: "filter",
+              node: (
+                <MenuButton
+                  label={
+                    <svg viewBox="0 0 16 16" aria-hidden="true" className="uefi-filter-glyph">
+                      <path d="M8 1.8a6.2 6.2 0 1 0 0 12.4A6.2 6.2 0 0 0 8 1.8ZM4.6 5.6h6.8M5.9 8h4.2M7.1 10.4h1.8" />
+                    </svg>
+                  }
+                  title={L("Choose what the tree lists")}
+                  ariaLabel={L("Filter")}
+                  hangsFromRight
+                  className={`uefi-filter${showsEmptyPadding || showsSuperseded ? " is-tinted" : ""}`}
+                  entries={[
+                    {
+                      label: L("Show Empty Padding"),
+                      checked: showsEmptyPadding,
+                      tooltip: L("List empty padding — erased bytes between structures"),
+                      onSelect: () => {
+                        changeShowsEmptyPadding(!showsEmptyPadding);
+                        recordUse("filter", "empty_padding", !showsEmptyPadding);
+                      },
+                    },
+                    {
+                      // help: panel.uefi.superseded-entries
+                      label: L("Show Superseded Entries"),
+                      checked: showsSuperseded,
+                      tooltip: L(
+                        "List the copies of variables that later entries replaced — their history is in the detail of the copy that stands"
+                      ),
+                      onSelect: () => {
+                        changeShowsSuperseded(!showsSuperseded);
+                        recordUse("filter", "superseded_entries", !showsSuperseded);
+                      },
+                    },
+                  ]}
+                />
+              ),
+            },
+            /* help: panel.uefi.reveal */
+            {
+              key: "reveal",
+              node: (
+                <button
+                  type="button"
+                  className="uefi-reveal"
+                  onClick={() => {
+                    recordUse("reveal_in_tree", "button");
+                    void revealAtCaret();
+                  }}
+                  title={L("Show the node under the caret in the tree")}
+                  aria-label={L("Reveal node at caret")}
+                >
+                  <svg viewBox="0 0 16 16" aria-hidden="true">
+                    <ScopeShapes />
+                  </svg>
+                </button>
+              ),
             },
           ]}
         />
-        {/* help: panel.uefi.reveal */}
-        <button
-          type="button"
-          className="uefi-reveal"
-          onClick={() => {
-            recordUse("reveal_in_tree", "button");
-            void revealAtCaret();
-          }}
-          title={L("Show the node under the caret in the tree")}
-          aria-label={L("Reveal node at caret")}
-        >
-          <svg viewBox="0 0 16 16" aria-hidden="true">
-            <ScopeShapes />
-          </svg>
-        </button>
       </div>
 
       <ConfirmDialog
