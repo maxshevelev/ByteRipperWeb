@@ -10,6 +10,7 @@ import {
 import { focusedCodePane } from "@/state/focusedCodePane";
 import { notesCameBack, notesCameForward, notesCourierPage } from "@/state/notesNavigation";
 import { createStore } from "@/state/store";
+import { activate, sessionOn, toolController } from "@/state/toolController";
 import {
   focusToolChoice,
   showToolChoice,
@@ -27,6 +28,7 @@ import {
   raisePart,
   type SlotId,
   setActivePane,
+  surfaceOf,
   workspaceStore,
 } from "@/state/workspaceStore";
 import { scrollLink } from "@/ui/pane/scrollLink";
@@ -64,6 +66,22 @@ export interface NavigationSpot {
 }
 
 /**
+ * One end of a step that opened a tool in place of another (`showInStructure`): the tool of this
+ * end. Back and Forward over that very step, `id` at both ends, open it again. A tool changed from
+ * the menu makes no step.
+ *
+ * @upstream ByteRipperApp/Navigation/NavigationPlace.swift#NavigationPlace.ToolSwitch
+ */
+export interface ToolSwitch {
+  /** @upstream ByteRipperApp/Navigation/NavigationPlace.swift#NavigationPlace.ToolSwitch.id */
+  readonly id: number;
+  /** @upstream ByteRipperApp/Navigation/NavigationPlace.swift#NavigationPlace.ToolSwitch.tool */
+  readonly tool: string;
+  /** @upstream ByteRipperApp/Navigation/NavigationPlace.swift#NavigationPlace.ToolSwitch.paneID */
+  readonly pane: PaneId;
+}
+
+/**
  * A place in the navigation history (§10.6): the selection in each pane a jump moved, the
  * first byte on screen in the pane it was made in, and the row the tool panel had chosen.
  *
@@ -95,6 +113,18 @@ export interface NavigationPlace {
    */
   readonly isToolStep?: boolean | undefined;
   /**
+   * The step that changed the tool and came here.
+   *
+   * @upstream ByteRipperApp/Navigation/NavigationPlace.swift#NavigationPlace.cameBy
+   */
+  readonly cameBy?: ToolSwitch | undefined;
+  /**
+   * And the one that left from here.
+   *
+   * @upstream ByteRipperApp/Navigation/NavigationPlace.swift#NavigationPlace.leftBy
+   */
+  readonly leftBy?: ToolSwitch | undefined;
+  /**
    * The Annotations panel: a step out of the tab into it — a note made, an annotation opened from
    * the offset menu — is one Back and Forward take too.
    *
@@ -119,6 +149,18 @@ const sameChoice = (left: ToolChoice | undefined, right: ToolChoice | undefined)
     : left.module === right.module && JSON.stringify(left.mark) === JSON.stringify(right.mark);
 
 /**
+ * Two ends with different tools are two places, though neither tool has a row chosen. Which step an
+ * end is of does not make another place of it.
+ *
+ * @upstream ByteRipperApp/Navigation/NavigationPlace.swift#NavigationPlace.isOtherEnd
+ */
+const isOtherEnd = (left: NavigationPlace, right: NavigationPlace): boolean => {
+  const mine = (left.cameBy ?? left.leftBy)?.tool;
+  const its = (right.cameBy ?? right.leftBy)?.tool;
+  return mine !== undefined && its !== undefined && mine !== its;
+};
+
+/**
  * Whether two places are the same one: the same panes, in the same documents, selecting the
  * same bytes, from the same first row.
  *
@@ -128,6 +170,7 @@ export const samePlace = (left: NavigationPlace, right: NavigationPlace): boolea
   (left.isNotes === true) === (right.isNotes === true) &&
   left.top === right.top &&
   sameChoice(left.tool, right.tool) &&
+  !isOtherEnd(left, right) &&
   left.spots.length === right.spots.length &&
   left.spots.every((spot, index) => {
     const other = right.spots[index];
@@ -160,9 +203,22 @@ export const isWalkingHistory = (): boolean => walking;
  */
 let arrivedByToolStep = false;
 
+/**
+ * The place the reader stands on as an end of a step that changed the tool.
+ *
+ * @upstream ByteRipperApp/Navigation/TabHistory.swift#TabHistory.cameBy
+ * @upstream ByteRipperApp/Navigation/TabHistory.swift#TabHistory.leftBy
+ */
+let cameBy: ToolSwitch | undefined;
+let leftBy: ToolSwitch | undefined;
+/** @upstream ByteRipperApp/Navigation/TabHistory.swift#TabHistory.switches */
+let switches = 0;
+
 /** @web-only the window never starts over in a tab; the tests do, with the history emptied. */
 export const forgetToolArrival = (): void => {
   arrivedByToolStep = false;
+  cameBy = undefined;
+  leftBy = undefined;
 };
 
 /**
@@ -203,6 +259,34 @@ export function navigationPlaceOf(pane: PaneId): NavigationPlace {
 }
 
 /**
+ * The tool reading `pane`, or nothing.
+ *
+ * @upstream ByteRipperApp/Navigation/TabHistory.swift#TabHistory.tool
+ */
+function toolReading(pane: PaneId): string | undefined {
+  const session = sessionOn(toolController.getSnapshot(), surfaceOf(pane));
+  return session.boundPane === pane ? session.activeIdentifier : undefined;
+}
+
+/**
+ * `navigationPlaceOf`, with how the reader came to it.
+ *
+ * @upstream ByteRipperApp/Navigation/TabHistory.swift#TabHistory.leftPlace
+ */
+function leftPlaceOf(pane: PaneId): NavigationPlace {
+  // Only while the step's tool still reads its pane: one the reader has changed or closed since is
+  // not the step's any more.
+  const standing = (end: ToolSwitch | undefined) =>
+    end !== undefined && end.pane === pane && end.tool === toolReading(pane) ? end : undefined;
+  return {
+    ...navigationPlaceOf(pane),
+    isToolStep: arrivedByToolStep,
+    cameBy: standing(cameBy),
+    leftBy: standing(leftBy),
+  };
+}
+
+/**
  * A place can be gone back to while every pane it names is still in this tab and still holds
  * the document it was in.
  *
@@ -232,22 +316,30 @@ export function forgetCaretOnScreen(pane: PaneId): void {
 /**
  * A jump is about to move `pane`: the place it leaves goes into the history. Called by every
  * jump the app makes on the user's behalf — and by nothing the caret does a row at a time.
+ * `opening` for a step that opens that tool in place of the one the pane is read by now.
  *
  * @upstream ByteRipperApp/Navigation/TabHistory.swift#TabHistory.recordJump
  */
 export function recordJump(
   pane: PaneId,
-  options: { readonly top?: number; readonly byTool?: boolean } = {}
+  options: { readonly top?: number; readonly byTool?: boolean; readonly opening?: string } = {}
 ): void {
   if (paneState(pane) === undefined || walking) return;
   const byTool = options.byTool === true;
-  const place = navigationPlaceOf(pane);
+  const tool = options.opening === undefined ? undefined : toolReading(pane);
+  const changes =
+    options.opening === undefined || tool === undefined
+      ? undefined
+      : { id: ++switches, from: tool, to: options.opening };
   navigationHistory.record({
-    ...place,
+    ...leftPlaceOf(pane),
     ...(options.top === undefined ? {} : { top: options.top }),
     isToolStep: byTool || arrivedByToolStep,
+    leftBy: changes && { id: changes.id, tool: changes.from, pane },
   });
   arrivedByToolStep = byTool;
+  cameBy = changes && { id: changes.id, tool: changes.to, pane };
+  leftBy = undefined;
   forgetCaretOnScreen(pane);
   changed();
 }
@@ -275,12 +367,16 @@ export function showNotesLeaving(pane: PaneId): void {
   // A tab of its own in the shell: the place left is the tab's Back stop, as upstream's window
   // keeps it, and this tab's history records nothing.
   if (notesAreATab()) {
-    if (paneState(pane) !== undefined) notesCameForward(parkedStop(navigationPlaceOf(pane)));
+    if (paneState(pane) !== undefined) notesCameForward(parkedStop(leftPlaceOf(pane)));
     openNotesPanel();
     return;
   }
   if (notesPanelIsUp(workspaceStore.getSnapshot())) return;
+  // Stepping out does not change how the place itself was come to: with the panel folded by hand
+  // the reader stands on it again.
+  const standing = cameBy;
   recordJump(pane);
+  cameBy = standing;
   openNotesPanel();
   arrivedByToolStep = false;
   changed();
@@ -328,9 +424,12 @@ const canStandOn = (pane: PaneId): boolean =>
 /** Whether the Annotations panel is the place the reader stands on. */
 const notesAreUp = (): boolean => notesPanelIsUp(workspaceStore.getSnapshot());
 
-/** Where the reader stands: the Annotations panel while it is up, else `pane`'s place. */
+/**
+ * Where the reader stands, with how it was come to: the Annotations panel while it is up, else
+ * `pane`'s place.
+ */
 const placeNow = (pane: PaneId): NavigationPlace =>
-  notesAreUp() ? NOTES_PLACE : navigationPlaceOf(pane);
+  notesAreUp() ? { ...NOTES_PLACE, isToolStep: arrivedByToolStep } : leftPlaceOf(pane);
 
 /**
  * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.canNavigateForward
@@ -341,12 +440,6 @@ export function canNavigateForward(): boolean {
   const pane = frontPaneId();
   return canStandOn(pane) && navigationHistory.canGoForward(placeNow(pane), isReachable);
 }
-
-/** Where the reader stands, with how it was come to. */
-const currentPlace = (): NavigationPlace => ({
-  ...placeNow(frontPaneId()),
-  isToolStep: arrivedByToolStep,
-});
 
 /**
  * View ▸ Back: the place the last jump left.
@@ -362,7 +455,7 @@ export function navigateBack(): void {
     code.goBack();
     return;
   }
-  const current = currentPlace();
+  const current = placeNow(frontPaneId());
   const place = navigationHistory.goBack(current, isReachable);
   if (place === undefined) return;
   if (place.isNotes === true && notesAreATab()) {
@@ -371,7 +464,7 @@ export function navigateBack(): void {
     changed();
     return;
   }
-  go(place);
+  go(place, { left: current.cameBy, here: place.leftBy });
 }
 
 /**
@@ -386,7 +479,7 @@ export function navigateForward(): void {
     code.goForward();
     return;
   }
-  const current = currentPlace();
+  const current = placeNow(frontPaneId());
   const place = navigationHistory.goForward(current, isReachable);
   if (place === undefined) return;
   if (place.isNotes === true && notesAreATab()) {
@@ -395,7 +488,7 @@ export function navigateForward(): void {
     changed();
     return;
   }
-  go(place);
+  go(place, { left: current.leftBy, here: place.cameBy });
 }
 
 /**
@@ -446,11 +539,18 @@ export function arriveFromNotes(token: string, back: boolean): void {
 /**
  * Puts the tab back on `place`: the panel it was in brought to the front — or put away, for a
  * place in the tab's own panes — the selections as they were and the view scrolled where it
- * was.
+ * was. `step` is what the place left and this one say of the way between them: a tool opens when
+ * both are ends of one step.
  *
  * @upstream ByteRipperApp/Navigation/TabHistory.swift#TabHistory.go
+ * @upstream-differs the panel of a tool opened here comes up after this returns, so its row is the
+ * one it kept when it closed and does not move the dump (`ToolSession.openedByHistory`), and the
+ * keyboard goes to the dump
  */
-function go(place: NavigationPlace): void {
+function go(
+  place: NavigationPlace,
+  step: { readonly left?: ToolSwitch | undefined; readonly here?: ToolSwitch | undefined } = {}
+): void {
   if (place.isNotes === true) {
     walking = true;
     try {
@@ -472,6 +572,11 @@ function go(place: NavigationPlace): void {
       if (workspaceStore.getSnapshot().activePane !== first) setActivePane(first);
     } else {
       raisePart(first);
+    }
+    cameBy = place.cameBy;
+    leftBy = place.leftBy;
+    if (step.here !== undefined && step.here.id === step.left?.id) {
+      activate(step.here.tool, surfaceOf(first), first, true);
     }
     // The tool's choice first: choosing it publishes its zones, and the host may scroll to them —
     // which the place's own view then replaces. A place whose tool is no longer the one open on

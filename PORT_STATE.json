@@ -6,6 +6,6 @@
     "  python3 Skills/port-from-byteripper/scripts/port_report.py --set-base <sha>"
   ],
   "sourceRepo": "https://github.com/maxshevelev/ByteRipper",
-  "baseCommit": "14934ae87495316f14f10712ddcfa4d537d1a5a5",
-  "baselineNote": "The restore window keeps its margin under the last line: a row aligned at the top did not hold its bottom inset. Read by Coder2 (GO) (2026-12-26)"
+  "baseCommit": "96fb3e507c13b2537ce7ffa325d52cf98a1e307f",
+  "baselineNote": "Back after Unlock FD's Show Descriptor opens the ME Analyzer again, and Forward the UEFI Structure: only over that step, a tool changed or closed by hand stays. A step out to the Annotations window keeps how its place was come to. Read by Coder2 (GO) (2026-12-26)"
 }

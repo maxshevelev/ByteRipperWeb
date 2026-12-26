@@ -48,15 +48,15 @@ export class NavigationHistory<Place> {
   }
 
   /**
-   * A jump is leaving `place`. Nothing is recorded when the last place recorded is this one:
-   * two jumps from the same spot are one way back.
+   * A jump is leaving `place`. When the last place recorded is this one it takes its place: two
+   * jumps from the same spot are one way back, and how it was left is the later jump's to say.
    *
    * @upstream ByteRipperApp/Navigation/NavigationHistory.swift#NavigationHistory.record
    */
   record(place: Place): void {
     this.forward = [];
     const last = this.back[this.back.length - 1];
-    if (last !== undefined && this.same(last, place)) return;
+    if (last !== undefined && this.same(last, place)) this.back.pop();
     this.back.push(place);
     if (this.back.length > NavigationHistory.capacity) {
       this.back.splice(0, this.back.length - NavigationHistory.capacity);

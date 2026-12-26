@@ -243,6 +243,7 @@ export function ToolPanel({
     // and the width come from: it is the host that took it out of the box, and
     // the panel draws the session it belongs to.
     restored: session.restored,
+    openedByHistory: session.openedByHistory,
     reveal,
     showInStructure: (offset) => showInStructure(boundPane, offset),
     // What the panel just did, in the line of the pane it is about — the same

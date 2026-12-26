@@ -104,6 +104,14 @@ export interface ToolSession {
    */
   readonly restored: ToolSessionState | undefined;
   /**
+   * Back or Forward opened it, and has put the dump where it belongs: the row the panel comes up
+   * with is not to take the dump to its zone.
+   *
+   * @web-only the panel comes up after the place is put back; upstream's does before, so what it
+   * moves is put right by the place
+   */
+  readonly openedByHistory: boolean;
+  /**
    * The panel's width in CSS pixels, which is this surface's own: a drag on a
    * panel's own splitter must not move the window's tool panel behind it.
    *
@@ -122,6 +130,7 @@ export const IDLE_SESSION: ToolSession = {
   activeIdentifier: undefined,
   boundPane: undefined,
   restored: undefined,
+  openedByHistory: false,
   width: storedWidth(),
 };
 
@@ -232,7 +241,8 @@ export const isPanelVisible = (session: ToolSession): boolean =>
 export function activate(
   identifier: string | undefined,
   surface = frontSurface(),
-  on?: PaneId
+  on?: PaneId,
+  byHistory = false
 ): void {
   const resolved =
     identifier !== undefined && toolById(identifier) !== undefined ? identifier : undefined;
@@ -261,6 +271,7 @@ export function activate(
     activeIdentifier: pane === undefined ? undefined : resolved,
     boundPane: pane,
     restored,
+    openedByHistory: byHistory,
   }));
 
   // @web-only The parsed tree is the largest thing this application holds; it is kept while any tool shows it and dropped with None.
@@ -389,7 +400,12 @@ export function selectPane(pane: PaneId): void {
   // the new pane held for this tool, if anything, is this session's.
   const restored = takeParkedToolState(activeIdentifier, pane);
   forgetSessionParkedState(pane);
-  updateSession(surface, (session) => ({ ...session, boundPane: pane, restored }));
+  updateSession(surface, (session) => ({
+    ...session,
+    boundPane: pane,
+    restored,
+    openedByHistory: false,
+  }));
 }
 
 /**

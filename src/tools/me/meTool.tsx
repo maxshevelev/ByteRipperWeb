@@ -585,9 +585,13 @@ function MeToolView({ context }: { readonly context: ToolContext }) {
 
   // The row in focus, outlined over the dump and in the minimap's gutter.
   const zones = useMemo(() => meaZones(selected), [selected]);
+  // Opened by Back or Forward, the panel comes up with its row and the dump stays where they put
+  // it, until another row is chosen.
+  const quietFocus = useRef(context.openedByHistory === true ? park?.focus : undefined);
   useEffect(() => {
-    publishZones(pane, zones);
-  }, [pane, zones]);
+    if (focus !== quietFocus.current) quietFocus.current = undefined;
+    publishZones(pane, zones, quietFocus.current !== undefined);
+  }, [pane, zones, focus]);
 
   /**
    * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAToolViewController.onSelect
