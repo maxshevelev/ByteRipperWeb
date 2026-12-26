@@ -1,4 +1,4 @@
-@source-sha f98bf396ed43fb95d0fefa40880f2e4ac7418efb716caee561b568ecb8bddb91
+@source-sha ee02c720b2a3c828f3fcbc75e71068977a26dc0c311bcfcac975747a66253175
 # Die Online-Kataloge
 
 > Vier öffentliche Kataloge, die Kennungen aus einem Dump mit Namen versehen. Ohne Zugriff auf sie ist das Programm voll funktionsfähig, zeigt die zusätzlichen Angaben aber nicht an.
@@ -21,11 +21,11 @@ Eine Zeile „AmiBoardInfo · 0x7A0000 · 0x12C0“ heißt also: *die Datei hat 
 
 ## Wie alt die Kopie ist
 
-Ein Katalog liegt im eigenen Cache des Browsers, sodass ein Arbeitsplatz ohne Netz die gestrigen Listen hat statt gar keine. Was vorliegt, wird mit dem Datum gezeigt, an dem es geholt wurde, denn gestrige Daten dürfen nie für heutige gehalten werden:
+Ein Katalog liegt im eigenen Cache des Browsers, sodass ohne Netz die zuletzt geladenen Listen verfügbar bleiben. Wie die Kopie verwendet wird, hängt von ihrem Alter ab:
 
-- Jünger als einen Tag, und es wird verwendet, ohne das Netz überhaupt zu fragen.
-- Älter, und es wird **sofort** verwendet, während die Prüfung dahinter läuft — ein Arbeitsplatz wartet nicht auf einen Namen.
-- Eine Prüfung, die nicht gelingt, behält die vorhandenen Daten und gibt an, wie alt sie sind.
+- Eine Kopie, die weniger als einen Tag alt ist, wird verwendet, ohne das Netz abzufragen.
+- Eine ältere Kopie wird **sofort** verwendet; die Prüfung läuft im Hintergrund und hält die Arbeit nicht auf.
+- Gelingt eine Prüfung nicht, bleiben die vorhandenen Daten erhalten.
 
 ## Ohne Netz
 

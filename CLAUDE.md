@@ -191,9 +191,8 @@ Third-party data:
   than that is not asked for at all, an older one is answered at once with the
   check running behind it, and a check that cannot be made keeps what is held.
   Unlike the desktop, that body, its validator and both of the rule's dates live
-  in the Cache API, so a bench without network still has yesterday's databases —
-  and the tool shows their date, so yesterday's data is never mistaken for
-  today's. A check costs no bytes only where CORS lets this code read the
+  in the Cache API, so a bench without network still has yesterday's databases.
+  A check costs no bytes only where CORS lets this code read the
   `ETag` and send `If-None-Match` (which is `api.github.com`); at
   `raw.githubusercontent.com` the `ETag` is unreadable and a script-set
   `If-None-Match` is refused by the preflight, so there the request goes out

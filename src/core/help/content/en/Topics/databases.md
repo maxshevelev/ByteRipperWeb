@@ -20,11 +20,11 @@ A row reading "AmiBoardInfo · 0x7A0000 · 0x12C0" therefore states that the fil
 
 ## How old the copy is
 
-A catalogue is kept in the browser's own cache, so a bench with no network still has yesterday's lists rather than none. What is held is shown with the date it was fetched, because yesterday's data must never be mistaken for today's:
+A catalogue is kept in the browser's own cache, so a bench with no network still has the lists it last fetched. How the copy is used depends on its age:
 
-- Younger than a day, and it is used without asking the network at all.
-- Older, and it is used **at once** while the check runs behind it — a bench never waits on a name.
-- A check that cannot be made keeps what is held, and says how old it is.
+- A copy less than a day old is used without a request to the network.
+- An older copy is used **at once**, and the check runs in the background without holding up the work.
+- If a check cannot be made, the copy held stays in use.
 
 ## Offline
 

@@ -283,8 +283,8 @@ yesterday's databases.
 - Fresher than a day: used straight from what is held; no request is made at all.
 - Older: re-checked. A body that has not changed costs one request and no bytes
   where the host allows the question (below); a new one replaces the body, and a
-  check that failed keeps the old body and the tool's header states its date —
-  `MEA.dat · 10 Sep` — so yesterday's data cannot be mistaken for today's.
+  check that failed keeps the old body. The body's date is not shown, as upstream
+  shows none (the owner's decision, 2026-12-26).
 - Marking a body stale by hand, for the bench that knows an update landed this
   morning: `markStale` — `Freshened.markStale`, and the same on the three
   repositories that hold them, `LongSoftGuidsRepository`, `CPUMicrocodes`

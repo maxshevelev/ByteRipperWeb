@@ -158,8 +158,7 @@ Every English topic is ported and then read against `ANALYSIS.md` §2 and
 - **`settings`** — settings live in this browser profile, not in a user
   account, and the language changes without a relaunch (`LOCALIZATION.md`).
 - **`databases`** — fetched from GitHub through the Cache API, a day's
-  freshness rule, yesterday's copy on a bench with no network, and the date
-  shown so yesterday's data is never mistaken for today's.
+  freshness rule, and yesterday's copy on a bench with no network.
 - **`fragments`** — the dock is here as upstream has it, but a panel cannot be
   torn off into a window; and the dock is also where the help itself sits.
 - **`bench-safety`**, **`editing`**, **`join-duplicate`** — the rules are the
