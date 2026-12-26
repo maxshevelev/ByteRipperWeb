@@ -692,5 +692,67 @@ describe("prompts and resources", () => {
   });
 });
 
+describe("another list served in the middle of a session", () => {
+  // The client is told, the call that runs goes on, and a tool left out is refused in the same
+  // words whether it was ever listed or not.
+  // @upstream Packages/AgentKit/Tests/AgentKitTests/AgentConnectionTests.swift#AgentConnectionTests.testAnotherListIsToldAndALeftOutToolIsRefusedAlike
+  // @upstream-differs no turn counts the changes, which come in their order here
+  it("is told, and a tool left out is refused alike", async () => {
+    const gate = new Gate();
+    const tool = (name: string): AgentTool =>
+      agentTool({
+        name,
+        description: name,
+        inputSchema: AgentSchema.object({}),
+        run: async () => {
+          await gate.wait();
+          return jsonAnswer({ done: name });
+        },
+      });
+    const serving = (names: string[], content?: AgentContent) =>
+      new AgentServer({
+        info,
+        tools: names.map(tool),
+        content,
+        leftOut: (name) =>
+          ["read", "publish", "never"].includes(name) ? "Not for this account." : undefined,
+      });
+    const wire = new Wire();
+    const c = new AgentConnection(serving(["read", "publish"]), wire.send);
+    c.serve(serving(["read", "publish"]));
+    expect(wire.messages).toEqual([]); // nobody has asked for a list yet
+    const ask = (id: number, method: string, params: object = {}) =>
+      c.receive(encodeUtf8(`${JSON.stringify({ jsonrpc: "2.0", id, method, params })}\n`));
+    ask(1, "tools/call", { name: "publish" });
+    c.serve(serving(["read"]));
+    ask(2, "tools/list");
+    ask(3, "tools/call", { name: "publish" });
+    ask(4, "tools/call", { name: "never" });
+    ask(5, "tools/call", { name: "nonsense" });
+    gate.release();
+    await c.waitUntilIdle();
+    const told = () =>
+      wire.messages.flatMap((one) => {
+        const method = member(one, "method");
+        return method === undefined ? [] : [method];
+      });
+    expect(told()).toEqual(["notifications/tools/list_changed"]);
+    const answers = byId(wire);
+    expect(result(answers.get(1))).toBeDefined(); // the call that ran is answered
+    const listed = member(result(answers.get(2)), "tools") as Json[];
+    expect(listed.map((one) => member(one, "name"))).toEqual(["read"]);
+    expect(member(errorOf(answers.get(3)), "message")).toBe("Not for this account.");
+    expect(errorOf(answers.get(3))).toEqual(errorOf(answers.get(4)));
+    expect(member(errorOf(answers.get(5)), "message")).toBe("Unknown tool: nonsense");
+    // With prompts and resources, before or after, their lists are asked for again too.
+    c.serve(serving(["read"], kit));
+    expect(told().slice(1)).toEqual([
+      "notifications/tools/list_changed",
+      "notifications/prompts/list_changed",
+      "notifications/resources/list_changed",
+    ]);
+  });
+});
+
 // Kept so the argument type is used where a tool reads it.
 void AgentArguments;

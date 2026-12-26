@@ -52,6 +52,13 @@ export class AgentServer {
    */
   readonly content: AgentContent | undefined;
   readonly limits: AgentLimits;
+  /**
+   * Why the tool of that name is not here, for one the host left out; undefined for a name it
+   * does not know either.
+   *
+   * @upstream Packages/AgentKit/Sources/AgentKit/AgentServer.swift#AgentServer.leftOut
+   */
+  readonly leftOut: (name: string) => string | undefined;
   private readonly byName = new Map<string, AgentTool>();
 
   /** @upstream Packages/AgentKit/Sources/AgentKit/AgentServer.swift#AgentServer.init */
@@ -61,7 +68,9 @@ export class AgentServer {
     readonly tools: readonly AgentTool[];
     readonly content?: AgentContent | undefined;
     readonly limits?: Partial<AgentLimits> | undefined;
+    readonly leftOut?: ((name: string) => string | undefined) | undefined;
   }) {
+    this.leftOut = options.leftOut ?? (() => undefined);
     this.info = options.info;
     this.instructions = options.instructions;
     this.tools = options.tools;

@@ -1,0 +1,21 @@
+{
+  "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+  },
+  "description": "Returns an initialized ME region to its factory state from the dump alone, as the ME Analyzer's Clear ME does, as one undo step: the data the engine wrote for one PCH is removed, the firmware and the OEM settings are kept, and the engine creates its data again on the first boot. For CSME 11 to 16, 18 and 19. Use it only when the person asked for a clean ME region, for a board whose PCH was replaced for example. The answer names the `areas` that changed and `warnings`: tell the person every one of them before the chip is programmed, and that the original dump has to be kept. On CSME 11 to 14 files 6 and 7 of the MFS stay, as in a factory image. Refused, with the reason and nothing written, when the region is already clean, when the OEM settings are no longer in it, when `intel.cfg` is another version's, for other generations, and without the person's permission to edit.",
+  "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "document": {
+        "description": "The document's id from `documents`. Default: the focused one.",
+        "type": "string"
+      }
+    },
+    "type": "object"
+  },
+  "name": "me_clear",
+  "title": "Clear the ME region"
+}

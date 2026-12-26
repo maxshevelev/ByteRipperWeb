@@ -1497,7 +1497,7 @@ export class CodeReadings {
         body.unpublished_writes = state.unpublished;
         if (state.unpublished) {
           body.unpublished_note =
-            "This answer is the last publish; the writes since are not in it. `ghidra_function` reads the live C.";
+            "This answer is the last publish; the writes since are not in it.";
         }
       } else {
         body.live = false;

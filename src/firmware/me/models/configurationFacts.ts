@@ -42,8 +42,9 @@ export interface ConfigurationFile {
    */
   readonly alias: string;
   /**
-   * The build's copy. Undefined where the image has no such partition, the partition no
-   * such record, or the record is shorter than the map's first field.
+   * The build's copy: the OEM Configuration (FITC) partition's record of the file, or on CSME 11 to
+   * 14 the one in the volume's file 7 (fitc.cfg) or 6 (intel.cfg). Undefined where the image has
+   * neither, or the record is shorter than the map's first field.
    *
    * @upstream Packages/MEFirmware/Sources/MEFirmware/Models/FirmwareAnalysis.swift#ConfigurationFile.fitc
    */

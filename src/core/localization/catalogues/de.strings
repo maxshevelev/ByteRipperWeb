@@ -2629,3 +2629,36 @@
 
 /* G147, the web's own words (web-only): Save as Project with a tab not reopened yet. */
 "The unsaved content of “%2$@” is missing. It belongs to the tab not yet reopened: %1$@." = "Der ungesicherte Inhalt von „%2$@“ fehlt. Er gehört zu dem Tab, der noch nicht wieder geöffnet ist: %1$@.";
+
+/* The ME Analyzer's Clear ME (U17); copied word for word from upstream. */
+"Clear ME" = "Clear ME";
+"Clear the ME region?" = "ME-Region bereinigen?";
+"Return the ME region to its factory state" = "ME-Region in den Werkszustand zurücksetzen";
+"Working out the changes…" = "Änderungen werden ermittelt…";
+"Read the ME region" = "ME-Region lesen";
+"Load the EFS layout table" = "EFS-Belegungstabelle laden";
+"Check the firmware version and the file system" = "Firmware-Version und Dateisystem prüfen";
+"Erase the board's data outside the file system" = "Daten der Platine außerhalb des Dateisystems löschen";
+"Rebuild the MFS volume" = "MFS-Volume neu aufbauen";
+"Rebuild the EFS volume" = "EFS-Volume neu aufbauen";
+"Compare with the original" = "Mit dem Original vergleichen";
+"Areas that change: %1$@." = "Geänderte Bereiche: %1$@.";
+"The firmware and the OEM settings are kept." = "Firmware und OEM-Einstellungen bleiben erhalten.";
+"The first boot closes End of Manufacturing. This cannot be undone." = "Der erste Start schließt End of Manufacturing. Das lässt sich nicht rückgängig machen.";
+"The first boot may close End of Manufacturing. This cannot be undone." = "Der erste Start schließt möglicherweise End of Manufacturing. Das lässt sich nicht rückgängig machen.";
+"The fTPM keys are lost: BitLocker will ask for its recovery key." = "Die fTPM-Schlüssel gehen verloren: BitLocker fragt nach dem Wiederherstellungsschlüssel.";
+"CSME %1$@: not compared with a factory image." = "CSME %1$@: nicht mit einem Werksimage verglichen.";
+"ME Region Cleaned" = "ME-Region bereinigt";
+"The ME region was not changed" = "Die ME-Region wurde nicht geändert";
+"The file was changed in the meantime. Try again." = "Die Datei wurde inzwischen geändert. Versuchen Sie es erneut.";
+"No readable MFS file system was found in the ME region." = "In der ME-Region wurde kein lesbares MFS-Dateisystem gefunden.";
+"Cleaning is not supported for this firmware (version %1$@). It is available for CSME 11 to 16, 18 and 19." = "Das Bereinigen dieser Firmware (Version %1$@) wird nicht unterstützt. Es ist für CSME 11 bis 16, 18 und 19 verfügbar.";
+"The version of the ME firmware could not be read." = "Die Version der ME-Firmware ließ sich nicht lesen.";
+"The region is already clean: it holds no data of a board." = "Die Region ist bereits sauber: Sie enthält keine Daten einer Platine.";
+"The MFS file system is damaged: the configuration files cannot be read whole. Use a clean ME region of the same version." = "Das MFS-Dateisystem ist beschädigt: Die Konfigurationsdateien sind nicht vollständig lesbar. Verwenden Sie eine saubere ME-Region derselben Version.";
+"The OEM settings (file 7, fitc.cfg) are no longer in the file system. Cleaning would lose them. Use a clean ME region of the same version and Flash Image Tool." = "Die OEM-Einstellungen (Datei 7, fitc.cfg) sind im Dateisystem nicht mehr vorhanden und gingen beim Bereinigen verloren. Verwenden Sie eine saubere ME-Region derselben Version und Flash Image Tool.";
+"File 6 (intel.cfg) belongs to another version of the firmware, as it does after an ME update. Use a clean ME region of the same version and Flash Image Tool." = "Datei 6 (intel.cfg) gehört zu einer anderen Firmware-Version, wie es nach einem ME-Update vorkommt. Verwenden Sie eine saubere ME-Region derselben Version und Flash Image Tool.";
+"The layout of the EFS volume is not known. The table is downloaded: check the internet connection and try again." = "Die Anordnung der Dateien im EFS-Volume ist nicht bekannt. Die Tabelle wird aus dem Internet geladen: Prüfen Sie die Verbindung und versuchen Sie es erneut.";
+"The EFS volume is damaged. Use a clean ME region of the same version." = "Das EFS-Volume ist beschädigt. Verwenden Sie eine saubere ME-Region derselben Version.";
+"This variant of CSME %1$@ is laid out differently from those the cleaning is known for." = "Diese Variante von CSME %1$@ ist anders aufgebaut als die, für die das Bereinigen geprüft ist.";
+"Could not read the file: %1$@" = "Die Datei ließ sich nicht lesen: %1$@";

@@ -91,6 +91,13 @@ export interface Hello {
   readonly epoch: string;
   /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ServedStoreProtocol.swift#ServedStoreProtocol.Hello.seq */
   readonly seq: number;
+  /**
+   * What the account's level gives an agent, in the server's word (`AgentToolsLevel`). Undefined
+   * from a server that predates it.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ServedStoreProtocol.swift#ServedStoreProtocol.Hello.agentTools
+   */
+  readonly agentTools?: string | undefined;
 }
 
 /**
@@ -236,6 +243,12 @@ export interface Changes {
    * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ServedStoreProtocol.swift#ServedStoreProtocol.Changes.catalogue
    */
   readonly catalogue?: boolean | undefined;
+  /**
+   * As in `Hello`: the level as it is at this request. Undefined changes nothing.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ServedStoreProtocol.swift#ServedStoreProtocol.Changes.agentTools
+   */
+  readonly agentTools?: string | undefined;
 }
 
 /**
@@ -279,6 +292,7 @@ export const ServedStoreProtocol = {
         store: c.decode("store", readString),
         epoch: c.decode("epoch", readString),
         seq: c.decode("seq", readInt),
+        agentTools: c.decodeIfPresent("agent_tools", readString),
       };
     }) as Read<Hello>,
     encode: (hello: Hello): Encoded => ({
@@ -286,6 +300,7 @@ export const ServedStoreProtocol = {
       store: hello.store,
       epoch: hello.epoch,
       seq: hello.seq,
+      agent_tools: hello.agentTools,
     }),
   },
 
@@ -352,6 +367,7 @@ export const ServedStoreProtocol = {
         guids: c.decodeIfPresent("guids", readBool),
         registers: c.decodeIfPresent("registers", strings),
         catalogue: c.decodeIfPresent("catalogue", readBool),
+        agentTools: c.decodeIfPresent("agent_tools", readString),
       };
     }) as Read<Changes>,
   },

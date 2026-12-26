@@ -126,7 +126,8 @@
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolValueToneStyle.swift#ToolValueTone.color": "n/a — a browser draws a tone from the stylesheet: the colour is a CSS custom property, the weight and the monospaced digits are the rule on the value, and the tick is the detail's own element",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolValueToneStyle.swift#ToolValueTone.draw": "n/a — a browser draws a tone from the stylesheet: the colour is a CSS custom property, the weight and the monospaced digits are the rule on the value, and the tick is the detail's own element",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolValueToneStyle.swift#ToolValueTone.font": "n/a — a browser draws a tone from the stylesheet: the colour is a CSS custom property, the weight and the monospaced digits are the rule on the value, and the tick is the detail's own element",
-    "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testAReusedRowsInfoFollowsTheZoom": "n/a — the (i) is sized in `em` of the panels' type (`.tool-panel-info-button`), so the browser lays it out again; there is no reused view to repaint"
+    "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testAReusedRowsInfoFollowsTheZoom": "n/a — the (i) is sized in `em` of the panels' type (`.tool-panel-info-button`), so the browser lays it out again; there is no reused view to repaint",
+    "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolBadgeButton.swift#ToolBadgeButton.intrinsicContentSize": "n/a — the browser's layout measures the button"
   },
   "files": {
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolModule.swift": "src/tools/toolModule.ts",
@@ -186,6 +187,7 @@
     ],
     "Packages/ToolModuleKit/Sources/ToolModuleKit/CodeReadinessDisplay.swift": "src/tools/codeReadinessDisplay.ts",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolAgentAction.swift": "src/tools/toolAgent.ts",
-    "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolValueToneStyle.swift": "src/ui/toolPanel/ToolDetail.tsx"
+    "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolValueToneStyle.swift": "src/ui/toolPanel/ToolDetail.tsx",
+    "Sources/ToolModuleKit/ToolBadgeButton.swift": "src/ui/toolPanel/ToolBadge.tsx"
   }
 }

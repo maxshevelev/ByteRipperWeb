@@ -2,22 +2,32 @@ import { currentCatalogue, L, LocalizedText } from "@/core/localization/localiza
 import { type MaskedPattern, maskedToWire } from "@/core/search/maskedSearch";
 import type { OperationSpan } from "@/core/session/sessionProtocol";
 import type { FITReport } from "@/firmware/fit/fitTable";
+import type { CleaningStage } from "@/firmware/me/cleaning/meRegionCleaner";
 import type { EFSVolume, MFSVolume } from "@/firmware/me/models/fileSystemFacts";
 import type { DellSetupCatalogue } from "@/firmware/uefi/dellSetupForms";
 import type { DMIStore } from "@/firmware/uefi/dmiStore";
 import { IMAGE_LAYOUT, type UEFIRootLayout } from "@/firmware/uefi/rootLayout";
 import type { RebuildCaution, RebuildTarget } from "@/firmware/uefi/uefiRebuild";
+import { fileTableStore, loadFileTable } from "@/state/fileTableStore";
+import { settled } from "@/state/meData";
 import { discardParkedStateFor } from "@/state/parkedToolState";
 import { languageStore } from "@/state/settingsStore";
 import { createStore } from "@/state/store";
-import { applyTransaction } from "@/state/toolEdits";
+import {
+  applyTransaction,
+  type ContentStamp,
+  contentIsStill,
+  contentStamp,
+} from "@/state/toolEdits";
 import { type PaneId, paneState } from "@/state/workspaceStore";
 import { ConfigRecordPaths } from "@/tools/configRecordPaths";
 import { changeOfOperations, mergedWith, type ToolContentChange } from "@/tools/contentChange";
 import type { DependencyOutline } from "@/tools/dependencyOutline";
 import { EFSFileNames } from "@/tools/efsFileNames";
+import { type CleaningStep, needsLayoutTable } from "@/tools/me/meaCleaning";
 import { type MeData, type MeReading, readMe, textsFor } from "@/tools/meReads";
 import { MFSFileNames } from "@/tools/mfsFileNames";
+import type { ToolTransaction } from "@/tools/toolTransaction";
 import type { ChecksumField } from "@/tools/uefi/uefiChecksumCheck";
 import type { CodeImageModule } from "@/tools/uefi/uefiCodeOpening";
 import { dvarSettingsFromWire } from "@/workers/dvarWire";
@@ -37,8 +47,13 @@ import type {
   MeAnalyzeResponse,
   MeChecksumsRequest,
   MeChecksumsResponse,
+  MeCleanRequest,
+  MeCleanResponse,
+  MeCleanStageResponse,
   MeFileNamesRequest,
   MeFileNamesResponse,
+  MeIsCleanRequest,
+  MeIsCleanResponse,
   MeWorkerRequest,
   MeWorkerResponse,
   WireDiagnostic,
@@ -243,7 +258,9 @@ function askMeWorker(
     | Omit<MeAnalyzeRequest, "id">
     | Omit<MeChecksumsRequest, "id">
     | Omit<MeFileNamesRequest, "id">
-): void {
+    | Omit<MeCleanRequest, "id">
+    | Omit<MeIsCleanRequest, "id">
+): number {
   const held = ensureMeWorker(pane);
   const content = workers[pane]?.content;
   if (content !== undefined && content !== held.content) {
@@ -253,11 +270,22 @@ function askMeWorker(
   meJob += 1;
   held.latest.set(request.kind, meJob);
   held.worker.postMessage({ ...request, id: meJob as JobId } as MeWorkerRequest);
+  return meJob;
 }
 
 /** What the ME worker found, taken up when it answers the latest ask of its kind. */
 function meAnswered(pane: PaneId, held: PaneMeWorker, response: MeWorkerResponse): void {
-  if (meWorkers[pane] !== held || held.latest.get(response.kind) !== response.id) return;
+  if (meWorkers[pane] !== held) return;
+  // Asked by the panel and by an agent at once: each is answered by its own job.
+  if (
+    response.kind === "meCleanStage" ||
+    response.kind === "meClean" ||
+    response.kind === "meIsClean"
+  ) {
+    cleaningAsks.get(response.id)?.answered(response);
+    return;
+  }
+  if (held.latest.get(response.kind) !== response.id) return;
   switch (response.kind) {
     case "meAnalyze": {
       meWaiters.get(pane)?.(response);
@@ -604,6 +632,7 @@ function dropAsks(pane: PaneId, failure?: { readonly id: number; readonly proble
   checksumWaiters.delete(pane);
   meFileNamesWaiters.get(pane)?.(undefined);
   meFileNamesWaiters.delete(pane);
+  settleCleaningAsks(pane);
   settleReaches(pane);
   // A module's dependency expression was looked for in the tree being replaced.
   settleDependencyAsks(pane);
@@ -1943,6 +1972,116 @@ export function fileNamesPaneMe(
   return promise;
 }
 
+/**
+ * The asks about the region's factory state under way, by job. An ask is answered with nothing when
+ * the image it was about is replaced.
+ */
+const cleaningAsks = new Map<
+  number,
+  {
+    readonly pane: PaneId;
+    readonly answered: (
+      response: MeCleanStageResponse | MeCleanResponse | MeIsCleanResponse | undefined
+    ) => void;
+  }
+>();
+
+/** Answers the pane's asks about the factory state with nothing: its worker or its image went. */
+function settleCleaningAsks(pane: PaneId): void {
+  for (const ask of [...cleaningAsks.values()]) if (ask.pane === pane) ask.answered(undefined);
+}
+
+/**
+ * One ask about the region's factory state, over the pane's bytes as they are now: an edit still
+ * waiting out its delay is handed over first.
+ */
+async function askAboutCleaning(
+  pane: PaneId,
+  request: Omit<MeCleanRequest, "id"> | Omit<MeIsCleanRequest, "id">,
+  stage: (stage: CleaningStage) => void = () => {}
+): Promise<MeCleanResponse | MeIsCleanResponse | undefined> {
+  await settleFirmwareChanges(pane);
+  if (workers[pane]?.content === undefined) return undefined;
+  return new Promise((resolve) => {
+    const job = askMeWorker(pane, request);
+    cleaningAsks.set(job, {
+      pane,
+      answered: (response) => {
+        if (response?.kind === "meCleanStage") {
+          stage(response.stage);
+          return;
+        }
+        cleaningAsks.delete(job);
+        resolve(response);
+      },
+    });
+  });
+}
+
+/**
+ * The pane's ME region in its factory state, as the writes that bring it there: nothing is written.
+ * `major` is the analysis's version of the firmware. Nothing when the file changed meanwhile: the
+ * writes would be of other bytes.
+ *
+ * @upstream Modules/MEATool/Sources/MEATool/MEACleaning.swift#MEACleaning.plan
+ * @upstream-differs worked out in the ME worker, which reads the region as it begins: the table is
+ *   loaded before that rather than after it, and the steps are told in upstream's order
+ */
+export async function planPaneMeCleaning(
+  pane: PaneId,
+  major: number,
+  progress: (step: CleaningStep) => void
+): Promise<(MeCleanResponse & { readonly over: ContentStamp }) | undefined> {
+  const over = contentStamp(pane);
+  if (over === undefined) return undefined;
+  progress("reading");
+  let fileTableText: string | undefined;
+  if (needsLayoutTable(major)) {
+    progress("layoutTable");
+    fileTableText = (await settled(fileTableStore, () => loadFileTable())).body?.text;
+  }
+  const response = await askAboutCleaning(pane, { kind: "meClean", fileTableText }, progress);
+  if (response?.kind !== "meClean" || !contentIsStill(pane, over)) return undefined;
+  return { ...response, over };
+}
+
+/** A cleaning's writes and the content they were worked out for. */
+export interface MeCleaningPlan {
+  readonly writes: ToolTransaction["writes"];
+  readonly over: ContentStamp;
+}
+
+/**
+ * Writes a planned cleaning as one step to undo. Answers why nothing was written, or nothing.
+ *
+ * The bytes were worked out for the content as it was: over anything else they would be a mixture
+ * of two files.
+ *
+ * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolModule.swift#MEAToolSession.finishCleaning
+ */
+export async function applyPaneMeCleaning(
+  pane: PaneId,
+  plan: MeCleaningPlan
+): Promise<string | undefined> {
+  if (!contentIsStill(pane, plan.over)) {
+    return L("The file was changed in the meantime. Try again.");
+  }
+  const transaction = { name: L("Clear ME"), writes: plan.writes };
+  const problem = await applyTransaction(pane, transaction, plan.over);
+  return problem === undefined ? undefined : L("Could not write: %1$@", problem);
+}
+
+/**
+ * Whether the pane's ME region holds nothing of a board. Nothing when the image was replaced
+ * before the answer.
+ *
+ * @upstream Modules/MEATool/Sources/MEATool/MEACleaning.swift#MEACleaning.isClean
+ */
+export async function isPaneMeClean(pane: PaneId): Promise<boolean | undefined> {
+  const response = await askAboutCleaning(pane, { kind: "meIsClean" });
+  return response?.kind === "meIsClean" ? response.isClean : undefined;
+}
+
 /** Who is waiting for an analysis's names, by pane. */
 const meFileNamesWaiters = new Map<PaneId, (response: MeFileNamesResponse | undefined) => void>();
 
@@ -2152,6 +2291,7 @@ export function closeFirmware(pane: PaneId): void {
   // The worker is gone: whatever was asked of it is answered now, or never.
   settleDependencyAsks(pane);
   settleSpaceBytesAsks(pane);
+  settleCleaningAsks(pane);
   settleReaches(pane);
   for (const [id, ask] of agentAsks) {
     if (ask.pane !== pane) continue;

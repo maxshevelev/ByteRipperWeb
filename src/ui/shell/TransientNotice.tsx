@@ -2,7 +2,7 @@ import { L, localized } from "@/core/localization/localization";
 import { type Notice, type NoticeGlyph, noticeStore } from "@/state/noticeStore";
 import { useStore } from "@/state/useStore";
 import { LinkShapes } from "@/ui/pane/linkGlyphs";
-import { CameraShapes, CopyDocumentShapes } from "@/ui/shell/copyGlyphs";
+import { CameraShapes, CopyDocumentShapes, EraserShapes } from "@/ui/shell/copyGlyphs";
 
 /**
  * The glyph on a plate that has something to read: the sign over the lines.
@@ -30,6 +30,7 @@ const GLYPH_LABEL: () => Record<NoticeGlyph, string> = localized(() => ({
   addedToFavorites: L("Added to Favorites"),
   copySummary: L("Summary Copied"),
   copyScreenshot: L("Screenshot Copied"),
+  cleaned: L("ME Region Cleaned"),
   linkCopied: L("Link Copied"),
   warning: L("Selection too long to search for"),
 }));
@@ -128,7 +129,7 @@ function Plate({ notice, leaving }: { readonly notice: Notice; readonly leaving:
  * @upstream-differs inline SVG in place of named system symbols, so there is no fallback to choose
  */
 function Glyph({ glyph, size }: { readonly glyph: NoticeGlyph; readonly size: number }) {
-  const copy = glyph === "copySummary" || glyph === "copyScreenshot";
+  const copy = glyph === "copySummary" || glyph === "copyScreenshot" || glyph === "cleaned";
   if (glyph === "linkCopied") {
     // The chain the part's link wears, on its own 12-unit box.
     return (
@@ -166,6 +167,8 @@ function Glyph({ glyph, size }: { readonly glyph: NoticeGlyph; readonly size: nu
         <CopyDocumentShapes />
       ) : glyph === "copyScreenshot" ? (
         <CameraShapes />
+      ) : glyph === "cleaned" ? (
+        <EraserShapes />
       ) : glyph === "addedToFavorites" ? (
         <path
           d="M12 3.2l2.7 5.5 6 .9-4.35 4.25 1.03 6-5.38-2.83-5.38 2.83 1.03-6L3.3 9.6l6-.9z"

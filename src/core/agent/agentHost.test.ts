@@ -55,6 +55,50 @@ describe("AgentHost.serve", () => {
     expect(toolNames(written.find((one) => (one as { id?: number }).id === 2))).toEqual(["echo"]);
   });
 
+  // The account's level changes: the tools appear and go in the session that is open, the pages'
+  // and the service's own alike, before any page has described its own too.
+  // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheAgentsToolsFollowTheAccountsLevel
+  it("lists the tools of the code by the account's level, as it changes", async () => {
+    const named = (name: string): AgentTool => ({ ...echo, name });
+    const core = shellService(
+      { call: () => undefined, cancel: () => undefined },
+      () => undefined,
+      [named("ghidra_publish"), named("ghidra_issues")],
+      info,
+      undefined,
+      { kind: "unknown" }
+    );
+    const written: Json[] = [];
+    core.host.adopt(1, (line) => written.push(parseJson(decodeUtf8(line).trimEnd())));
+    let id = 0;
+    const ask = async (method: string, params?: Json): Promise<Json | undefined> => {
+      id += 1;
+      const message = { jsonrpc: "2.0", id, method, ...(params === undefined ? {} : { params }) };
+      core.host.receive(1, encodeUtf8(`${jsonText(message as Json)}\n`));
+      for (let turn = 0; turn < 20; turn++) await Promise.resolve();
+      return written.find((one) => (one as { id?: number }).id === id);
+    };
+    const list = async () => toolNames(await ask("tools/list"));
+    await ask("initialize", (initialize as { params: Json }).params);
+    expect(await list()).toEqual([]);
+    core.offer({
+      info,
+      instructions: "",
+      tools: [describeTool(named("documents")), describeTool(named("code_query"))],
+    });
+    expect(await list()).toEqual(["documents"]);
+    core.setAccess({ kind: "told", tools: "reading" });
+    expect(await list()).toEqual(["documents", "code_query", "ghidra_issues"]);
+    const refused = await ask("tools/call", { name: "ghidra_publish", arguments: {} });
+    expect(jsonText(refused as Json)).toContain("ghidra_publish is not available: the account");
+    core.setAccess({ kind: "told", tools: "review" });
+    expect(await list()).toEqual(["documents", "code_query", "ghidra_publish", "ghidra_issues"]);
+    expect(listChanged(written)).toHaveLength(3);
+    // The same level again is no change.
+    core.setAccess({ kind: "told", tools: "review" });
+    expect(listChanged(written)).toHaveLength(3);
+  });
+
   it("does not tell a client again when the same tools are offered again", () => {
     const { host, written, say } = adopted();
     say(initialize);

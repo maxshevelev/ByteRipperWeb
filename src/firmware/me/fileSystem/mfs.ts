@@ -42,21 +42,21 @@ import type {
  */
 export const MFS_PAGE_SIZE = 0x2000;
 /** @upstream Packages/MEFirmware/Sources/MEFirmware/FileSystem/MFS.swift#MFSParser.pageHeaderSize */
-const PAGE_HEADER_SIZE = 0x12;
+export const PAGE_HEADER_SIZE = 0x12;
 /** @upstream Packages/MEFirmware/Sources/MEFirmware/FileSystem/MFS.swift#MFSParser.chunkAllSize */
-const CHUNK_ALL_SIZE = 0x42;
+export const CHUNK_ALL_SIZE = 0x42;
 /** @upstream Packages/MEFirmware/Sources/MEFirmware/FileSystem/MFS.swift#MFSParser.chunkRawSize */
-const CHUNK_RAW_SIZE = 0x40;
+export const CHUNK_RAW_SIZE = 0x40;
 /** @upstream Packages/MEFirmware/Sources/MEFirmware/FileSystem/MFS.swift#MFSParser.systemIndexSize */
 const SYSTEM_INDEX_SIZE = 2;
 /** @upstream Packages/MEFirmware/Sources/MEFirmware/FileSystem/MFS.swift#MFSParser.dataIndexSize */
 const DATA_INDEX_SIZE = 1;
 /** @upstream Packages/MEFirmware/Sources/MEFirmware/FileSystem/MFS.swift#MFSParser.volumeHeaderSize */
-const VOLUME_HEADER_SIZE = 0xe;
+export const MFS_VOLUME_HEADER_SIZE = 0xe;
 /** @upstream Packages/MEFirmware/Sources/MEFirmware/FileSystem/MFS.swift#MFSParser.pageTag */
-const PAGE_TAG = 0xaa55_7887;
+export const MFS_PAGE_TAG = 0xaa55_7887;
 /** @upstream Packages/MEFirmware/Sources/MEFirmware/FileSystem/MFS.swift#MFSParser.volumeTag */
-const VOLUME_TAG = 0x724f_6201;
+export const MFS_VOLUME_TAG = 0x724f_6201;
 
 /**
  * One present low-level file: the raw bytes of its FAT chain.
@@ -222,7 +222,7 @@ export function parseMfs(
     const base = page * MFS_PAGE_SIZE;
     const firstChunk = le16(buffer, base + 0x0e);
     const pageNumber = le32(buffer, base + 0x04);
-    if (le32(buffer, base) !== PAGE_TAG) {
+    if (le32(buffer, base) !== MFS_PAGE_TAG) {
       // An erased page has an all-FF header; anything else claiming to be a System page
       // with a plausible number is a candidate.
       if (
@@ -282,11 +282,11 @@ export function parseMfs(
   const volumeSignatureOf = (chunk: Uint8Array | undefined) =>
     chunk === undefined || chunk.length < 4 ? 0 : le32(chunk, 0);
   let { assembled: chunks, offsets: chunkOffsets } = assembleSystemChunks(systemPages);
-  if (volumeSignatureOf(chunks.get(0)) !== VOLUME_TAG && untaggedSystemPages.length > 0) {
+  if (volumeSignatureOf(chunks.get(0)) !== MFS_VOLUME_TAG && untaggedSystemPages.length > 0) {
     // The untagged pages go first so a tagged page still wins a chunk that both hold;
     // the point is the chunk only they carry.
     const spare = assembleSystemChunks([...untaggedSystemPages, ...systemPages]);
-    if (volumeSignatureOf(spare.assembled.get(0)) === VOLUME_TAG) {
+    if (volumeSignatureOf(spare.assembled.get(0)) === MFS_VOLUME_TAG) {
       chunks = spare.assembled;
       chunkOffsets = spare.offsets;
       systemPages = [...untaggedSystemPages, ...systemPages];
@@ -338,8 +338,8 @@ export function parseMfs(
   };
 
   const volume = chunks.get(0);
-  if (volume === undefined || volume.length < VOLUME_HEADER_SIZE) return info;
-  info.volumeSignatureValid = le32(volume, 0) === VOLUME_TAG;
+  if (volume === undefined || volume.length < MFS_VOLUME_HEADER_SIZE) return info;
+  info.volumeSignatureValid = le32(volume, 0) === MFS_VOLUME_TAG;
   if (!info.volumeSignatureValid) return info;
 
   info.ftblDictionary = volume[4] ?? 0;
@@ -353,10 +353,13 @@ export function parseMfs(
   info.volumeSize = le32(volume, 8);
   info.fileRecordCount = le16(volume, 12);
 
-  if (info.fileRecordCount > 0 && VOLUME_HEADER_SIZE + info.fileRecordCount * 2 <= systemAreaSize) {
+  if (
+    info.fileRecordCount > 0 &&
+    MFS_VOLUME_HEADER_SIZE + info.fileRecordCount * 2 <= systemAreaSize
+  ) {
     let used = 0;
     for (let record = 0; record < info.fileRecordCount; record++) {
-      const value = readArea(VOLUME_HEADER_SIZE + record * 2);
+      const value = readArea(MFS_VOLUME_HEADER_SIZE + record * 2);
       if (value !== 0x0000 && value !== 0xfffe && value !== 0xffff) used++;
     }
     info.usedFileCount = used;
@@ -370,7 +373,7 @@ export function parseMfs(
     const reachableChunks = dataPageEstimate * dataChunkCount;
     const fatValue = (slot: number) => {
       if (slot < 0) return 0;
-      const areaOffset = VOLUME_HEADER_SIZE + slot * 2;
+      const areaOffset = MFS_VOLUME_HEADER_SIZE + slot * 2;
       return areaOffset + 2 > systemAreaSize ? 0 : readArea(areaOffset);
     };
     let intact = true;

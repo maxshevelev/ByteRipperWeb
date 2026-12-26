@@ -386,7 +386,9 @@ export function CodeAnalysisTab() {
   // `refresh` runs on `viewWillAppear` and on `CodeAnalysisLocation.didChange`. Its runs after
   // Connect and after the token's removal are these too: here the state they lead to comes from
   // the shell after them, not at once.
-  const refreshKey = `${stateKey(status?.state)}|${status?.doubtful === true}`;
+  // And when the account's level changes: it can while the connection stays.
+  // @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.accessObserver
+  const refreshKey = `${stateKey(status?.state)}|${status?.doubtful === true}|${JSON.stringify(status?.agentAccess)}`;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the key stands for the state
   useEffect(() => {
     checkReviewAgents(codeAnalysisStore.getSnapshot().status?.state);

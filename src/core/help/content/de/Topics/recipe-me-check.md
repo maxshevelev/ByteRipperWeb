@@ -1,4 +1,4 @@
-@source-sha d853de155b1eac7dc7daf38cb455ee9a5e08e38ba27d65923755f9fc4caae783
+@source-sha db259612336c7c5d6580a208f29a5a5b6ab685993359df9f3055eb473de9f7f5
 # Den ME-Bericht lesen
 
 > Was die Registerkarten des ME Analyzer enthalten und wie die einzelnen Zeilen der Übersicht zu lesen sind.
@@ -107,7 +107,9 @@ Eine Region im Zustand **Initialized** enthält mehr als die Einstellungen, die 
 Eine initialisierte Region auf eine andere Platine zu übertragen, ist deshalb an sich nicht korrekt. Es gelten zwei Einschränkungen, die voneinander unabhängig sind:
 
 - **Die Daten sind an einen Baustein gebunden.** Eine vollständig und unverändert übertragene Region bleibt die Region eines fremden Chipsatzes: Ein anderer Chipsatz leitet andere Schlüssel ab und nimmt die geschützten Dateien nicht an. Ein gleiches Platinenmodell und ein gleiches Chipsatzmodell ändern daran nichts — das Geheimnis ist für den einzelnen Baustein eindeutig, nicht für das Modell.
-- **Eine Bearbeitung wird gesondert erkannt.** Die Engine prüft die Integrität vor dem Start, weshalb eine an Ort und Stelle geänderte Region zurückgewiesen wird, gleich wem sie gehört.
+- **Eine Bearbeitung wird gesondert erkannt.** Die Engine prüft ihren Code und ihre geschützten Dateien, bevor sie sie verwendet; nach einer Änderung an Ort und Stelle weist sie beides zurück, gleich wem die Region gehört.
+
+Die gebundenen Daten lassen sich entfernen: Die Region kehrt in den Werkszustand zurück, und der neue Chipsatz legt beim ersten Einschalten eigene Daten an. Siehe [[topic:tool-me|ME Analyzer]], Abschnitt „Region bereinigen“.
 
 Der in der Zeile gemeldete Zustand ist die Tatsache, die das Werkzeug feststellt. Was eine Platine mit einer fremden Region tut, ist es nicht: Ein einheitliches Ergebnis gibt es nicht, und es hängt von der Chipsatzgeneration, von der jeweiligen Platine und von ihrer Systemkonfiguration ab. Die Reparaturgemeinschaft berichtet von einem langsamen Einschalten, von einzelnen Funktionen, die danach nicht arbeiten, von einem Neustart nach fester Zeit und auf aktuellen Chipsätzen von gar keinem Einschalten mehr.
 
@@ -115,7 +117,7 @@ Eine Region im Zustand **Unconfigured** aus dem Update-Paket des Herstellers ent
 
 Intels **Flash Image Tool** aus dem CSME-Paket für Hersteller ist das Werkzeug, mit dem aus einem Firmware-Image und einer Konfigurationsdatei eine konfigurierte Region erzeugt wird. Es wird hier genannt, weil die Zeile **Flash Image Tool** seine Version meldet und das von ihm geschriebene Modul `fitc.cfg` eines der oben genannten Merkmale ist. Mit der [[term:fit|Firmware Interface Table]], die das Werkzeug [[topic:tool-fit|FIT-Tabelle]] liest, hat es trotz der gleichlautenden Abkürzung nichts zu tun.
 
-! ByteRipper baut keine ME-Regionen, konfiguriert sie nicht und schreibt nichts auf eine Platine. Das Programm meldet, was die Region in der geöffneten Datei enthält.
+! ByteRipper baut keine ME-Regionen, konfiguriert sie nicht und schreibt nichts auf eine Platine. Das Programm meldet, was die Region in der geöffneten Datei enthält, und kann daraus die Daten der Platine entfernen, von der sie ausgelesen wurde.
 
 ## Die Registerkarte „Vollständige Angaben“
 

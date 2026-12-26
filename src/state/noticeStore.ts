@@ -37,6 +37,8 @@ export type NoticeGlyph =
   | "copySummary"
   /** And as a picture: the Copy Screenshot button's. */
   | "copyScreenshot"
+  /** The ME region was returned to its factory state: Clear ME's. */
+  | "cleaned"
   /** A help page's address went to the clipboard: a link's sign (G65). */
   | "linkCopied"
   /**

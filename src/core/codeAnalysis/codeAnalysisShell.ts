@@ -1,3 +1,4 @@
+import { type AgentAccess, offersKit } from "@/core/agent/agentAccess";
 import type { AgentContent } from "@/core/agent/agentContent";
 import type { AgentTool } from "@/core/agent/agentTool";
 import { agentIndexWords, RefusalForms } from "@/core/codeAnalysis/agentIndexWords";
@@ -177,6 +178,8 @@ export interface CodeAnalysisStatus {
   readonly serverHasNoHeartbeat: boolean;
   /** Whether a mirror is there to read — the root, never its path. */
   readonly hasMirror: boolean;
+  /** Which of the tools of the code an agent is given (`CodeAnalysisLocation.agentAccess`). */
+  readonly agentAccess: AgentAccess;
 }
 
 /**
@@ -413,6 +416,8 @@ export interface CodeAnalysisShellListener {
   readonly changed?: (modules: readonly string[] | undefined) => void;
   /** The server's catalogue may have changed: the Analysis Server tab reads it again. */
   readonly catalogue?: () => void;
+  /** What an agent is given of the tools of the code changed: the agent service lists by it. */
+  readonly access?: (access: AgentAccess) => void;
 }
 
 /** The client as the shell holds it. @web-only */
@@ -454,6 +459,8 @@ export interface CodeAnalysisShell {
    * @web-only the seam the service is handed it by
    */
   agentContent(mac: () => string): AgentContent | undefined;
+  /** Which of the tools of the code an agent is given now. */
+  agentAccess(): AgentAccess;
   subscribe(listener: CodeAnalysisShellListener): () => void;
   close(): void;
 }
@@ -817,6 +824,7 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
     doubtful: location.isServerDoubtful,
     serverHasNoHeartbeat: location.serverHasNoHeartbeat,
     hasMirror: location.root !== undefined,
+    agentAccess: location.agentAccess,
   });
 
   const settings = async (): Promise<CodeAnalysisShownSettings> => ({
@@ -840,7 +848,8 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
     if (disk === undefined) return undefined;
     reviewKit ??= new ReviewKitCache({
       disk,
-      source: () => ghidra.kitSource(),
+      // The kit describes a review's tools: an account given none of them is given none of it.
+      source: async () => (offersKit(location.agentAccess) ? ghidra.kitSource() : undefined),
       now: () => options.clock.now(),
     });
     return reviewKit;
@@ -929,6 +938,10 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
       );
     },
     stateChanged: () => tell((listener) => listener.status?.(status())),
+    agentAccessChanged: () => {
+      tell((listener) => listener.access?.(location.agentAccess));
+      tell((listener) => listener.status?.(status()));
+    },
     rootChanged: () => {
       // What was parsed at the store before is another store's.
       ContentStore.releaseParsedRoots();
@@ -1396,6 +1409,7 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
       const cache = kitCache();
       return cache === undefined ? undefined : new ReviewKitContent(cache, mac);
     },
+    agentAccess: () => location.agentAccess,
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

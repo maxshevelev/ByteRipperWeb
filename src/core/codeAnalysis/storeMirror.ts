@@ -37,13 +37,26 @@ export class StoreMirror {
   private epoch: string | undefined;
   /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/StoreMirror.swift#StoreMirror.seq */
   private seq = 0;
+  /**
+   * Told the server's word on what an agent may be given (`accessForWord`) as each answer brings
+   * it, before anything is copied; undefined from a server that predates it.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/StoreMirror.swift#StoreMirror.agentTools
+   */
+  private readonly agentTools: (word: string | undefined) => void;
 
   /**
    * @param mirrorsRoot the folder holding one mirror per served store.
    *
    * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/StoreMirror.swift#StoreMirror.init
    */
-  constructor(remote: RemoteStore, files: StoreFiles, mirrorsRoot: string) {
+  constructor(
+    remote: RemoteStore,
+    files: StoreFiles,
+    mirrorsRoot: string,
+    agentTools: (word: string | undefined) => void = () => undefined
+  ) {
+    this.agentTools = agentTools;
     this.remote = remote;
     this.files = files;
     this.mirrorsRoot = mirrorsRoot;
@@ -62,6 +75,7 @@ export class StoreMirror {
    */
   async connect(signal?: StoreSignal): Promise<ContentStore> {
     const hello = await this.remote.hello(signal);
+    this.agentTools(hello.agentTools);
     const store = await this.open(hello.store);
     await this.syncAll(store, signal);
     this.epoch = hello.epoch;
@@ -107,6 +121,7 @@ export class StoreMirror {
       return [];
     }
     const changes = await this.remote.changes(this.seq, epoch, wait, signal);
+    if (changes.agentTools !== undefined) this.agentTools(changes.agentTools);
     if (changes.store !== this.storeID) {
       // The server now serves another store: start over in its mirror.
       await this.connect(signal);

@@ -18,6 +18,7 @@ import { agentShell } from "@/state/agent/agentShell";
 import { recordJump } from "@/state/navigationStore";
 import { surfaceOf } from "@/state/paneId";
 import { activate, selectPane, sessionOn, toolController } from "@/state/toolController";
+import { type ContentStamp, contentIsStill } from "@/state/toolEdits";
 import { paneState } from "@/state/workspaceStore";
 import type {
   ToolAgentAction,
@@ -56,7 +57,8 @@ export class AgentModuleTools {
             readonly name: string;
             readonly writes: readonly { readonly offset: number; readonly bytes: Uint8Array }[];
           },
-          place: AgentPlace
+          place: AgentPlace,
+          over?: ContentStamp
         ): Promise<Json>;
       }
     | undefined;
@@ -266,9 +268,10 @@ export class AgentModuleTools {
     if (edits === undefined) throw new AgentToolError("Editing is not available.");
     edits.checkEditable(place);
     const host = this.hostFor(place);
-    const version = host.contentVersion;
+    // The document and the count: every document counts from zero (`contentStamp`).
+    const over = { document: place.document, generation: place.document.contentGeneration };
     const done = await edit.run(host, args);
-    if (host.contentVersion !== version) {
+    if (!contentIsStill(place.onScreen(), over)) {
       throw new AgentToolError(
         `${place.named} changed while the edit was being worked out; nothing was written. Ask again.`
       );
@@ -279,7 +282,7 @@ export class AgentModuleTools {
     const app = appLanguage();
     const step = edit.undoName.textIn(app);
     const name = LIn("Agent: %1$@", app, detail === "" ? step : `${step} ${detail}`);
-    const answer = await edits.apply({ name, writes: change.transaction.writes }, place);
+    const answer = await edits.apply({ name, writes: change.transaction.writes }, place, over);
     return jsonAnswer(isObject(answer) ? { ...answer, ...(change.report ?? {}) } : answer);
   }
 

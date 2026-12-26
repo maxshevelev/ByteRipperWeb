@@ -514,9 +514,15 @@ test("the settings are kept between launches", () => {
   assert.equal(first.storeID(), undefined);
   first.setServerAddress("http://bench:8080");
   first.setStoreID("store-one");
+  assert.equal(first.agentTools(), undefined);
+  first.setAgentTools({ owner: "a hash", word: "reading" });
   const next = fileSettings(file);
   assert.equal(next.serverAddress(), "http://bench:8080");
   assert.equal(next.storeID(), "store-one");
+  assert.deepEqual(next.agentTools(), { owner: "a hash", word: "reading" });
+  next.setAgentTools(undefined);
+  assert.equal(fileSettings(file).agentTools(), undefined);
+  assert.equal(fileSettings(file).storeID(), "store-one");
 });
 
 test("an earlier build's mode is read past, and goes with the next address", () => {
@@ -593,6 +599,7 @@ test("a page asks, connects, and is told the changes; the token never reaches it
       doubtful: false,
       serverHasNoHeartbeat: false,
       hasMirror: false,
+      agentAccess: { kind: "local" },
     });
     await ask(other, { op: "settings" });
     assert.deepEqual(

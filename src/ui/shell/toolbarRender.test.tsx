@@ -97,6 +97,7 @@ describe("the analysis server's cloud", () => {
           doubtful: true,
           serverHasNoHeartbeat: false,
           hasMirror: true,
+          agentAccess: { kind: "earlier" },
         },
         settings: {
           serverAddress: "http://127.0.0.1:8765",

@@ -33,6 +33,32 @@ export class JoinEmpty extends Error {
   }
 }
 
+/** One stretch of {@link BinaryDocument.overwriteAll}. @web-only upstream's writes are the tool's */
+export interface DocumentWrite {
+  readonly at: number;
+  readonly bytes: Bytes;
+}
+
+/**
+ * The content is not the one the writes were worked out for.
+ *
+ * @web-only upstream compares the version and writes in one turn of the main thread
+ */
+export class ContentChanged extends Error {
+  constructor() {
+    super("The content changed.");
+    this.name = "ContentChanged";
+  }
+}
+
+/** A write runs past the end of the document. @web-only see {@link ContentChanged} */
+export class WritePastEnd extends Error {
+  constructor() {
+    super("A write runs past the end of the document.");
+    this.name = "WritePastEnd";
+  }
+}
+
 /**
  * How much of the source goes in per insert.
  *
@@ -176,6 +202,61 @@ export class BinaryDocument {
    */
   async overwrite(at: number, bytes: Uint8Array): Promise<void> {
     this.record(await this.applyOverwrite(at, bytes));
+    this.clampSelection();
+  }
+
+  /**
+   * Overwrites every stretch of `writes` as one undo step named `label`, or none of them: a write
+   * that fails takes back those before it and records nothing. A write overwrites and does not grow
+   * the file, so one that runs past its end refuses them all, as does `generation` when the content
+   * is no longer the one it counts. The step is its own act: it joins no typing series, and a byte
+   * half typed in some window is closed before it as a step of its own — that window's end or
+   * cancel of its group comes later and finds none. A named group is an operation still changing
+   * the file over several requests: inside one the writes are refused.
+   *
+   * @upstream ByteRipperApp/Pane/PaneViewModel.swift#PaneViewModel.applyToolWrites
+   * @upstream-differs the document applies them itself, in one call: the page's writes are requests
+   *   to the session's host, and between two of them another edit could come into the step
+   */
+  async overwriteAll(
+    writes: readonly DocumentWrite[],
+    label: string,
+    generation?: number
+  ): Promise<void> {
+    if (generation !== undefined && generation !== this.generation) throw new ContentChanged();
+    if (writes.some((write) => write.at + write.bytes.length > this.storageValue.size)) {
+      throw new WritePastEnd();
+    }
+    if (this.groupDepth > 0) {
+      if (this.groupLabel !== undefined) throw new ContentChanged();
+      this.groupDepth = 1;
+      this.endEditGroup();
+    }
+    const ops: UndoOperation[] = [];
+    try {
+      for (const { at, bytes } of writes) {
+        if (bytes.length === 0) continue;
+        const before = await this.storageValue.read(at, bytes.length);
+        // Noted before it is made: a write that fails may have reached the bytes already.
+        ops.push({
+          kind: "overwrite",
+          at,
+          before: UndoBytes.of(before),
+          after: UndoBytes.of(bytes),
+        });
+        await this.storageValue.overwrite(at, bytes);
+      }
+    } catch (error) {
+      for (const op of [...ops].reverse())
+        await this.applyForward(invertOperation(op)).catch(() => undefined);
+      throw error;
+    }
+    const series = this.currentSeriesId;
+    this.currentSeriesId = undefined;
+    this.beginEditGroup(label);
+    this.record(ops);
+    this.endEditGroup();
+    this.currentSeriesId = series;
     this.clampSelection();
   }
 
@@ -521,8 +602,14 @@ export class BinaryDocument {
     this.groupDepth++;
   }
 
-  /** @upstream Packages/ByteRipperCore/Sources/ByteRipperCore/BinaryDocument.swift#BinaryDocument.endEditGroup */
+  /**
+   * Closes the group, its operations one step. With none open it does nothing: the window that
+   * opened it may be late, the group closed before a tool's step ({@link overwriteAll}).
+   *
+   * @upstream Packages/ByteRipperCore/Sources/ByteRipperCore/BinaryDocument.swift#BinaryDocument.endEditGroup
+   */
   endEditGroup(): void {
+    if (this.groupDepth === 0) return;
     this.groupDepth--;
     if (this.groupDepth > 0 || this.pendingGroupOps.length === 0) {
       if (this.groupDepth <= 0) this.clearGroupState();
@@ -550,10 +637,12 @@ export class BinaryDocument {
    * byte disappears, the tail shifts back, and nothing is left on the undo
    * stack.
    *
+   * Answers whether there was a group to cancel: one closed before a tool's step is a step already.
+   *
    * @upstream Packages/ByteRipperCore/Sources/ByteRipperCore/BinaryDocument.swift#BinaryDocument.cancelEditGroup
    */
-  async cancelEditGroup(): Promise<void> {
-    if (this.groupDepth === 0) return;
+  async cancelEditGroup(): Promise<boolean> {
+    if (this.groupDepth === 0) return false;
     const reverted = [...this.pendingGroupOps].reverse().map(invertOperation);
     for (const operation of reverted) await this.applyForward(operation);
 
@@ -564,6 +653,7 @@ export class BinaryDocument {
     this.groupLabel = undefined;
     this.setSelectionInternal(clampedSelection(restored, this.storageValue.size));
     this.emitContent({ ops: reverted, restoring: true });
+    return true;
   }
 
   // MARK: - Typing series

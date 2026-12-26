@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { KeptAgentTools } from "@/core/codeAnalysis/codeAnalysisLocation";
 import {
   type CodeAnalysisClock,
   CodeAnalysisLocation,
@@ -118,6 +119,13 @@ class MemorySettings implements CodeAnalysisSettings {
   }
   setStoreID(storeID: string): void {
     this.store = storeID;
+  }
+  access: KeptAgentTools | undefined;
+  agentTools(): KeptAgentTools | undefined {
+    return this.access;
+  }
+  setAgentTools(kept: KeptAgentTools | undefined): void {
+    this.access = kept;
   }
 }
 
@@ -353,6 +361,70 @@ const connected = (location: CodeAnalysisLocation) => () => location.state.kind 
 
 // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests
 describe("CodeAnalysisLocation", () => {
+  // What an agent is given follows the account's level on the server; the last word is kept
+  // without the token, and goes with it.
+  // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheAgentsToolsFollowTheAccountsLevel
+  // @upstream-differs the word alone: the lists of an open session are `agentHost.test.ts`'s, the
+  // texts `agentAccess.test.ts`'s
+  it("keeps what the account's level gives an agent, as the server says it", async () => {
+    const { server, feed, settings, location, goDown } = await setUp();
+    let told = 0;
+    location.subscribe({ agentAccessChanged: () => (told += 1) });
+    expect(location.agentAccess).toEqual({ kind: "local" });
+    server.agentTools = "review";
+    await location.connect(ADDRESS, "secret");
+    expect(location.agentAccess).toEqual({ kind: "unknown" }); // never told
+    await until("the word", () => location.agentAccess.kind === "told");
+    expect(location.agentAccess).toEqual({ kind: "told", tools: "review" });
+    expect(told).toBe(2);
+    expect(settings.access?.word).toBe("review");
+    expect(JSON.stringify(settings.access)).not.toContain("secret");
+
+    // Lowered: the feed's next answer says so; one that does not say changes nothing.
+    const answer = async (word?: string) => {
+      await until("the poll", () => feed.polls === 1);
+      server.changes = {
+        store: server.storeID,
+        epoch: server.epoch,
+        seq: server.seq,
+        modules: [],
+        resync: false,
+        ...(word === undefined ? {} : { agent_tools: word }),
+      };
+      feed.answer();
+      await until("the next poll", () => feed.polls === 1);
+    };
+    await answer("reading");
+    expect(location.agentAccess).toEqual({ kind: "told", tools: "reading" });
+    await answer();
+    expect(location.agentAccess).toEqual({ kind: "told", tools: "reading" });
+
+    // The server away: the last word stands, for this token alone.
+    goDown();
+    await location.apply();
+    expect(location.agentAccess).toEqual({ kind: "told", tools: "reading" });
+    await location.connect(ADDRESS, "another");
+    expect(location.agentAccess).toEqual({ kind: "unknown" });
+    expect(settings.access).toBeUndefined();
+    location.close();
+  });
+
+  it("gives an agent nothing of the code once the server does not know the token", async () => {
+    const { server, settings, location } = await setUp();
+    await location.connect(ADDRESS, "secret");
+    await until("the connection", connected(location));
+    expect(location.agentAccess).toEqual({ kind: "earlier" }); // a server that does not say
+    expect(settings.access).toBeDefined();
+    // Not away: the token is refused.
+    server.token = "its own";
+    await location.connect(ADDRESS, "another");
+    await until("the refusal", () => location.state.kind === "refused");
+    expect(location.agentAccess).toEqual({ kind: "told", tools: "none" });
+    expect(settings.access).toBeUndefined();
+    await location.removeToken();
+    expect(location.agentAccess).toEqual({ kind: "local" });
+  });
+
   // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testOnAServerTheAppReadsTheMirrorAndFollowsTheServer
   it("reads the mirror of a server and follows the server", async () => {
     const { server, feed, files, token, location, roots, changes } = await setUp();

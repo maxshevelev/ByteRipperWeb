@@ -192,17 +192,23 @@ export class AgentConnection {
   }
 
   /**
-   * The tools have changed under an open connection: it answers through `server` from now on, and
-   * a client that has spoken is told `notifications/tools/list_changed`, so it asks again rather
-   * than keep the list it was given. A call already running finishes with the tool it began with.
+   * Serves `server` from here on, and tells the client to ask for the lists again. Calls that run
+   * go on, each with the tool it began with. The limits stay the first server's: the framer has
+   * them already.
    *
-   * @web-only upstream's server is made once and never changes while the app runs; here the
-   *   catalogue comes from the app's pages, and can arrive after a relay has attached
+   * @upstream Packages/AgentKit/Sources/AgentKit/AgentConnection.swift#AgentConnection.serve
+   * @upstream-differs no `turn` counts the changes: this is called at once, in their order, where
+   * upstream's actor may take a later one first
    */
   serve(server: AgentServer): void {
     if (server === this.serving) return;
+    const content = this.serving.content !== undefined || server.content !== undefined;
     this.serving = server;
-    if (this.hasSpoken) this.write({ jsonrpc: "2.0", method: "notifications/tools/list_changed" });
+    // A client that has not shaken hands yet has no list to be stale.
+    if (!this.hasSpoken) return;
+    for (const list of content ? ["tools", "prompts", "resources"] : ["tools"]) {
+      this.write({ jsonrpc: "2.0", method: `notifications/${list}/list_changed` });
+    }
   }
 
   /**
@@ -434,9 +440,9 @@ export class AgentConnection {
   }
 
   /**
-   * What this server serves. The lists can change: the server's own do not while it runs, but the
-   * relay in front of it (`desktop/relayStandIn.cjs`) answers for it while it is away, with empty
-   * lists, and says `list_changed` when it comes — the client then asks this server.
+   * What this server serves. The lists can change: by `serve`, and by the relay in front of it
+   * (`desktop/relayStandIn.cjs`), which answers for it while it is away, with empty lists, and says
+   * `list_changed` when it comes — the client then asks this server.
    *
    * @upstream Packages/AgentKit/Sources/AgentKit/AgentConnection.swift#AgentConnection.capabilities
    */
@@ -577,7 +583,9 @@ export class AgentConnection {
     const name = params.name;
     if (typeof name !== "string") throw RPCError.invalidParams("name is required");
     const tool = this.server.tool(name);
-    if (tool === undefined) throw RPCError.invalidParams(`Unknown tool: ${name}`);
+    if (tool === undefined) {
+      throw RPCError.invalidParams(this.serving.leftOut(name) ?? `Unknown tool: ${name}`);
+    }
     let args: { [key: string]: Json };
     const given = params.arguments;
     if (given === undefined || given === null) args = {};

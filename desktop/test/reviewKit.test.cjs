@@ -177,7 +177,10 @@ function client(legacy = true) {
  * test's name for the computer. `folder` is `userData`: a second shell on the same folder is the
  * app started again.
  */
-function shell(folder = temporary(), { withContent = true, kept = undefined } = {}) {
+function shell(
+  folder = temporary(),
+  { withContent = true, kept = undefined, away = false, level = {} } = {}
+) {
   const where = path.join(folder, "agent.sock");
   process.env.BYTERIPPER_AGENT_SOCKET = where;
   const ipc = new EventEmitter();
@@ -193,8 +196,21 @@ function shell(folder = temporary(), { withContent = true, kept = undefined } = 
     safeStorage,
     network: null,
     log: (line) => logged.push(line),
-    transport: async () => {
-      throw new Error("Could not connect to the server.");
+    // The store greets, and says nothing of the account's level, as a server before the levels:
+    // with no greeting the level is not known, and no kit is offered. It serves nothing else.
+    transport: async (request) => {
+      if (away || !request.url.endsWith("/hello")) {
+        throw new Error("Could not connect to the server.");
+      }
+      const hello = { protocol: 1, store: "store-one", epoch: "one", seq: 0, ...level };
+      const body = new TextEncoder().encode(JSON.stringify(hello));
+      return {
+        status: 200,
+        bytes: async () => body,
+        async *chunks() {
+          yield body;
+        },
+      };
     },
     ghidraTransport: codeAnalysis.httpTransport(),
   });
@@ -214,8 +230,14 @@ function shell(folder = temporary(), { withContent = true, kept = undefined } = 
     app,
     logged,
     invoke,
-    connect: (serverAddress, token = TOKEN) =>
-      invoke("codeAnalysis:request", { op: "connect", serverAddress, token }),
+    /** Connects, and waits for the greeting: the kit follows what it says of the account. */
+    async connect(serverAddress, token = TOKEN) {
+      const answer = await invoke("codeAnalysis:request", { op: "connect", serverAddress, token });
+      for (let turn = 0; turn < 200 && analysis.agentAccess().kind === "unknown"; turn++) {
+        await settle(10);
+      }
+      return answer;
+    },
     async quit() {
       if (closed) return;
       closed = true;
@@ -258,8 +280,8 @@ test("with no server named the kit's lists are declared and empty, and a read sa
     assert.equal(refused.error.code, -32602);
     assert.equal(
       refused.error.message,
-      "The review kit comes from the analysis server, and Settings ▸ Code Analysis names none " +
-        "or it has not been reached yet."
+      "The review kit comes from the analysis server, and Settings ▸ Code Analysis names none, " +
+        "or it has not been reached yet, or the account's level there gives no review."
     );
     assert.ok((await agentClient.answer(4)).result.tools.length > 0, "the tools as before");
   } finally {
@@ -350,7 +372,7 @@ test("the kit of the server named is served, kept on disk, and still offered whi
 
     // The app started again with the server away: the copy is offered.
     await server.close();
-    second = shell(first.folder);
+    second = shell(first.folder, { away: true });
     await second.invoke("agent:enable", true);
     later = client();
     later.ask(1, "prompts/get", { name: "review" });
@@ -411,6 +433,33 @@ test("a server that refuses the kit, or has none, offers nothing and no error", 
       fs.readdirSync(app.folder).includes("Review Kit")
         ? filesUnder(path.join(app.folder, "Review Kit"))
         : [],
+      []
+    );
+  } finally {
+    await agentClient.end();
+    await app.quit();
+    await server.close();
+    fs.rmSync(app.folder, { recursive: true, force: true });
+  }
+});
+
+// @upstream Packages/GhidraHost/Sources/GhidraHost/ReviewKit.swift#ReviewKitContent.noKit
+test("an account whose level gives no review is offered no kit, and none is asked for", {
+  timeout: 30_000,
+}, async () => {
+  const server = await localServer(kitRoutes(KIT));
+  const app = shell(temporary(), { level: { agent_tools: "reading" } });
+  const agentClient = client();
+  try {
+    assert.deepEqual(await app.connect(server.url), { ok: true });
+    await app.invoke("agent:enable", true);
+    agentClient.ask(1, "prompts/list");
+    agentClient.ask(2, "prompts/get", { name: "review" });
+    assert.deepEqual((await agentClient.answer(1)).result, { prompts: [] });
+    const refused = await agentClient.answer(2);
+    assert.match(refused.error.message, /the account's level there gives no review\.$/u);
+    assert.deepEqual(
+      server.seen.map((one) => one.url),
       []
     );
   } finally {

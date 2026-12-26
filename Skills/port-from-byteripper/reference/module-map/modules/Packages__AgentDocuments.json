@@ -47,6 +47,8 @@
     "Tests/AgentDocumentsTests/AgentDocumentsTests.swift": [
       "src/core/codeAnalysis/ghidraNodeOpen.test.ts",
       "src/tools/uefi/agent/ghidraNodeImage.test.ts"
-    ]
+    ],
+    "Sources/AgentDocuments/AgentAccess.swift": "src/core/agent/agentAccess.ts",
+    "Sources/AgentDocuments/CodeReadings+AppWording.swift": "src/state/agent/agentCodeTools.ts"
   }
 }

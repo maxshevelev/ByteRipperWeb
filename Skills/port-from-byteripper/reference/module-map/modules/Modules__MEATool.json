@@ -36,7 +36,19 @@
       "src/tools/me/agent/meAgentLocator.test.ts"
     ],
     "MEAConfiguration.swift": "src/tools/me/meaConfiguration.ts",
-    "MEAToolUI/MEASettingHelpPopover.swift": "src/tools/me/meTool.tsx"
+    "MEAToolUI/MEASettingHelpPopover.swift": "src/tools/me/meTool.tsx",
+    "Sources/MEATool/MEAAgentEdits.swift": [
+      "src/tools/me/agent/meAgentModule.ts",
+      "src/tools/me/meaCleaning.ts"
+    ],
+    "Sources/MEATool/MEACleaning.swift": [
+      "src/tools/me/meaCleaning.ts",
+      "src/state/firmwareStore.ts",
+      "src/workers/me.worker.ts",
+      "src/workers/protocol.ts"
+    ],
+    "Sources/MEAToolUI/MEACleaningAlert.swift": "src/tools/me/MeaCleaningDialog.tsx",
+    "Tests/MEAToolTests/MEACleaningTests.swift": "src/tools/me/meaCleaning.test.ts"
   },
   "unported": {
     "Modules/MEATool/Sources/MEATool/MEASummary.swift#MEASummaryRow.init": "n/a — an object literal",

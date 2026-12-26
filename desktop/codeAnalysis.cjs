@@ -599,6 +599,20 @@ function fileSettings(file) {
       kept = { ...kept, store: storeID };
       save();
     },
+    // The server's last word on what an agent may be given: a hash of whose it is, and the word.
+    agentTools() {
+      const told = kept.agentTools;
+      if (told === null || typeof told !== "object" || typeof told.owner !== "string") {
+        return undefined;
+      }
+      return { owner: told.owner, ...(typeof told.word === "string" ? { word: told.word } : {}) };
+    },
+    setAgentTools(told) {
+      if (JSON.stringify(told) === JSON.stringify(kept.agentTools)) return;
+      const { agentTools: _before, ...rest } = kept;
+      kept = told === undefined ? rest : { ...rest, agentTools: told };
+      save();
+    },
   };
 }
 

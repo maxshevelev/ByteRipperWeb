@@ -1,4 +1,4 @@
-import type { JoinPosition } from "@/core/document/binaryDocument";
+import type { DocumentWrite, JoinPosition } from "@/core/document/binaryDocument";
 import type { Selection } from "@/core/document/selectionModel";
 import type { UndoOperation } from "@/core/edit/undoHistory";
 import type { PartitionData } from "@/core/session/sessionCuts";
@@ -95,6 +95,16 @@ export type SessionRequest =
   | { readonly kind: "state" }
   | { readonly kind: "read"; readonly at: number; readonly length: number }
   | { readonly kind: "overwrite"; readonly at: number; readonly bytes: Bytes }
+  /**
+   * Several stretches as one undo step, all of them or none; refused whole when the content is no
+   * longer the one `generation` counts.
+   */
+  | {
+      readonly kind: "overwriteAll";
+      readonly writes: readonly DocumentWrite[];
+      readonly label: string;
+      readonly generation?: number | undefined;
+    }
   | { readonly kind: "insert"; readonly at: number; readonly bytes: Bytes }
   | { readonly kind: "delete"; readonly start: number; readonly end: number }
   | {

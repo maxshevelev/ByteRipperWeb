@@ -88,7 +88,6 @@
     "ByteRipperApp/Tools/ToolPanelView.swift#ToolPanelView.helpButtonFrameInHeader": "n/a — an AppKit test hook of the header's help button; the web draws it in React",
     "ByteRipperApp/Tools/ToolPanelView.swift#ToolPanelView.setHelpTopic": "n/a — an AppKit test hook of the header's help button; the web draws it in React",
     "ByteRipperApp/Tools/ToolPanelView.swift#ToolPanelView.shownHelpTopic": "n/a — an AppKit test hook of the header's help button; the web draws it in React",
-    "ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.contentVersion": "n/a — a tool reads the pane's file, size, caret and selection from the stores it subscribes to",
     "ByteRipperApp/Tools/ToolPatternQueryControls.swift#ToolPatternQueryControls.applyFont": "n/a — AppKit host of the controls; a tool renders `ToolPatternQueryControls` and asks `toolPatternAttempts`",
     "ByteRipperApp/Tools/ToolPatternQueryControls.swift#ToolPatternQueryControls.controls": "n/a — AppKit host of the controls; a tool renders `ToolPatternQueryControls` and asks `toolPatternAttempts`",
     "ByteRipperApp/Tools/ToolPatternQueryControls.swift#ToolPatternQueryControls.init": "n/a — AppKit host of the controls; a tool renders `ToolPatternQueryControls` and asks `toolPatternAttempts`",

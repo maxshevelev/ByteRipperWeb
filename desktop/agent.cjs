@@ -78,6 +78,9 @@ function checkedCatalogue(given) {
  *   document for a part of its work (`AgentRouter.internal`), and gives the tools.
  * @param options.content the prompts and resources the service offers (`AgentServer.content`):
  *   the review kit of the analysis server (`ReviewKitContent`); none when left out.
+ * @param options.access which of the tools of the code the account on the analysis server lets an
+ *   agent have (`AgentAccess`): `now()`, and `changed(listener)` told of each change; every one
+ *   when left out
  * @param options.openWindow makes a dump's tab for a call no window is there to run
  *   (`RunnerTransport.open`): with the dumps' tabs closed, beside the app tab in front
  * @param options.closeWindow closes such a tab, given its page, once a call has left it with no
@@ -94,6 +97,7 @@ function register(
     catalogue = undefined,
     ownTools = [],
     content = undefined,
+    access = undefined,
     openWindow = undefined,
     closeWindow = undefined,
     pagesComing = undefined,
@@ -161,8 +165,10 @@ function register(
       ? ownTools((tool, values, signal) => core.router.internal(tool, values, signal))
       : ownTools,
     { name: "byteripper", version: String(app?.getVersion?.() ?? ""), title: "ByteRipper" },
-    content
+    content,
+    access?.now()
   );
+  access?.changed((now) => core.setAccess(now));
   try {
     const kept = checkedCatalogue(catalogue?.read());
     if (kept !== undefined) core.offer(kept);

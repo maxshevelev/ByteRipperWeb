@@ -700,6 +700,6 @@ export class ReviewKitContent implements AgentContent {
 
   /** @upstream Packages/GhidraHost/Sources/GhidraHost/ReviewKit.swift#ReviewKitContent.noKit */
   static readonly noKit =
-    "The review kit comes from the analysis server, and Settings ▸ Code Analysis names none " +
-    "or it has not been reached yet.";
+    "The review kit comes from the analysis server, and Settings ▸ Code Analysis names none, " +
+    "or it has not been reached yet, or the account's level there gives no review.";
 }

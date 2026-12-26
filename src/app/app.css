@@ -3662,10 +3662,10 @@ button.uefi-title {
   color: var(--text-faint);
 }
 
-/* The DMI button's face: the word in a rounded frame, 17 px high, 5 px between the word
+/* A badge button's face — the DMI area's, Clear ME: the word in a rounded frame, 17 px high, 5 px between the word
    and the frame. Centred on its capitals: a word in capitals has no descenders to keep
    room for. A press fills the frame faintly. */
-.uefi-dmi-badge {
+.tool-badge {
   box-sizing: border-box;
   display: block;
   height: 17px;
@@ -3678,7 +3678,7 @@ button.uefi-title {
   letter-spacing: 0.02em;
 }
 
-.uefi-dmi:active .uefi-dmi-badge {
+:active:not(:disabled) > .tool-badge {
   background: color-mix(in srgb, currentColor 18%, transparent);
 }
 
@@ -5024,17 +5024,22 @@ button.uefi-title {
   padding: 8px;
 }
 
-/* The tabs centred, as a segmented control is; the buttons at the end. */
+/* The tabs from the panel's edge, the buttons at the other end and clear of them.
+
+   @upstream-differs where there is no room for both — a longer language, a narrow panel — the
+   buttons go under the tabs; upstream's give way under the switch */
 .me-head {
-  position: relative;
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 8px;
   min-height: 24px;
 }
 
 .me-tabs {
   display: inline-flex;
+  flex: none;
   padding: 2px;
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -5064,9 +5069,9 @@ button.uefi-title {
 }
 
 .me-actions {
-  position: absolute;
-  right: 0;
   display: flex;
+  flex: none;
+  margin-left: auto;
   gap: 2px;
 }
 
@@ -5096,6 +5101,75 @@ button.uefi-title {
   stroke-width: 1.2;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+/* Clear ME, before the two copies and on every tab: a badge with the word, fainter
+   when it cannot be pressed. */
+.me-clean {
+  display: flex;
+  align-items: center;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.me-clean:hover {
+  color: var(--text);
+}
+
+.me-clean:disabled {
+  color: var(--text-faint);
+  cursor: default;
+}
+
+/* The rows of Clear ME's dialog: the steps, then what the question says.
+
+   @upstream Modules/MEATool/Sources/MEAToolUI/MEACleaningAlert.swift#MEACleaningAlert.width */
+.me-clean-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 320px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.me-clean-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  line-height: 16px;
+}
+
+.me-clean-row[data-later] {
+  color: var(--text-faint);
+}
+
+/* @upstream Modules/MEATool/Sources/MEAToolUI/MEACleaningAlert.swift#MEACleaningAlert.markSize */
+.me-clean-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+}
+
+.me-clean-mark svg {
+  width: 14px;
+  height: 14px;
+}
+
+.me-clean-later {
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border: 1.5px dotted currentColor;
+  border-radius: 50%;
 }
 
 .me-content {

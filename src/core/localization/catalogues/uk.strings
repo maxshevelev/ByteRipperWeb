@@ -2628,3 +2628,36 @@
 
 /* G147, the web's own words (web-only): Save as Project with a tab not reopened yet. */
 "The unsaved content of “%2$@” is missing. It belongs to the tab not yet reopened: %1$@." = "Незбережений вміст файлу «%2$@» не знайдено. Він належить до вкладки, яку ще не відкрито знову: %1$@.";
+
+/* The ME Analyzer's Clear ME (U17); copied word for word from upstream. */
+"Clear ME" = "Clear ME";
+"Clear the ME region?" = "Очистити ME-регіон?";
+"Return the ME region to its factory state" = "Повернути ME-регіон до заводського стану";
+"Working out the changes…" = "Обчислення змін…";
+"Read the ME region" = "Читання ME-регіону";
+"Load the EFS layout table" = "Завантаження таблиці розташування файлів EFS";
+"Check the firmware version and the file system" = "Перевірка версії прошивки та файлової системи";
+"Erase the board's data outside the file system" = "Видалення даних плати поза файловою системою";
+"Rebuild the MFS volume" = "Повторне створення тому MFS";
+"Rebuild the EFS volume" = "Повторне створення тому EFS";
+"Compare with the original" = "Порівняння з початковим регіоном";
+"Areas that change: %1$@." = "Зміняться області: %1$@.";
+"The firmware and the OEM settings are kept." = "Прошивка й налаштування OEM збережуться.";
+"The first boot closes End of Manufacturing. This cannot be undone." = "Під час першого ввімкнення закриється End of Manufacturing. Це незворотно.";
+"The first boot may close End of Manufacturing. This cannot be undone." = "Під час першого ввімкнення може закритися End of Manufacturing. Це незворотно.";
+"The fTPM keys are lost: BitLocker will ask for its recovery key." = "Ключі fTPM буде втрачено: BitLocker запитає ключ відновлення.";
+"CSME %1$@: not compared with a factory image." = "CSME %1$@: звірку із заводським образом не проводили.";
+"ME Region Cleaned" = "ME-регіон очищено";
+"The ME region was not changed" = "ME-регіон не змінено";
+"The file was changed in the meantime. Try again." = "За цей час файл змінився. Спробуйте ще раз.";
+"No readable MFS file system was found in the ME region." = "У ME-регіоні не знайдено файлової системи MFS, яку можна прочитати.";
+"Cleaning is not supported for this firmware (version %1$@). It is available for CSME 11 to 16, 18 and 19." = "Очищення цієї прошивки (версія %1$@) не підтримується. Воно доступне для CSME 11–16, 18 і 19.";
+"The version of the ME firmware could not be read." = "Не вдалося прочитати версію прошивки ME.";
+"The region is already clean: it holds no data of a board." = "Регіон уже чистий: даних плати в ньому немає.";
+"The MFS file system is damaged: the configuration files cannot be read whole. Use a clean ME region of the same version." = "Файлову систему MFS пошкоджено: файли конфігурації не читаються повністю. Використайте чистий ME-регіон тієї самої версії.";
+"The OEM settings (file 7, fitc.cfg) are no longer in the file system. Cleaning would lose them. Use a clean ME region of the same version and Flash Image Tool." = "У файловій системі більше немає налаштувань OEM (файл 7, fitc.cfg), під час очищення їх було б втрачено. Використайте чистий ME-регіон тієї самої версії та Flash Image Tool.";
+"File 6 (intel.cfg) belongs to another version of the firmware, as it does after an ME update. Use a clean ME region of the same version and Flash Image Tool." = "Файл 6 (intel.cfg) належить до іншої версії прошивки, як буває після оновлення ME. Використайте чистий ME-регіон тієї самої версії та Flash Image Tool.";
+"The layout of the EFS volume is not known. The table is downloaded: check the internet connection and try again." = "Розташування файлів тому EFS невідоме. Таблиця завантажується з інтернету: перевірте з’єднання та спробуйте ще раз.";
+"The EFS volume is damaged. Use a clean ME region of the same version." = "Том EFS пошкоджено. Використайте чистий ME-регіон тієї самої версії.";
+"This variant of CSME %1$@ is laid out differently from those the cleaning is known for." = "Цей різновид CSME %1$@ влаштовано інакше, ніж ті, для яких очищення перевірено.";
+"Could not read the file: %1$@" = "Не вдалося прочитати файл: %1$@";

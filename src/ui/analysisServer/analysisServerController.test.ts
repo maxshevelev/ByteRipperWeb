@@ -129,7 +129,13 @@ function setUp(state: State = { kind: "connected", store: "s" }) {
   const server = new Server();
   const location = createStore<CodeAnalysisSnapshot>({
     available: true,
-    status: { state, doubtful: false, serverHasNoHeartbeat: false, hasMirror: true },
+    status: {
+      state,
+      doubtful: false,
+      serverHasNoHeartbeat: false,
+      hasMirror: true,
+      agentAccess: { kind: "earlier" },
+    },
     settings: { serverAddress: "http://stand-in:1", tokenKept: true, tokenCanBeKept: true },
     changes: 0,
     changedModules: undefined,
@@ -166,7 +172,13 @@ function setUp(state: State = { kind: "connected", store: "s" }) {
   const connection = (next: State, doubtful = false) =>
     location.update((now) => ({
       ...now,
-      status: { state: next, doubtful, serverHasNoHeartbeat: false, hasMirror: true },
+      status: {
+        state: next,
+        doubtful,
+        serverHasNoHeartbeat: false,
+        hasMirror: true,
+        agentAccess: { kind: "earlier" },
+      },
     }));
   const names = () => tab.store.getSnapshot().rows.map((row) => row.node.name);
   const row = (name: string) => {

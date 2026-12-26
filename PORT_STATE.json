@@ -6,6 +6,6 @@
     "  python3 Skills/port-from-byteripper/scripts/port_report.py --set-base <sha>"
   ],
   "sourceRepo": "https://github.com/maxshevelev/ByteRipper",
-  "baseCommit": "5dc23b8ce791319853e482ab07688ba0c9651da9",
-  "baselineNote": "Site: the ME region film gets a voice-over in Russian and English, its abbreviations spelled as chosen by ear; the configuration is read for CSME 11\u201316 and 18, as the program now says (2026-12-26)"
+  "baseCommit": "08a9877a3b9afb0332befb9abb2359d3ae728f80",
+  "baselineNote": "Files opened together: one way for the empty tab, the New Tab zones and the app's icon, two side by side; a file that stays elsewhere does not keep the other from opening (2026-12-26)"
 }

@@ -9,7 +9,14 @@ const ADDRESS = "http://127.0.0.1:8765";
 function cloud(state: CodeAnalysisState, status: Partial<CodeAnalysisStatus> = {}) {
   return codeServerToolbarState({
     available: true,
-    status: { state, doubtful: false, serverHasNoHeartbeat: false, hasMirror: true, ...status },
+    status: {
+      state,
+      doubtful: false,
+      serverHasNoHeartbeat: false,
+      hasMirror: true,
+      agentAccess: { kind: "earlier" },
+      ...status,
+    },
     settings: {
       serverAddress: ADDRESS,
       tokenKept: true,
@@ -105,6 +112,7 @@ describe("the cloud's tooltip before the settings are known", () => {
           doubtful: false,
           serverHasNoHeartbeat: false,
           hasMirror: true,
+          agentAccess: { kind: "earlier" },
           ...status,
         },
         settings: undefined,

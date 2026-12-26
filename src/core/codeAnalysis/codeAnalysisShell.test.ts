@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RefusalForms } from "@/core/codeAnalysis/agentIndexWords";
+import type { KeptAgentTools } from "@/core/codeAnalysis/codeAnalysisLocation";
 import {
   type CodeAnalysisClock,
   CodeAnalysisLocation,
@@ -103,6 +104,13 @@ class MemorySettings implements CodeAnalysisSettings {
   }
   setStoreID(storeID: string): void {
     this.store = storeID;
+  }
+  access: KeptAgentTools | undefined;
+  agentTools(): KeptAgentTools | undefined {
+    return this.access;
+  }
+  setAgentTools(kept: KeptAgentTools | undefined): void {
+    this.access = kept;
   }
 }
 
@@ -225,6 +233,7 @@ describe("the code-analysis client in the shell", () => {
     const { server, shell } = await setUp();
     await shell.start();
     expect(await shell.request({ op: "status" })).toEqual({
+      agentAccess: { kind: "local" },
       state: { kind: "local" },
       doubtful: false,
       serverHasNoHeartbeat: false,
@@ -1689,7 +1698,7 @@ describe("whether Settings ▸ Code Analysis shows the review agents", () => {
 
   // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheReviewAgentsShowWhenTheServerGivesTheirRoles
   it("asks the server again each time, and says whether its kit gives this token the role", async () => {
-    const { shell, route, kitCalls } = await connected();
+    const { shell, server, route, kitCalls } = await connected();
     expect(await shell.request({ op: "reviewAgents" })).toBe(true);
     expect(kitCalls()).toBe(1);
 
@@ -1706,6 +1715,20 @@ describe("whether Settings ▸ Code Analysis shows the review agents", () => {
     // The server away: the copy is offered to the agents, but no review is started.
     route.kit = "away";
     expect(await shell.request({ op: "reviewAgents" })).toBe(false);
+
+    // A level that gives no review is offered no kit, and none is asked for.
+    route.kit = WITH_ROLE;
+    const asked = kitCalls();
+    server.agentTools = "reading";
+    await shell.request({ op: "connect", serverAddress: ADDRESS, token: SECRET });
+    await until("the level", () => shell.status().agentAccess.kind === "told");
+    await until("the connection", () => shell.status().state.kind === "connected");
+    expect(await shell.request({ op: "reviewAgents" })).toBe(false);
+    expect(kitCalls()).toBe(asked);
+    server.agentTools = undefined;
+    await shell.request({ op: "connect", serverAddress: ADDRESS, token: SECRET });
+    await until("a server that does not say", () => shell.status().agentAccess.kind === "earlier");
+    await until("the connection", () => shell.status().state.kind === "connected");
 
     // An older server's kit has no such role.
     route.kit = OLDER;

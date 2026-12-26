@@ -1,4 +1,4 @@
-@source-sha 99c9803668e8083739b42f89501fae41c1f779f068e994eb22317e7d1b3b9139
+@source-sha 5c668182e7278b2062672d48f7f08f2509daf0e33c4a990d2b0affa0ca679005
 # ME Analyzer
 
 > Welche Intel-Management-Engine-Firmware das Image enthält und aus welchen Strukturen sie besteht.
@@ -13,13 +13,13 @@ Die Zeilenbezeichnungen stehen in jeder Sprache der Oberfläche auf Englisch: Es
 
 Die Registerkarte erscheint, sobald die Region gelesen ist. Manche Werte hängen von Datenbanken des Projekts ab, auf dem die Analyse beruht; sie werden geladen, während der Bereich geöffnet ist. Solange sie nicht geladen und berücksichtigt sind, steht bei diesen Werten **Loading…**, und die Zeile am unteren Rand des Bereichs nennt, was gerade geladen wird. Das betrifft den **File System State** einer Firmware mit EFS-Volume sowie die Zeile **Module checks** am Ende des Blocks **Messages**; auf der Registerkarte **Vollständige Angaben** entspricht ihr die Zeile **Modulprüfung** in der Gruppe **Probleme**. Die Meldungen darüber sind endgültig. Lässt sich eine Datenbank nicht laden, bleiben die angezeigten Werte bestehen.
 
-Die beiden Tasten in der Registerkartenzeile kopieren die Registerkarte als Text oder als Bild des Bereichs.
+Die beiden Schaltflächen zum Kopieren in der Registerkartenzeile kopieren die Registerkarte als Text oder als Bild des Bereichs.
 
 ## Konfiguration
 
 Die Registerkarte zeigt die Einstellungen aus den Konfigurationsdateien der Firmware so, wie Intel Flash Image Tool sie für die jeweilige Generation anordnet. Jede Datei bildet einen eigenen Block; seine Überschrift nennt den Namen der Datei und danach ihren Pfad und ihre Länge in Byte. Die Einstellungen tragen die Namen, die sie im Bereich von Flash Image Tool selbst haben; **auto** hinter einem Namen kennzeichnet eine Einstellung, die das Werkzeug selbst ausfüllt.
 
-Ein Image kann jede Datei in zwei Kopien enthalten, und die Registerkarte stellt sie nebeneinander. **FITC** ist der Eintrag in der Partition der [[term:oem-config|OEM-Konfiguration]], also das, was beim Erstellen des Images geschrieben wurde. **MFS** ist die Datei im [[term:mfs|Dateisystem]] der ME, also das, was die Plattform jetzt hält. In einer Region, in der die Engine noch nie gelaufen ist, gibt es keine Kopie im Dateisystem, und die Registerkarte hat nur eine Wertespalte. Weichen die Kopien voneinander ab, ist der Wert in der Spalte **MFS** fett gesetzt, denn er ist der gültige. Eine Abweichung allein ist kein Fehler: Die Plattform kann die Einstellung selbst geändert haben. Ein Strich bedeutet, dass die Kopie die Einstellung gar nicht enthält.
+Ein Image kann jede Datei in zwei Kopien enthalten, und die Registerkarte stellt sie nebeneinander. **FITC** ist das, was beim Erstellen des Images geschrieben wurde: der Eintrag in der Partition der [[term:oem-config|OEM-Konfiguration]], bei CSME 11 bis 14 die Dateien 6 und 7 des Dateisystems (`intel.cfg` und `fitc.cfg`). **MFS** ist die Datei im [[term:mfs|Dateisystem]] der ME, also das, was die Plattform jetzt hält. In einer Region, in der die Engine noch nie gelaufen ist, gibt es keine Kopie im Dateisystem, und die Registerkarte hat nur eine Wertespalte. Weichen die Kopien voneinander ab, ist der Wert in der Spalte **MFS** fett gesetzt, denn er ist der gültige. Eine Abweichung allein ist kein Fehler: Die Plattform kann die Einstellung selbst geändert haben. Ein Strich bedeutet, dass die Kopie die Einstellung gar nicht enthält.
 
 Die Schaltfläche **?** neben einer Einstellung zeigt deren Beschreibung aus Flash Image Tool mit dem Bezeichner, unter dem die Einstellung dort geführt wird. Legt das Werkzeug eine Einstellung nur bei einem bestimmten Wert einer anderen an, nennt dasselbe Fenster diese Bedingung; **vermutet** dahinter bedeutet, dass der Wert der Bedingung selbst nicht im Image steht und der Zweig aus den Dateien erschlossen wurde, die das Image enthält. Eine Einstellung, die das Werkzeug in diesem Image außer Kraft setzt, erscheint abgeschwächt: Ihr Wert ist vorhanden, gilt aber nicht.
 
@@ -31,13 +31,21 @@ Die decodierten Strukturen als Baum, in dem jeder Zeile tatsächliche Bytes der 
 
 Die Auswahl einer Zeile scrollt den Dump zu diesen Bytes und umrandet sie. Eine Datei des [[term:mfs|MFS]]- oder [[term:efs|EFS]]-Volumes liegt nicht an einem Stück: Ihre Zeile umrandet jeden Chunk der Datei, wo immer das Volume ihn abgelegt hat, und der Dump springt zu dem Chunk, mit dem die Datei beginnt (siehe [[term:zone|Zone]]). Eine Datei ohne Daten erscheint grau, wie eine leere Partition. Ein Doppelklick auf eine Zeile öffnet ihre Bytes in einem [[topic:fragments|Fragmentbereich]]; eine Datei des Volumes öffnet sich als ihr aus den Chunks zusammengesetzter Inhalt, mit dem Abzeichen **Zusammengesetzt**, und wird beim Zurückschreiben an dieselben Stellen gelegt. Die Detailliste unter dem Baum enthält die Felder des Headers dieser Zeile so, wie sie in der Datei stehen.
 
+## Region bereinigen
+
+Die Schaltfläche **Clear ME** in der Registerkartenzeile setzt die ME-Region in den Werkszustand zurück. Die Region einer benutzten Platine enthält Daten, die für genau einen PCH geschrieben wurden; auf einem anderen PCH sind sie ungültig. Das Bereinigen entfernt diese Daten und behält die Firmware und die OEM-Einstellungen; beim ersten Start legt die Engine ihre Daten neu an. Die Funktion ist für CSME 11 bis 16, 18 und 19 verfügbar und lässt sich in einem Schritt widerrufen. Vor der Änderung werden die Bereiche aufgeführt, die neu geschrieben werden. Die Schaltfläche ist nicht verfügbar, wenn die Region sich bereits im Werkszustand befindet oder die Datei schreibgeschützt ist.
+
+Bei CSME 11 bis 14 liegen die OEM-Einstellungen im Dateisystem selbst. Fehlen sie dort oder ist nach einem Firmware-Update eine frühere `intel.cfg` in der Region verblieben, bleibt die Region unverändert, und die Meldung nennt, was fehlt: Für einen solchen Dump ist eine saubere ME-Region derselben Version nötig.
+
+! Das Bereinigen ändert weder die Fuses des PCH noch die Einstellungen für End of Manufacturing oder den Flash-Descriptor. Prüfen Sie vor dem Schreiben des Flash-Chips die Zeile **EOM on First Boot**: Auf einem neuen PCH ist das Schließen von Manufacturing unumkehrbar. Die bereinigten Regionen wurden mit Werksimages verglichen; ein Start auf einer Platine mit anderem PCH wurde nicht erprobt. Bewahren Sie den ursprünglichen Dump auf.
+
 ## Was das Werkzeug meldet
 
 - **Ob das Image ME-Firmware enthält und in welcher Version.** Eine Region, die aus `FF` besteht, enthält keine. Die Version gibt die Plattformgeneration an, für die die Firmware gebaut wurde.
 - **Ob die Region vollständig ist.** Der Baum führt die Partitionen auf, die die Tabelle [[term:fpt|$FPT]] deklariert. Eine Partition, deren Bytes fehlen, oder eine, deren deklarierte Länge nicht zur Region passt, wird eigens ausgewiesen.
 - **Ob die Region eine Konfiguration enthält und welcher Art.** Platinenspezifische Einstellungen liegen in der [[term:mfs|MFS]]-Konfiguration und in der [[term:oem-config|OEM-Konfiguration]]; die Zeile **File System State** nennt, in welchem der drei Zustände sich das Dateisystem befindet.
 
-! Die ME-Region prüft die Engine vor ihrem Start. Eine an Ort und Stelle geänderte Region nimmt sie nicht an, und kein Editor erzeugt eine Manifest-Signatur, die die Engine annimmt. Was die Zustände der Region bedeuten und was aus dem Übertragen einer Region zwischen Platinen folgt, steht unter [[topic:recipe-me-check|Den ME-Bericht lesen]].
+! Die Engine prüft ihren Code und ihre geschützten Dateien, bevor sie sie verwendet. An Ort und Stelle geänderten Code oder eine so geänderte geschützte Datei nimmt sie nicht an, und kein Editor erzeugt eine Manifest-Signatur, die die Engine annimmt. Was die Zustände der Region bedeuten und was aus dem Übertragen einer Region zwischen Platinen folgt, steht unter [[topic:recipe-me-check|Den ME-Bericht lesen]].
 
 ## Die Begriffe des Werkzeugs
 

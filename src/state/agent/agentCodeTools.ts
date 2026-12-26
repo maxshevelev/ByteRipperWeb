@@ -385,7 +385,7 @@ function openAnswer(
 /**
  * What the app's code tools say: they name its Code panels and `open_code`.
  *
- * @upstream ByteRipperApp/Agent/AgentCodeTools.swift#AgentCodeTools.wording
+ * @upstream Packages/AgentDocuments/Sources/AgentDocuments/CodeReadings+AppWording.swift#CodeReadings.Wording.app
  */
 export const AGENT_CODE_WORDING: CodeReadingsWording = {
   query:

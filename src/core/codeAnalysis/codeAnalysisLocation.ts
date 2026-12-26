@@ -1,6 +1,7 @@
+import { type AgentAccess, accessForWord, sameAccess } from "@/core/agent/agentAccess";
 import { CodeAnalysisError } from "@/core/codeAnalysis/errors";
 import { HeartbeatWatch } from "@/core/codeAnalysis/heartbeatWatch";
-import type { SHA256Digest } from "@/core/codeAnalysis/models";
+import { SHA256Digest } from "@/core/codeAnalysis/models";
 import {
   isRedirect,
   RemoteStore,
@@ -52,6 +53,21 @@ export interface CodeAnalysisSettings {
   setServerAddress(serverAddress: string): void;
   /** Keeps the served store just connected to. */
   setStoreID(storeID: string): void;
+  /** The server's last word on what an agent may be given; undefined when none is kept. */
+  agentTools(): KeptAgentTools | undefined;
+  /** Keeps that word, or with undefined forgets it. */
+  setAgentTools(kept: KeptAgentTools | undefined): void;
+}
+
+/**
+ * The server's last word on `agentAccess`, for when it is away: whose it is — the server and the
+ * token, as a hash alone — and the word, absent where the server is one that does not say.
+ *
+ * @web-only a record of its own, where upstream keeps a dictionary in the defaults
+ */
+export interface KeptAgentTools {
+  readonly owner: string;
+  readonly word?: string | undefined;
 }
 
 /**
@@ -142,6 +158,12 @@ export interface CodeAnalysisLocationListener {
    * @web-only the shell's Ghidra calls, which end with it
    */
   readonly tokenRefused?: () => void;
+  /**
+   * `agentAccess` changed: the tools an agent is given follow it.
+   *
+   * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.agentAccessDidChange
+   */
+  readonly agentAccessChanged?: () => void;
 }
 
 /**
@@ -308,7 +330,11 @@ export class CodeAnalysisLocation {
   private stopHeartbeatTimer: (() => void) | undefined;
   private stopNetworkWatch: (() => void) | undefined;
   private hasNetwork = true;
-  /** Counts the choices applied: an `apply` that awaited the token gives way to a later one. */
+  /**
+   * Counts the choices applied: an `apply` that awaited the token gives way to a later one.
+   *
+   * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.timesApplied
+   */
   private generation = 0;
   /**
    * The changes of the server and its token, and the reads of the two, one after another: the
@@ -318,6 +344,7 @@ export class CodeAnalysisLocation {
   private changes: Promise<unknown> = Promise.resolve();
   /** Every token this process has read or kept: cut out of whatever is worded. */
   private readonly secrets = new Set<string>();
+  private currentAccess: AgentAccess;
 
   /** @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.init */
   constructor(options: CodeAnalysisLocationOptions) {
@@ -329,6 +356,76 @@ export class CodeAnalysisLocation {
     this.clock = options.clock;
     this.network = options.network;
     this.log = options.log;
+    // Until `apply` has read the token: with a server named, not that none is.
+    this.currentAccess =
+      CodeAnalysisLocation.serverURL(this.settings.serverAddress()) === undefined
+        ? { kind: "local" }
+        : { kind: "unknown" };
+  }
+
+  /**
+   * Which of the tools of the code an agent is given through the app, by the account on the server
+   * (upstream's `Design/SERVER_ACCOUNTS.md` §8).
+   *
+   * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.agentAccess
+   * @upstream-differs with a server named it is `unknown` until `apply` has read the token, which
+   * upstream reads at once
+   */
+  get agentAccess(): AgentAccess {
+    return this.currentAccess;
+  }
+
+  private setAccess(access: AgentAccess): void {
+    if (sameAccess(access, this.currentAccess)) return;
+    this.currentAccess = access;
+    this.tell((listener) => listener.agentAccessChanged?.());
+  }
+
+  /**
+   * Whose the kept word is: the server and the token, as a hash alone.
+   *
+   * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.accessOwner
+   */
+  private static accessOwner(server: { readonly url: string; readonly token: string }): string {
+    return SHA256Digest.of(`${server.url}\n${server.token}`).hex;
+  }
+
+  /**
+   * The access before the server has answered: its last word to this token, or none, and another
+   * server's or token's word goes.
+   *
+   * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.restoreAccess
+   */
+  private restoreAccess(
+    server: { readonly url: string; readonly token: string } | undefined
+  ): void {
+    const kept = this.settings.agentTools();
+    if (
+      server === undefined ||
+      kept === undefined ||
+      kept.owner !== CodeAnalysisLocation.accessOwner(server)
+    ) {
+      this.settings.setAgentTools(undefined);
+      this.setAccess({ kind: server === undefined ? "local" : "unknown" });
+      return;
+    }
+    this.setAccess(accessForWord(kept.word));
+  }
+
+  /**
+   * The server's word, from the mirror that follows it.
+   *
+   * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.told
+   */
+  private told(
+    word: string | undefined,
+    asked: number,
+    server: { readonly url: string; readonly token: string }
+  ): void {
+    // An answer to the server or the token before this one says nothing.
+    if (asked !== this.generation) return;
+    this.settings.setAgentTools({ owner: CodeAnalysisLocation.accessOwner(server), word });
+    this.setAccess(accessForWord(word));
   }
 
   /**
@@ -505,6 +602,7 @@ export class CodeAnalysisLocation {
     this.currentMirror = undefined;
     const lastStore = this.settings.storeID();
     const server = await this.currentServer();
+    if (generation === this.generation) this.restoreAccess(server);
     return { generation, lastStore, server };
   }
 
@@ -524,7 +622,9 @@ export class CodeAnalysisLocation {
       return;
     }
     const remote = new RemoteStore(server.url, server.token, this.transport);
-    const mirror = new StoreMirror(remote, this.files, this.mirrorsRoot);
+    const mirror = new StoreMirror(remote, this.files, this.mirrorsRoot, (word) =>
+      this.told(word, generation, server)
+    );
     this.currentRemote = remote;
     this.currentMirror = mirror;
     this.setState({ kind: "connecting" });
@@ -842,6 +942,10 @@ export class CodeAnalysisLocation {
         }
         if (RemoteStoreFailure.isRefused(error, 401)) {
           this.tell((listener) => listener.tokenRefused?.());
+          // Not away: the token is revoked, or its account disabled. A 403 is a right the token
+          // lacks, and says nothing of the level.
+          this.settings.setAgentTools(undefined);
+          this.setAccess({ kind: "told", tools: "none" });
         }
         const state = CodeAnalysisLocation.stateFor(error);
         if (state.kind === "refused" || state.kind === "unreachable") {

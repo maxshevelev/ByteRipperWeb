@@ -22,6 +22,8 @@ import type { SearchDirection } from "@/core/find/findContent";
 import type { Catalogue, LocalizedTextData } from "@/core/localization/localization";
 import type { ByteQuery } from "@/core/search/byteFindContent";
 import type { FITReport } from "@/firmware/fit/fitTable";
+import type { CleaningOutcome, CleaningStage } from "@/firmware/me/cleaning/meRegionCleaner";
+import type { CleaningRefusal } from "@/firmware/me/cleaning/refusal";
 import type { EFSVolume, MFSVolume } from "@/firmware/me/models/fileSystemFacts";
 import type { FirmwareAnalysis } from "@/firmware/me/models/firmwareAnalysis";
 import type { ProtectedRanges } from "@/firmware/uefi/protectedRanges";
@@ -659,6 +661,28 @@ export interface MeChecksumsRequest {
 }
 
 /**
+ * The region's factory state worked out, nothing written: `FileTable.dat` crosses as text for the
+ * two generations whose EFS volume is laid out by it, and for no other.
+ *
+ * @upstream Modules/MEATool/Sources/MEATool/MEACleaning.swift#MEACleaning.plan
+ */
+export interface MeCleanRequest {
+  readonly kind: "meClean";
+  readonly id: JobId;
+  readonly fileTableText: string | undefined;
+}
+
+/**
+ * Whether the region holds nothing of a board.
+ *
+ * @upstream Modules/MEATool/Sources/MEATool/MEACleaning.swift#MEACleaning.isClean
+ */
+export interface MeIsCleanRequest {
+  readonly kind: "meIsClean";
+  readonly id: JobId;
+}
+
+/**
  * The image the ME worker reads its region from: the blob the pane's tree is read from, handed
  * over again whenever that one is replaced.
  *
@@ -675,10 +699,18 @@ export type MeWorkerRequest =
   | MeOpenRequest
   | MeAnalyzeRequest
   | MeChecksumsRequest
-  | MeFileNamesRequest;
+  | MeFileNamesRequest
+  | MeCleanRequest
+  | MeIsCleanRequest;
 
 /** What the ME worker answers. @web-only see {@link MeOpenRequest} */
-export type MeWorkerResponse = MeAnalyzeResponse | MeChecksumsResponse | MeFileNamesResponse;
+export type MeWorkerResponse =
+  | MeAnalyzeResponse
+  | MeChecksumsResponse
+  | MeFileNamesResponse
+  | MeCleanStageResponse
+  | MeCleanResponse
+  | MeIsCleanResponse;
 
 /**
  * The words the worker is to speak.
@@ -1326,6 +1358,40 @@ export interface MeChecksumsResponse {
   readonly sha256: string | undefined;
   readonly sha384: string | undefined;
   readonly crc32: number | undefined;
+}
+
+/**
+ * A stage of a cleaning begun, told before its answer.
+ *
+ * @upstream Modules/MEATool/Sources/MEATool/MEACleaning.swift#MEACleaning.Step.init
+ */
+export interface MeCleanStageResponse {
+  readonly kind: "meCleanStage";
+  readonly id: JobId;
+  readonly stage: CleaningStage;
+}
+
+/**
+ * The changes, at offsets of the file; or why the region is left as it is; or what went wrong
+ * reading it.
+ *
+ * @upstream Modules/MEATool/Sources/MEATool/MEACleaning.swift#MEACleaning.Plan
+ * @upstream Modules/MEATool/Sources/MEATool/MEACleaning.swift#MEACleaning.Plan.outcome
+ * @upstream Modules/MEATool/Sources/MEATool/MEACleaning.swift#MEACleaning.Plan.writes
+ */
+export interface MeCleanResponse {
+  readonly kind: "meClean";
+  readonly id: JobId;
+  readonly outcome?: CleaningOutcome;
+  readonly refusal?: CleaningRefusal;
+  readonly problem?: string;
+}
+
+/** False as well when the region cannot be read, so that the button is there to say why. */
+export interface MeIsCleanResponse {
+  readonly kind: "meIsClean";
+  readonly id: JobId;
+  readonly isClean: boolean;
 }
 
 export type FirmwareWorkerResponse =

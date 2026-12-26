@@ -60,6 +60,7 @@ function says(hasMirror: boolean, changes = 0): void {
       doubtful: false,
       serverHasNoHeartbeat: false,
       hasMirror,
+      agentAccess: { kind: "earlier" },
     },
     settings: undefined,
     changes,

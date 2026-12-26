@@ -186,6 +186,8 @@ export class StandInServer {
   guids: Encoded | undefined;
   /** A token the server asks for; any request passes when undefined. */
   token: string | undefined;
+  /** The level `hello` says an agent has; a server that predates the word when undefined. */
+  agentTools: string | undefined;
   /** Objects answered with other bytes than their own, by hex. */
   readonly corrupt = new Set<string>();
   /** Every request, in order. */
@@ -218,7 +220,13 @@ export class StandInServer {
     try {
       switch (names[0]) {
         case "hello":
-          return json({ protocol: 1, store: this.storeID, epoch: this.epoch, seq: this.seq });
+          return json({
+            protocol: 1,
+            store: this.storeID,
+            epoch: this.epoch,
+            seq: this.seq,
+            agent_tools: this.agentTools,
+          });
         case "analyses": {
           if (digest !== undefined) return json(servedJSON(await this.store.served(digest)));
           const modules = [];

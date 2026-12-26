@@ -1174,6 +1174,11 @@ app.whenReady().then(() => {
     // The review kit of the analysis server, as prompts and resources (10k); its roles sign
     // with this computer's name, and nothing else is told it.
     content: codeAnalysisShell.agentContent(() => codeAnalysis.reviewKitMachineName()),
+    // The tools of the code are listed by the account's level on the server, as it changes.
+    access: {
+      now: () => codeAnalysisShell.agentAccess(),
+      changed: (listener) => codeAnalysisShell.subscribe({ access: listener }),
+    },
     // A call with every dump's tab closed, an app tab open, runs in a dump's tab made beside it.
     openWindow: () => windows.windowForAgent(),
     closeWindow: (contents) => windows.closeMadeForAgent(contents),

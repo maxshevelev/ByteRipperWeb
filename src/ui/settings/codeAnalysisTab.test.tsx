@@ -53,7 +53,14 @@ function shellSays(
 ): void {
   codeAnalysisStore.update(() => ({
     available: true,
-    status: { state, doubtful: false, serverHasNoHeartbeat: false, hasMirror: true, ...status },
+    status: {
+      state,
+      doubtful: false,
+      serverHasNoHeartbeat: false,
+      hasMirror: true,
+      agentAccess: { kind: "earlier" },
+      ...status,
+    },
     settings: {
       serverAddress: ADDRESS,
       tokenKept: true,
@@ -377,6 +384,7 @@ describe("Settings ▸ Code Analysis", () => {
           doubtful: true,
           serverHasNoHeartbeat: false,
           hasMirror: true,
+          agentAccess: { kind: "earlier" },
         },
         settings: { serverAddress: ADDRESS, tokenKept: true, tokenCanBeKept: true },
       })?.title

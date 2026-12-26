@@ -1,3 +1,4 @@
+import { type AgentAccess, accessRefusal, accessTools } from "@/core/agent/agentAccess";
 import { AgentArguments } from "@/core/agent/agentArguments";
 import { AgentConnection } from "@/core/agent/agentConnection";
 import type { AgentContent } from "@/core/agent/agentContent";
@@ -182,8 +183,11 @@ export class AgentHost {
    * The server the connections answer through. The same tools offered again change nothing; new
    * ones reach the connections already open too, each of whose clients is told the list changed —
    * a relay attaches as soon as the endpoint listens, which on a first launch, or after an update,
-   * is before any window has described the tools.
+   * is before any window has described the tools. The account's level on the analysis server
+   * changing (`access`) is told the same way: the tools appear and go in the sessions that are
+   * open.
    *
+   * @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.makeServer
    * @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.server
    * @upstream-differs the tools come from the app's pages and can arrive after a client has asked
    */
@@ -193,15 +197,25 @@ export class AgentHost {
     readonly tools: readonly AgentTool[];
     /** The prompts and resources (`AgentServer.content`): the service's own, the same each time. */
     readonly content?: AgentContent | undefined;
+    /** Which of the tools of the code the account may use; every one when left out. */
+    readonly access?: AgentAccess | undefined;
   }): void {
+    const access: AgentAccess = options.access ?? { kind: "earlier" };
+    const known = new Set(options.tools.map((tool) => tool.name));
     const key = JSON.stringify({
+      access,
       info: options.info,
       instructions: options.instructions,
       tools: options.tools.map(describeTool),
     });
     if (key === this.offered && options.content === this.server.content) return;
     this.offered = key;
-    const server = new AgentServer({ ...options, limits: { maxAnswerBytes: APP_ANSWER_BOUND } });
+    const server = new AgentServer({
+      ...options,
+      tools: accessTools(access, options.tools),
+      limits: { maxAnswerBytes: APP_ANSWER_BOUND },
+      leftOut: (name) => accessRefusal(access, name, known),
+    });
     this.server = server;
     for (const connection of this.connections.values()) connection.serve(server);
   }
@@ -1152,28 +1166,49 @@ export function shellService(
   changed: (what: "status" | "log") => void,
   own: readonly AgentTool[] = [],
   info: AgentServerInfo = { name: "byteripper", version: "" },
-  content?: AgentContent
+  content?: AgentContent,
+  initialAccess: AgentAccess = { kind: "earlier" }
 ): {
   readonly host: AgentHost;
   readonly router: AgentRouter;
   readonly offer: (catalogue: AgentCatalogueOffer) => void;
+  /**
+   * The account's level, the token or the server changed.
+   *
+   * @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.accessMayHaveChanged
+   */
+  readonly setAccess: (access: AgentAccess) => void;
 } {
   const host = new AgentHost(changed);
   const router = new AgentRouter(transport);
   const ownTools = own.map(serviceTool);
   const ownContent = content === undefined ? undefined : serviceContent(content);
-  const offer = (catalogue: AgentCatalogueOffer) =>
-    host.serve({
-      info: catalogue.info,
-      instructions: catalogue.instructions,
-      tools: serviceTools(catalogue.tools, ownTools, (tool, call) => router.route(tool, call)),
-      content: ownContent,
-    });
+  let access = initialAccess;
+  let offered: AgentCatalogueOffer | undefined;
+  const serve = (): void => {
+    if (offered !== undefined) {
+      host.serve({
+        info: offered.info,
+        instructions: offered.instructions,
+        tools: serviceTools(offered.tools, ownTools, (tool, call) => router.route(tool, call)),
+        content: ownContent,
+        access,
+      });
+    } else if (ownTools.length > 0 || ownContent !== undefined) {
+      // No words for how the tools go together until a page gives them.
+      host.serve({ info, tools: ownTools, content: ownContent, access });
+    }
+  };
+  const offer = (catalogue: AgentCatalogueOffer) => {
+    offered = catalogue;
+    serve();
+  };
+  const setAccess = (now: AgentAccess): void => {
+    access = now;
+    serve();
+  };
   // The service's own tools answer before any page has described the others, a window open or
   // not: the pages' list, with their words for how the tools go together, joins them when it comes.
-  if (ownTools.length > 0 || ownContent !== undefined) {
-    // No words for how the tools go together until a page gives them.
-    host.serve({ info, tools: ownTools, content: ownContent });
-  }
-  return { host, router, offer };
+  serve();
+  return { host, router, offer, setAccess };
 }

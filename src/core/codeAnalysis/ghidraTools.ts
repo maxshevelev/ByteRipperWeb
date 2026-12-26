@@ -2632,7 +2632,7 @@ export const GhidraTools = {
       name: "ghidra_forget",
       title: "Let a module's kept project go",
       description:
-        "Stops the module's owner and moves its kept Ghidra project to the Trash — the working folder (`trashed`) and the store's copy of the project, which would otherwise bring the same program back (`store_copy_trashed`, when the store kept one) — and answers where they went. The module's revisions, their artifacts and the shared review types stay, and the module opens again from its bytes and is analysed afresh. This is for a project whose program cannot be put right — an analysis gone wrong that a re-run should replace. Publish what is worth keeping first: the store is the only part that survives.",
+        "Lets go the kept Ghidra project of a module never published, held by you or by nobody: its owner stops, and the project goes to the Trash with every change in it. The module opens again from its bytes and is analysed afresh. For a program that cannot be put right.\n\nA module with a published revision is refused (`administrator_only`): its names, types and comments would have to be written again, so ask an administrator, who does it in the server's console. To drop unpublished changes only, call `ghidra_done` with `discard`: the module goes back to its last published revision.",
       inputSchema: AgentSchema.object({ module: GhidraTools.moduleProperty }, ["module"]),
       annotations: EDIT,
       run: async (call) => {

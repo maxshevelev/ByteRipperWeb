@@ -107,7 +107,9 @@ A region in the **Initialized** state holds more than settings written by the en
 Moving an initialized region to another board is therefore incorrect in itself. Two limits apply, and they are independent of each other:
 
 - **The data are bound to one part.** A region transferred whole and unaltered remains another chipset's region: a different chipset derives different keys and does not accept the protected files. An identical board model and an identical chipset model make no difference — the secret is unique to the part, not to the model.
-- **Editing is detected separately.** The engine verifies integrity before it starts, so a region altered in place is rejected whoever it belongs to.
+- **Editing is detected separately.** The engine verifies its code and its protected files before it uses them, so either is rejected once altered in place, whoever the region belongs to.
+
+The bound data can be removed instead: the region returns to its factory state, and the new chipset creates its own data at the first power-on. See [[topic:tool-me|ME Analyzer]], “Cleaning the region”.
 
 The state in the row is the fact the tool reports. What a board will do with a foreign region is not: there is no single outcome, and it depends on the generation of the chipset, on the particular board and on its system configuration. The repair community reports a slow power-on, individual functions not working afterwards, a reset on a timer, and on current chipsets no power-on at all.
 
@@ -115,7 +117,7 @@ An **Unconfigured** region from a manufacturer's update package carries no per-b
 
 Intel's **Flash Image Tool**, part of the manufacturer's CSME kit, is the tool that produces a configured region from a firmware image and a configuration file. It is named here because the **Flash Image Tool** row reports its version, and because the `fitc.cfg` module it writes is one of the criteria above. It is not related to the [[term:fit|Firmware Interface Table]], which the [[topic:tool-fit|FIT Table]] panel reads, despite the shared abbreviation.
 
-! ByteRipper does not build ME regions, does not configure them and does not write to a board. It reports what the region in the open file contains.
+! ByteRipper does not build ME regions, does not configure them and does not write to a board. It reports what the region in the open file contains and can remove from it the data of the board it was read from.
 
 ## The Full Info tab
 

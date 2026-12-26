@@ -171,6 +171,7 @@ import { DisclosureChevron } from "@/ui/toolPanel/DisclosureChevron";
 import { detailSplitProps, useFocusLeavesFold } from "@/ui/toolPanel/detailFold";
 import { RowCodeBadge, RowMarksIcons, rowMarkTitle, rowPaintAttrs } from "@/ui/toolPanel/RowMarks";
 import { useRoomBeforeOpening } from "@/ui/toolPanel/roomBeforeOpening";
+import { ToolBadge } from "@/ui/toolPanel/ToolBadge";
 import { forgetTableFolds, ToolDetail, toggleLargeDetailByUser } from "@/ui/toolPanel/ToolDetail";
 import {
   type ModuleSummaryCode,
@@ -2772,11 +2773,11 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
             )}
             aria-label={L("Show DMI Area")}
           >
-            <DmiBadge title={dmiButtonTitle(dmiStores)} />
+            <ToolBadge title={dmiButtonTitle(dmiStores)} />
           </button>
         ) : (
           <MenuButton
-            label={<DmiBadge title={dmiButtonTitle(dmiStores)} />}
+            label={<ToolBadge title={dmiButtonTitle(dmiStores)} />}
             title={L(
               "Show in the tree where the image keeps the board's serial number, UUID and model"
             )}
@@ -3607,24 +3608,3 @@ export const uefiStructureTool: ToolModule = {
   agentLocator: uefiAgentLocator,
   agentActions: uefiAgentActions,
 };
-
-/**
- * The DMI button's face: the words in a rounded frame, a badge rather than a glyph — no symbol
- * says "the board's identity", and the technician knows the area by that name, and by whose layout
- * it is: `Lenovo DMI`, `ASUS DMI` (`dmiButtonTitle`). Drawn in the text's colour, so the frame and
- * the words follow the theme.
- *
- * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIDMIBadgeButton.swift#UEFIDMIBadgeButton
- * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIDMIBadgeButton.swift#UEFIDMIBadgeButton.init
- * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIDMIBadgeButton.swift#UEFIDMIBadgeButton.draw
- * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIDMIBadgeButton.swift#UEFIDMIBadgeButton.title
- * @upstream-differs a CSS border and padding (`.uefi-dmi-badge`) where AppKit measures and
- * strokes the frame itself
- */
-function DmiBadge({ title }: { readonly title: string }) {
-  return (
-    <span className="uefi-dmi-badge" aria-hidden="true">
-      {title}
-    </span>
-  );
-}

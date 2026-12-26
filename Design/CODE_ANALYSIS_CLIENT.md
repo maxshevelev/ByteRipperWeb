@@ -427,17 +427,18 @@ step 10f on (at `e45f0c84` before it, which the server runs).
     by the token's rights, so here too.
   - **The Agent tab** shows these calls as the others: the log and the
     statistics are the service's.
-  - **The list does not change with the server** (`AgentGhidraTools`, 28f560a1:
-    "The list is fixed while the app runs, like every list here; which server
-    answers is decided at each call"): no `list_changed` when the server is
-    set, changed or removed. With no server named every `ghidra_` tool is
-    listed, and a call says so (10j).
-  - **Still open: the list by the account's level** (`ba786f45`,
-    `SERVER_ACCOUNTS.md` §8): `hello`'s `agent_tools` — `none`, `reading` or
-    `review`, a word not known read as `none` — decides which of the tools that
-    need the server are listed, and a change sends `list_changed`. Upstream has
-    built neither the server's word nor the app's part at `28f560a1`
-    ("Not built: `agent_tools` and the app's part"); ported once it does.
+  - **The list follows the account's level** (`50944a32`, `SERVER_ACCOUNTS.md`
+    §8; done 2026-12-26, G167): `hello` and `changes` say `agent_tools` —
+    `none`, `reading` or `review`, a word not known read as `none`, no word (an
+    earlier server) as everything. `accessTools` (`src/core/agent/agentAccess.ts`)
+    lists by it: with `review` every tool, below it the tools of reading, with
+    the texts of the others naming no tool left out; with no server named what
+    reads this PC's own store, and while the server has said nothing yet what
+    needs no right. The word is kept in `code-analysis.json` beside a hash of
+    whose it is, so the list stands while the server is away and goes with the
+    token. A change sends `list_changed` for tools, prompts and resources into
+    the sessions that are open; a call to a tool left out is refused in the
+    level's words; the review kit is offered with `review` alone.
 - [ ] **10g** — `GhidraTools`: the definitions, the reads, the lease and the publish.
   The texts at `e45f0c84`: `ghidra_publish` and `ghidra_done` answer
   `publish_running` after 40 s and go on, the same call joining it, `kept` and

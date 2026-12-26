@@ -1,3 +1,4 @@
+import { type AgentAccess, accessTools } from "@/core/agent/agentAccess";
 import type { AgentArguments } from "@/core/agent/agentArguments";
 import type { RelayCommand } from "@/core/agent/agentClientConfiguration";
 import type { AgentConnection } from "@/core/agent/agentConnection";
@@ -46,6 +47,7 @@ import { AgentHostTools } from "@/state/agent/agentHostTools";
 import { AgentModuleTools } from "@/state/agent/agentModuleTools";
 import { AgentRefsTools } from "@/state/agent/agentRefsTools";
 import { setAnnotationPlaces } from "@/state/agent/annotationWindows";
+import { codeAnalysisStore } from "@/state/codeAnalysisStore";
 import {
   loadAgentSettings,
   onSettingsFromOtherWindows,
@@ -282,7 +284,8 @@ export class AgentService {
 
     this.dumpTools = new AgentDumpTools(this.desk, () => this.bridge);
     this.annotationTools = new AgentAnnotationTools(this.desk, this.dumpTools, this.codeTools);
-    this.dumpTools.toolNamed = (name) => this.allTools().find((tool) => tool.name === name);
+    this.dumpTools.toolNamed = (name) =>
+      accessTools(this.access(), this.allTools()).find((tool) => tool.name === name);
     this.editTools = new AgentEditTools(this.desk);
     this.editTools.isAllowed = () => this.store.getSnapshot().editsAllowed;
     this.moduleTools = new AgentModuleTools(this.desk, modules);
@@ -336,11 +339,44 @@ export class AgentService {
   }
 
   /**
-   * Every tool, in the order `tools/list` gives them, with where it comes from and what it does —
-   * what the Agent window's Tools page lists. Built once: the tools do not change while the app
-   * runs.
+   * What the tools of the code are listed by: the account's level on the analysis server, as the
+   * shell last told this page; before it has, that it is not known. Everything where there is no
+   * shell to say, as in a test.
+   *
+   * @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.access
+   */
+  private access(): AgentAccess {
+    const { available, status } = codeAnalysisStore.getSnapshot();
+    if (!available) return { kind: "earlier" };
+    return status?.agentAccess ?? { kind: "unknown" };
+  }
+
+  /**
+   * The tools an agent is given, in the order `tools/list` gives them, with where each comes from
+   * and what it does — what the Agent window's Tools page lists.
    *
    * @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.catalogue
+   * @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.listed
+   */
+  listed(): readonly AgentToolEntry[] {
+    const all = this.catalogue();
+    const given = new Map(
+      accessTools(
+        this.access(),
+        all.map((entry) => entry.tool)
+      ).map((tool) => [tool.name, tool])
+    );
+    return all.flatMap((entry) => {
+      const tool = given.get(entry.tool.name);
+      return tool === undefined ? [] : [{ ...entry, tool }];
+    });
+  }
+
+  /**
+   * Every tool this build has, whatever the account may use. Built once: the tools do not change
+   * while the app runs.
+   *
+   * @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.everyTool
    */
   catalogue(): readonly AgentToolEntry[] {
     if (this.builtCatalogue !== undefined) return this.builtCatalogue;

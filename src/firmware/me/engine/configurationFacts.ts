@@ -33,10 +33,11 @@ import type {
   MIPStrapReading,
   UEPReading,
 } from "@/firmware/me/models/configurationFacts";
-import type {
-  MFSHomeRecord,
-  MFSVolume,
-  OEMConfiguration,
+import {
+  configurationStreamFiles,
+  type MFSHomeRecord,
+  type MFSVolume,
+  type OEMConfiguration,
 } from "@/firmware/me/models/fileSystemFacts";
 import type { FirmwareFamily } from "@/firmware/me/models/firmwareFacts";
 
@@ -187,9 +188,13 @@ export function readConfigurationFacts(options: {
     if (pins !== undefined && pins.length > 0) gpio = { path: GPIO_PATH, fromImage: false, pins };
   }
 
-  // The build's copy of each file: the OEM Configuration partition's record of it.
+  // The build's copy of each file: the OEM Configuration partition's record of it, or on CSME 11 to
+  // 14 the one the build put into the volume itself. The partition's replaces the volume's.
   const records = buildRecords(oemConfiguration, fileTable, mfsInfo, bytes, baseOffset);
   if (map !== undefined) {
+    for (const [path, record] of volumeBuildRecords(mfsInfo, mfsVolume, fileTable)) {
+      if (configurationFileAt(map, path) !== undefined) imageBytes.set(path, record);
+    }
     for (const [path, record] of records) {
       if (configurationFileAt(map, path) !== undefined) imageBytes.set(path, record);
     }
@@ -299,6 +304,45 @@ function buildRecords(
     if (path === undefined || at < 0 || record.size <= 0 || at + record.size > bytes.length)
       continue;
     found.push([path, bytes.subarray(at, at + record.size)]);
+  }
+  return found;
+}
+
+/**
+ * The files of the streams a CSME 11 to 14 build put into the volume itself: low-level files 6
+ * (intel.cfg) and 7 (fitc.cfg), in the order they are read. The OEM's record of a file replaces
+ * Intel's, so 7 comes after 6.
+ */
+function volumeBuildRecords(
+  mfsInfo: MFSVolumeInfo | undefined,
+  mfsVolume: MFSVolume | undefined,
+  table: FileTable | undefined
+): [string, Uint8Array][] {
+  const found: [string, Uint8Array][] = [];
+  if (mfsInfo === undefined) return found;
+  const keep = (path: string, owner: number, offset: number, size: number) => {
+    const stream = mfsInfo.files.find((file) => file.index === owner)?.content;
+    if (stream === undefined || size <= 0 || offset < 0 || offset + size > stream.length) return;
+    found.push([path, stream.subarray(offset, offset + size)]);
+  };
+  const byOwner = (one: { owningFile: number }, two: { owningFile: number }) =>
+    one.owningFile - two.owningFile;
+  for (const stream of [...(mfsVolume?.configurations ?? [])].sort(byOwner)) {
+    for (const { path, record } of configurationStreamFiles(stream)) {
+      keep(path, stream.owningFile, record.offset, record.size);
+    }
+  }
+  if (mfsVolume?.configurationsByID === undefined || table === undefined) return found;
+  const resolution = table.resolve(mfsInfo.ftblPlatform, mfsInfo.ftblDictionary);
+  for (const stream of [...mfsVolume.configurationsByID].sort(byOwner)) {
+    for (const record of stream.records) {
+      const path = table.recordForFileID(
+        record.fileID,
+        resolution.platform,
+        resolution.dictionary
+      )?.path;
+      if (path !== undefined) keep(path, stream.owningFile, record.offset, record.size);
+    }
   }
   return found;
 }

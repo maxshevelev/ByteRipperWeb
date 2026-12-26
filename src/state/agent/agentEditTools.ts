@@ -15,7 +15,7 @@ import { rangeJson } from "@/state/agent/agentHostTools";
 import { agentShell } from "@/state/agent/agentShell";
 import { recordJump } from "@/state/navigationStore";
 import { aDialogIsOpen, updateInParentQuietly, updateStepName } from "@/state/partUpdate";
-import { applyTransaction } from "@/state/toolEdits";
+import { applyTransaction, type ContentStamp } from "@/state/toolEdits";
 import { revealElsewhere } from "@/state/workspace/parentLinks";
 import {
   type ToolTransaction,
@@ -46,6 +46,12 @@ import {
 export const WRITE_LIMIT = 0x1_0000;
 /** The most bytes of what was there an answer repeats. */
 export const BEFORE_LIMIT = 64;
+/**
+ * The most writes an answer lists: a cleaned ME region is some two hundred.
+ *
+ * @upstream ByteRipperApp/Agent/AgentEditTools.swift#AgentEditTools.writtenLimit
+ */
+export const WRITTEN_LIMIT = 32;
 
 export class AgentEditTools {
   readonly desk: AgentDesk;
@@ -403,11 +409,16 @@ export class AgentEditTools {
 
   /**
    * Writes `transaction` into `place` as one undo step, brings the change on screen as a step of
-   * the navigation history, and answers what was there before.
+   * the navigation history, and answers what was there before. `over` is the content the writes
+   * were worked out for; a change worked out for none still goes only into `place`'s own document.
    *
    * @upstream ByteRipperApp/Agent/AgentEditTools.swift#AgentEditTools.apply
    */
-  async apply(transaction: ToolTransaction, place: AgentPlace): Promise<Json> {
+  async apply(
+    transaction: ToolTransaction,
+    place: AgentPlace,
+    over: ContentStamp = { document: place.document }
+  ): Promise<Json> {
     this.checkEditable(place);
     const pane = place.onScreen();
     const checked = validateTransaction(transaction);
@@ -426,11 +437,13 @@ export class AgentEditTools {
       );
     }
     const before = await Promise.all(
-      writes.map((write) =>
-        place.document.read(write.offset, Math.min(write.bytes.length, BEFORE_LIMIT))
-      )
+      writes
+        .slice(0, WRITTEN_LIMIT)
+        .map((write) =>
+          place.document.read(write.offset, Math.min(write.bytes.length, BEFORE_LIMIT))
+        )
     );
-    const problem = await applyTransaction(pane, checked.transaction);
+    const problem = await applyTransaction(pane, checked.transaction, over);
     if (problem !== undefined) {
       throw new AgentToolError(`Could not write into ${place.named}: ${problem}`);
     }
@@ -441,9 +454,9 @@ export class AgentEditTools {
       recordJump(pane);
       await agentShell.reveal?.(pane, first.offset, last.offset + last.bytes.length, false);
     }
-    return {
+    const answer: { [key: string]: Json } = {
       document: place.id,
-      written: writes.map((write, index): Json => {
+      written: writes.slice(0, WRITTEN_LIMIT).map((write, index): Json => {
         const was = before[index] ?? new Uint8Array();
         const members: { [key: string]: Json } = {
           start: hexNumber(write.offset),
@@ -456,5 +469,7 @@ export class AgentEditTools {
       undo: checked.transaction.name,
       saved: false,
     };
+    if (writes.length > WRITTEN_LIMIT) answer.written_total = writes.length;
+    return answer;
   }
 }

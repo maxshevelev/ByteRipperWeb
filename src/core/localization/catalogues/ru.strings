@@ -2628,3 +2628,36 @@
 
 /* G147, the web's own words (web-only): Save as Project with a tab not reopened yet. */
 "The unsaved content of “%2$@” is missing. It belongs to the tab not yet reopened: %1$@." = "Несохранённое содержимое файла «%2$@» не найдено. Оно относится к вкладке, которая ещё не открыта снова: %1$@.";
+
+/* The ME Analyzer's Clear ME (U17); copied word for word from upstream. */
+"Clear ME" = "Clear ME";
+"Clear the ME region?" = "Очистить ME-регион?";
+"Return the ME region to its factory state" = "Вернуть ME-регион в заводское состояние";
+"Working out the changes…" = "Расчёт изменений…";
+"Read the ME region" = "Чтение ME-региона";
+"Load the EFS layout table" = "Загрузка таблицы расположения файлов EFS";
+"Check the firmware version and the file system" = "Проверка версии прошивки и файловой системы";
+"Erase the board's data outside the file system" = "Удаление данных платы вне файловой системы";
+"Rebuild the MFS volume" = "Пересоздание тома MFS";
+"Rebuild the EFS volume" = "Пересоздание тома EFS";
+"Compare with the original" = "Сравнение с исходным регионом";
+"Areas that change: %1$@." = "Изменятся области: %1$@.";
+"The firmware and the OEM settings are kept." = "Прошивка и настройки OEM сохранятся.";
+"The first boot closes End of Manufacturing. This cannot be undone." = "При первом включении закроется End of Manufacturing. Это необратимо.";
+"The first boot may close End of Manufacturing. This cannot be undone." = "При первом включении может закрыться End of Manufacturing. Это необратимо.";
+"The fTPM keys are lost: BitLocker will ask for its recovery key." = "Ключи fTPM будут потеряны: BitLocker запросит ключ восстановления.";
+"CSME %1$@: not compared with a factory image." = "CSME %1$@: сверка с заводским образом не проводилась.";
+"ME Region Cleaned" = "ME-регион очищен";
+"The ME region was not changed" = "ME-регион не изменён";
+"The file was changed in the meantime. Try again." = "За это время файл изменился. Повторите попытку.";
+"No readable MFS file system was found in the ME region." = "В ME-регионе не найдена читаемая файловая система MFS.";
+"Cleaning is not supported for this firmware (version %1$@). It is available for CSME 11 to 16, 18 and 19." = "Очистка этой прошивки (версия %1$@) не поддерживается. Она доступна для CSME 11–16, 18 и 19.";
+"The version of the ME firmware could not be read." = "Не удалось прочитать версию прошивки ME.";
+"The region is already clean: it holds no data of a board." = "Регион уже чистый: данных платы в нём нет.";
+"The MFS file system is damaged: the configuration files cannot be read whole. Use a clean ME region of the same version." = "Файловая система MFS повреждена: файлы конфигурации не читаются целиком. Используйте чистый ME-регион той же версии.";
+"The OEM settings (file 7, fitc.cfg) are no longer in the file system. Cleaning would lose them. Use a clean ME region of the same version and Flash Image Tool." = "В файловой системе больше нет настроек OEM (файл 7, fitc.cfg), при очистке они были бы потеряны. Используйте чистый ME-регион той же версии и Flash Image Tool.";
+"File 6 (intel.cfg) belongs to another version of the firmware, as it does after an ME update. Use a clean ME region of the same version and Flash Image Tool." = "Файл 6 (intel.cfg) относится к другой версии прошивки, как бывает после обновления ME. Используйте чистый ME-регион той же версии и Flash Image Tool.";
+"The layout of the EFS volume is not known. The table is downloaded: check the internet connection and try again." = "Расположение файлов тома EFS неизвестно. Таблица загружается из интернета: проверьте подключение и повторите попытку.";
+"The EFS volume is damaged. Use a clean ME region of the same version." = "Том EFS повреждён. Используйте чистый ME-регион той же версии.";
+"This variant of CSME %1$@ is laid out differently from those the cleaning is known for." = "Эта разновидность CSME %1$@ устроена иначе, чем те, для которых очистка проверена.";
+"Could not read the file: %1$@" = "Не удалось прочитать файл: %1$@";

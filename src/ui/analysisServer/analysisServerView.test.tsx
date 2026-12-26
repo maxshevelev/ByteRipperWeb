@@ -30,6 +30,7 @@ const status = (state: CodeAnalysisStatus["state"], doubtful = false): CodeAnaly
   doubtful,
   serverHasNoHeartbeat: false,
   hasMirror: false,
+  agentAccess: { kind: "earlier" },
 });
 const settings = {
   serverAddress: "http://stand-in:1",
