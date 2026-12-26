@@ -11,7 +11,7 @@ Ein Bericht darüber, was die Firmware ist: Familie und Version, die [[term:sku|
 
 Die Zeilenbezeichnungen stehen in jeder Sprache der Oberfläche auf Englisch: Es sind die Bezeichnungen des Projekts, auf dem die Analyse beruht. Siehe [[topic:provenance|Woher dieses Wissen stammt]].
 
-Die Registerkarte erscheint, sobald die Region gelesen ist. Manche Werte hängen von Datenbanken des Projekts ab, auf dem die Analyse beruht; sie werden geladen, während der Bereich geöffnet ist. Solange sie nicht geladen und berücksichtigt sind, steht bei diesen Werten **Loading…**, und die Zeile am unteren Rand des Bereichs nennt, was gerade geladen wird. Das betrifft den **File System State** einer Firmware mit EFS-Volume sowie die Zeile **Module checks** am Ende des Blocks **Messages**; auf der Registerkarte **Vollständige Angaben** entspricht ihr die Zeile **Modulprüfung** in der Gruppe **Probleme**. Die Meldungen darüber sind endgültig. Lässt sich eine Datenbank nicht laden, bleiben die angezeigten Werte bestehen.
+Die Registerkarte erscheint, sobald die Region gelesen ist. Manche Werte hängen von Datenbanken des Projekts ab, auf dem die Analyse beruht; sie werden geladen, während der Bereich geöffnet ist. Solange sie nicht geladen und berücksichtigt sind, steht bei diesen Werten **Loading…**, und die Zeile am unteren Rand des Bereichs nennt, was gerade geladen wird. Das betrifft den **File System State** einer Firmware mit EFS-Volume sowie die Zeile **Module checks** am Ende des Blocks **Messages**; auf der Registerkarte **Details** entspricht ihr die Zeile **Modulprüfung** in der Gruppe **Probleme**. Die Meldungen darüber sind endgültig. Lässt sich eine Datenbank nicht laden, bleiben die angezeigten Werte bestehen.
 
 Die beiden Schaltflächen zum Kopieren in der Registerkartenzeile kopieren die Registerkarte als Text oder als Bild des Bereichs.
 
@@ -25,7 +25,7 @@ Die Schaltfläche **?** neben einer Einstellung zeigt deren Beschreibung aus Fla
 
 Die Einstellungen werden für CSME 11 bis 16 und CSME 18 gelesen. Bei anderen Generationen und bei einem Image ohne Konfigurationsdatei zeigt die Registerkarte **Keine Konfiguration gelesen**.
 
-## Vollständige Angaben
+## Details
 
 Die decodierten Strukturen als Baum, in dem jeder Zeile tatsächliche Bytes der Region entsprechen: die [[term:fpt|Partitionstabelle]], die [[term:cpd|Code-Partitionen]] und ihre Module, die [[term:manifest|Manifeste]], das [[term:mfs|Dateisystem]] und seine Konfiguration, die [[term:oem-config|OEM-Konfiguration]] und die [[term:utok|Unlock-Token]].
 

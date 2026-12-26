@@ -594,7 +594,8 @@
 "Superseded entries" = "Замінені записи";
 "Deleted entries" = "Видалені записи";
 "From github.com/platomav/CPUMicrocodes — a FIT only ever names Intel microcode." = "Джерело: github.com/platomav/CPUMicrocodes. У FIT буває лише мікрокод Intel.";
-"Full Info" = "Повна інформація";
+/* Shorter than upstream's "Повна інформація": it leaves the row room for Unlock FD and Clear ME. */
+"Full Info" = "Деталі";
 "Getting ready" = "Підготовка";
 "Go to Original" = "Перейти до оригіналу";
 "Go to Top Swap Copy" = "Перейти до копії Top Swap";
