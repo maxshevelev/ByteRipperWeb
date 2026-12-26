@@ -710,7 +710,8 @@ export type MeWorkerResponse =
   | MeFileNamesResponse
   | MeCleanStageResponse
   | MeCleanResponse
-  | MeIsCleanResponse;
+  | MeIsCleanResponse
+  | MeFailedResponse;
 
 /**
  * The words the worker is to speak.
@@ -1385,6 +1386,13 @@ export interface MeCleanResponse {
   readonly outcome?: CleaningOutcome;
   readonly refusal?: CleaningRefusal;
   readonly problem?: string;
+}
+
+/** An ask the ME worker could not answer, whichever it was. @web-only see {@link MeOpenRequest} */
+export interface MeFailedResponse {
+  readonly kind: "meFailed";
+  readonly id: JobId;
+  readonly problem: string;
 }
 
 /** False as well when the region cannot be read, so that the button is there to say why. */

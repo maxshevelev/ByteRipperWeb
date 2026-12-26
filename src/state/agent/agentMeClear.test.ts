@@ -6,6 +6,7 @@ import { decodeUtf8 } from "@/core/text/utf";
 import { factoryRegion, file, INTEL, usedRegion } from "@/firmware/me/testing/meCleaningRegions";
 import { readyFirmware } from "@/state/firmwareReady";
 import {
+  analyzePaneMe,
   applyPaneMeCleaning,
   closeFirmware,
   isPaneMeClean,
@@ -112,9 +113,9 @@ describe("me_clear", () => {
   });
 
   it.each([
-    ["the panel closes", () => closeFirmware("a")],
-    ["an edit replaces the tree", () => void parsePaneFirmware("a")],
-  ])("ends with a reason, and writes nothing, when %s under it", async (_, act) => {
+    ["the panel closes", "was closed", () => closeFirmware("a")],
+    ["an edit replaces the tree", "changed", () => void parsePaneFirmware("a")],
+  ])("ends with a reason, and writes nothing, when %s under it", async (_, what, act) => {
     agent.open(used);
     agent.service.setEditsAllowed(true);
     agent.answerInstead((request) => {
@@ -124,9 +125,33 @@ describe("me_clear", () => {
     const refused = await agent.call("me_clear");
     expect(refused.isError).toBe(true);
     expect(refused.text).toBe(
-      "The file changed while the change was being worked out. Nothing was written."
+      `The file ${what} while the change was being worked out. Nothing was written.`
     );
     expect(same(await bytesNow(), used)).toBe(true);
+  });
+
+  it("ends with the worker's reason when the worker could not answer", async () => {
+    agent.open(used);
+    agent.service.setEditsAllowed(true);
+    agent.answerInstead((request) =>
+      request.kind === "meClean"
+        ? { kind: "meFailed", id: request.id, problem: "It broke." }
+        : undefined
+    );
+    const refused = await agent.call("me_clear");
+    expect(refused.isError).toBe(true);
+    expect(refused.text).toContain("It broke.");
+  });
+
+  // The worker catches nothing of an analysis itself: what it throws is answered, with its reason.
+  it("answers an analysis that threw in the worker, and the ask after it", async () => {
+    agent.open(used);
+    await readyFirmware("a");
+    const broken = 5 as unknown as string;
+    const response = await analyzePaneMe("a", broken, undefined, undefined);
+    expect(response?.analysis).toBeUndefined();
+    expect(response?.problem).toEqual(expect.any(String));
+    expect(await isPaneMeClean("a")).toBe(false);
   });
 });
 

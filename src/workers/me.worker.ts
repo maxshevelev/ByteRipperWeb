@@ -133,6 +133,17 @@ function parsedDatabase(text: string): MEADatabase {
 
 scope.onmessage = (event: MessageEvent<MeWorkerRequest>) => {
   const request = event.data;
+  try {
+    answer(request);
+  } catch (error) {
+    // Whoever asked is told, rather than left waiting for an answer that will not come.
+    if (!("id" in request)) return;
+    const problem = error instanceof Error ? error.message : L("That image could not be read.");
+    post({ kind: "meFailed", id: request.id, problem });
+  }
+};
+
+function answer(request: MeWorkerRequest): void {
   switch (request.kind) {
     // The words the problems are said in.
     case "speakLanguage":
@@ -279,4 +290,4 @@ scope.onmessage = (event: MessageEvent<MeWorkerRequest>) => {
       return;
     }
   }
-};
+}

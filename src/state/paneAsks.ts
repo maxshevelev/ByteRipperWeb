@@ -107,11 +107,14 @@ export function endAsks(pane: PaneId, end: AskEnd): void {
   }
 }
 
-/** Ends the one ask of the tree's worker that carries `id`, which failed there; whether one did. */
-export function failAsk(pane: PaneId, id: number, problem: string): boolean {
-  return kinds.some(
-    (kind) => kind.of === "tree" && kind.endOne(pane, id, { kind: "failed", problem })
-  );
+/** Ends the one ask of a worker's — the tree's, or the ME one — that carries `id`, which failed there; whether one did. */
+export function failAsk(
+  pane: PaneId,
+  id: number,
+  problem: string,
+  of: "tree" | "me" = "tree"
+): boolean {
+  return kinds.some((kind) => kind.of === of && kind.endOne(pane, id, { kind: "failed", problem }));
 }
 
 /** The names of every kind, for the test that asks each of them. */

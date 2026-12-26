@@ -290,6 +290,10 @@ function meAnswered(pane: PaneId, held: PaneMeWorker, response: MeWorkerResponse
     cleaningAsks.answer(pane, response.id, response);
     return;
   }
+  if (response.kind === "meFailed") {
+    failAsk(pane, response.id, response.problem, "me");
+    return;
+  }
   if (held.latest.get(response.kind) !== response.id) return;
   switch (response.kind) {
     case "meAnalyze":
@@ -1244,7 +1248,8 @@ export function scanFirmwareCode(
  * makes can be taken back with the same key the user's own typing is. Then the
  * image is parsed again: the tree describes bytes, and these bytes changed.
  *
- * Returns the reason nothing was written, or nothing when it all was.
+ * Returns the reason nothing was written, or nothing when it all was — or when the panel closed,
+ * which leaves nobody to tell.
  *
  * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.fixChecksum
  * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.onFixChecksum
@@ -1267,14 +1272,18 @@ export async function fixFirmwareChecksum(
   if (over?.document !== slot.document) return nothing();
 
   // The panel may have closed while the change went through, and the tree with it.
-  if (workers[pane] === undefined) return changedMeanwhile();
+  if (workers[pane] === undefined) return undefined;
+  if (isBehind(pane)) return changedMeanwhile();
 
   const id = nextJob(pane);
   const answer = await new Promise<RepairWrites | AskEnd>((resolve) => {
     repairAsks.hold(pane, id, (writes, end) => resolve(writes ?? end ?? []));
     send(pane, { kind: "firmwareRepair", id, node: path });
   });
-  if ("kind" in answer) return answer.kind === "failed" ? answer.problem : changedMeanwhile();
+  if ("kind" in answer) {
+    if (answer.kind === "closed") return undefined;
+    return answer.kind === "failed" ? answer.problem : changedMeanwhile();
+  }
   const writes = answer;
   if (writes.length === 0) return nothing();
   // An edit made while the sum was worked out leaves it a sum of other bytes.
@@ -1315,7 +1324,7 @@ export function readPaneFit(pane: PaneId): Promise<FITReport | undefined> {
   // A change still waiting out its delay, or on its way, has bumped the generation
   // and has not reached the worker: what it answers now is of the bytes before it, and is
   // not kept as a reading of these.
-  const behind = pendingChanges.has(pane) || deliveries.has(pane);
+  const behind = isBehind(pane);
   return new Promise((resolve) => {
     // A second ask supersedes the first, which is then told no table was read.
     const id = nextAskJob(pane, "fitReport");
@@ -1505,6 +1514,7 @@ export async function planPaneFit(
   // The wait was long enough for another file, whose rows are others, or for the panel to close.
   if (asked !== undefined && !contentIsStill(pane, asked)) return refused(0, changed());
   if (workers[pane] === undefined) return closed(0);
+  if (isBehind(pane)) return refused(0, changed());
   const id = nextAskJob(pane, "fitEdit");
   const planned = await new Promise<FitEditResponse | AskEnd>((resolve) => {
     // A second edit supersedes the first, which is then told it did not happen:
@@ -1732,7 +1742,20 @@ export function analyzePaneMe(
   const promise = new Promise<MeAnalyzeResponse | undefined>((resolve) => {
     // A second ask supersedes the first, which is then told nothing was analysed.
     askMeWorker(pane, { kind: "meAnalyze", databaseText, huffmanText, fileTableText }, (job) =>
-      meAsks.holdAlone(pane, job, resolve)
+      meAsks.holdAlone(pane, job, (response, end) =>
+        resolve(
+          response ??
+            (end?.kind === "failed"
+              ? {
+                  kind: "meAnalyze",
+                  id: job as JobId,
+                  regionOffset: 0,
+                  analysis: undefined,
+                  problem: end.problem,
+                }
+              : undefined)
+        )
+      )
     );
   }).then((response) => {
     // Only the ask that started it clears it: an edit may have dropped this
@@ -1979,15 +2002,16 @@ async function askAboutCleaning(
   pane: PaneId,
   request: Omit<MeCleanRequest, "id"> | Omit<MeIsCleanRequest, "id">,
   stage: (stage: CleaningStage) => void = () => {}
-): Promise<MeCleanResponse | MeIsCleanResponse | undefined> {
+): Promise<MeCleanResponse | MeIsCleanResponse | AskEnd> {
   await settleFirmwareChanges(pane);
-  if (workers[pane]?.content === undefined) return undefined;
+  if (workers[pane]?.content === undefined) return { kind: "closed" };
+  if (isBehind(pane)) return { kind: "replaced" };
   return new Promise((resolve) => {
     askMeWorker(pane, request, (job) => {
       cleaningStages.set(job, stage);
-      cleaningAsks.hold(pane, job, (response) => {
+      cleaningAsks.hold(pane, job, (response, end) => {
         cleaningStages.delete(job);
-        resolve(response);
+        resolve(response ?? end ?? { kind: "replaced" });
       });
     });
   });
@@ -1995,8 +2019,9 @@ async function askAboutCleaning(
 
 /**
  * The pane's ME region in its factory state, as the writes that bring it there: nothing is written.
- * `major` is the analysis's version of the firmware. Nothing when the file changed meanwhile: the
- * writes would be of other bytes.
+ * `major` is the analysis's version of the firmware. Nothing when the file changed meanwhile — the
+ * writes would be of other bytes — or the panel closed; `english` is an agent's call, which is told
+ * of the close.
  *
  * @upstream Modules/MEATool/Sources/MEATool/MEACleaning.swift#MEACleaning.plan
  * @upstream-differs worked out in the ME worker, which reads the region as it begins: the table is
@@ -2005,7 +2030,8 @@ async function askAboutCleaning(
 export async function planPaneMeCleaning(
   pane: PaneId,
   major: number,
-  progress: (step: CleaningStep) => void
+  progress: (step: CleaningStep) => void,
+  english = false
 ): Promise<(MeCleanResponse & { readonly over: ContentStamp }) | undefined> {
   const over = contentStamp(pane);
   if (over === undefined) return undefined;
@@ -2016,7 +2042,14 @@ export async function planPaneMeCleaning(
     fileTableText = (await settled(fileTableStore, () => loadFileTable())).body?.text;
   }
   const response = await askAboutCleaning(pane, { kind: "meClean", fileTableText }, progress);
-  if (response?.kind !== "meClean" || !contentIsStill(pane, over)) return undefined;
+  if (response.kind === "failed" || (response.kind === "closed" && english)) {
+    const problem =
+      response.kind === "failed"
+        ? response.problem
+        : "The file was closed while the change was being worked out. Nothing was written.";
+    return { kind: "meClean", id: 0 as JobId, problem, over };
+  }
+  if (response.kind !== "meClean" || !contentIsStill(pane, over)) return undefined;
   return { ...response, over };
 }
 
@@ -2054,7 +2087,7 @@ export async function applyPaneMeCleaning(
  */
 export async function isPaneMeClean(pane: PaneId): Promise<boolean | undefined> {
   const response = await askAboutCleaning(pane, { kind: "meIsClean" });
-  return response?.kind === "meIsClean" ? response.isClean : undefined;
+  return response.kind === "meIsClean" ? response.isClean : undefined;
 }
 
 /** Who is waiting for an analysis's names. */
@@ -2113,13 +2146,41 @@ const pendingChanges = new Map<PaneId, PendingChange>();
  */
 const deliveries = new Map<PaneId, Promise<void>>();
 
-/** Hands a change over, after the one already on its way or the parse still reading the content. */
+/** How many times each pane's tree was closed: a change for one that has closed is not the next's. */
+const closings = new Map<PaneId, number>();
+
+/** Whether the pane's document has changes its worker has not been handed. */
+const isBehind = (pane: PaneId): boolean => pendingChanges.has(pane) || deliveries.has(pane);
+
+/**
+ * Whether a change could not be handed over, its bytes not being readable: it waits, with no timer
+ * of its own, for the next edit or the next question to take it along.
+ */
+export const firmwareDeliveryFailed = (pane: PaneId): boolean => {
+  const held = pendingChanges.get(pane);
+  return held !== undefined && held.timer === undefined;
+};
+
+/**
+ * Hands a change over, after the one already on its way or the parse still reading the content.
+ * One that fails is held again with whatever came since, so the pane stays behind.
+ */
 function deliver(pane: PaneId, change: ToolContentChange): Promise<void> {
+  const closed = closings.get(pane);
+  const attempt = async (): Promise<void> => {
+    if (closings.get(pane) !== closed) return;
+    const worker = workers[pane];
+    try {
+      await deliverContentChange(pane, change);
+    } catch {
+      if (workers[pane] !== worker) return;
+      const since = pendingChanges.get(pane);
+      if (since === undefined) pendingChanges.set(pane, { change, timer: undefined });
+      else since.change = mergedWith(change, since.change);
+    }
+  };
   const before = deliveries.get(pane) ?? treesOnTheirWay[pane];
-  const run =
-    before === undefined
-      ? deliverContentChange(pane, change)
-      : before.catch(() => undefined).then(() => deliverContentChange(pane, change));
+  const run = before === undefined ? attempt() : before.catch(() => undefined).then(attempt);
   const under = run.finally(() => {
     if (deliveries.get(pane) === under) deliveries.delete(pane);
   });
@@ -2185,7 +2246,8 @@ export function noteFirmwareContentChange(pane: PaneId, change: ToolContentChang
 
 /**
  * Hands over a change that is still waiting out its delay, now, and waits until it — and any other
- * already on its way — has gone through.
+ * already on its way — has gone through, and once more for what landed meanwhile. No longer: under
+ * a stream of edits there would be no end to it, and the asker looks whether the pane is behind.
  *
  * What an agent's question is asked after: its edit and its next question can be a moment apart, and
  * the tree it asks must be about the bytes it just wrote. The worker answers in the order it was
@@ -2194,7 +2256,7 @@ export function noteFirmwareContentChange(pane: PaneId, change: ToolContentChang
  * @web-only upstream's tree reads the pane's bytes where they are, so there is no change to wait for
  */
 export async function settleFirmwareChanges(pane: PaneId): Promise<void> {
-  for (;;) {
+  for (let pass = 0; pass < 2; pass++) {
     const held = pendingChanges.get(pane);
     if (held !== undefined) {
       if (held.timer !== undefined) clearTimeout(held.timer);
@@ -2203,7 +2265,6 @@ export async function settleFirmwareChanges(pane: PaneId): Promise<void> {
     }
     const under = deliveries.get(pane);
     if (under === undefined) return;
-    // Another edit may have landed while this one went through: it is waited for as well.
     await under;
   }
 }
@@ -2240,7 +2301,9 @@ async function deliverContentChange(pane: PaneId, change: ToolContentChange): Pr
   const held = workers[pane];
   if (held === undefined) return;
   if (change.kind === "reloaded") {
-    await parsePaneFirmware(pane);
+    const content = await currentContent(pane);
+    if (content === undefined || workers[pane] !== held) return;
+    openFirmware(pane, content, paneState(pane)?.origin?.layout);
     return;
   }
   // The worker reads its own `Blob`, so the content as it now stands has to
@@ -2286,6 +2349,14 @@ export function closeFirmware(pane: PaneId): void {
   // The next worker's trees are numbered from one again: what the helper was asked for this one's
   // is not asked for theirs.
   for (const key of helperAsked) if (key.startsWith(`${pane}:`)) helperAsked.delete(key);
+  // Changes on their way to this tree are not the next one's — unless that is being read already,
+  // and may have read past them.
+  if (treesOnTheirWay[pane] === undefined) {
+    closings.set(pane, (closings.get(pane) ?? 0) + 1);
+    clearTimeout(pendingChanges.get(pane)?.timer);
+    pendingChanges.delete(pane);
+    deliveries.delete(pane);
+  }
   // The worker is gone: whatever was asked of it is answered now, or never.
   endAsks(pane, { kind: "closed" });
   firmwareStore.update((state) => ({ panes: { ...state.panes, [pane]: undefined } }));

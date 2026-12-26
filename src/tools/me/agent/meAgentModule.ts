@@ -176,7 +176,7 @@ export const meAgentEdits: readonly ToolAgentEdit[] = [
           "The firmware here is not a CSME; Clear ME is for CSME 11 to 16, 18 and 19."
         );
       }
-      const plan = await planPaneMeCleaning(host.pane, analysis.version.major, () => {});
+      const plan = await planPaneMeCleaning(host.pane, analysis.version.major, () => {}, true);
       if (plan === undefined) {
         throw new AgentToolError(
           "The file changed while the change was being worked out. Nothing was written."
