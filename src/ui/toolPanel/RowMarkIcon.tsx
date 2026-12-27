@@ -110,44 +110,22 @@ function Glyph({ mark }: { readonly mark: ToolRowMark }) {
         </>
       );
 
-    // `checkmark.seal.fill`: the seal, with a tick cut out of it.
-    //
-    // The outline is SF Symbols' own, measured rather than drawn by eye: the
-    // symbol was rendered by AppKit at 900 points, its silhouette walked along
-    // 1440 rays from the centre, and that walk folded onto one eighth and
-    // averaged. The folding is what makes it a seal — the eight lobes are one
-    // measured lobe repeated, where twenty hand-written vertices could only
-    // lean.
-    //
-    // Measured, it is a wave and not a scallop: the radius falls from 7.5 to
-    // 6.22 and back as a cosine of eight times the angle, with no corner
-    // anywhere on the outline. Sixteen cubics — one shape and its mirror, eight
-    // times over — follow it to within 0.7% of the radius, which is four
-    // hundredths of a pixel at the 13 the panels draw it at. Arcs meeting in
-    // points, which is what stood here, read as a flower and a little square.
-    //
-    // It reaches 7.5 where the circles reach 7, because cutting eight bays out
-    // of a disc costs it more than it costs them: the octagon above takes the
-    // same licence at its corners, which are 7.47 out on the diagonals. At 7.5
-    // the bays land at 6.22 and the mean reach is 6.9, so the seal reads the
-    // same size as the circle beside it, which is what it is judged against.
-    //
-    // The tick is the hole SF Symbols leaves, measured from the same render, and
-    // scaled with the seal: its box spans 0.29 to 0.70 of the seal's width, and
-    // the stroke below is what those numbers come to — 1.04 wide, round caps,
-    // round join.
+    // `checkmark.seal.fill`: a seal of this edition's own, two rounded squares an eighth of a turn
+    // apart, with a tick cut out of it. Drawn from that geometry and never from the system's symbol,
+    // which is licensed for Apple's platforms alone. Its points reach a little past the circles'
+    // 7, the bays between them costing it more than a circle loses, so the two read one size.
     case "newest":
       return (
         <>
           <path
             fill="currentColor"
-            d="M15.5 8C15.5 6.82 14.07 6.36 13.76 5.61C13.45 4.87 14.14 3.53 13.3 2.7C12.47 1.86 11.13 2.55 10.39 2.24C9.64 1.93 9.18 0.5 8 0.5C6.82 0.5 6.36 1.93 5.61 2.24C4.87 2.55 3.53 1.86 2.7 2.7C1.86 3.53 2.55 4.87 2.24 5.61C1.93 6.36 0.5 6.82 0.5 8C0.5 9.18 1.93 9.64 2.24 10.39C2.55 11.13 1.86 12.47 2.7 13.3C3.53 14.14 4.87 13.45 5.61 13.76C6.36 14.07 6.82 15.5 8 15.5C9.18 15.5 9.64 14.07 10.39 13.76C11.13 13.45 12.47 14.14 13.3 13.3C14.14 12.47 13.45 11.13 13.76 10.39C14.07 9.64 15.5 9.18 15.5 8z"
+            d="M13.55 12.05Q13.55 13.55 12.05 13.55L3.95 13.55Q2.45 13.55 2.45 12.05L2.45 3.95Q2.45 2.45 3.95 2.45L12.05 2.45Q13.55 2.45 13.55 3.95zM9.06 14.79Q8 15.85 6.94 14.79L1.21 9.06Q0.15 8 1.21 6.94L6.94 1.21Q8 0.15 9.06 1.21L14.79 6.94Q15.85 8 14.79 9.06z"
           />
           <path
-            d="M5.38 8.38 7.23 10.68l3.28-5.07"
+            d="M5.2 8.2 7.2 10.2 10.9 6"
             fill="none"
             style={KNOCKOUT_STROKE}
-            strokeWidth="1.04"
+            strokeWidth="1.4"
             strokeLinecap="round"
             strokeLinejoin="round"
           />

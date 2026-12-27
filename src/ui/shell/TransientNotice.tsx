@@ -1,7 +1,7 @@
 import { L, localized } from "@/core/localization/localization";
 import { type Notice, type NoticeGlyph, noticeStore } from "@/state/noticeStore";
 import { useStore } from "@/state/useStore";
-import { SystemSymbol, type SystemSymbolName } from "@/ui/shell/SystemSymbol";
+import { DrawnSymbol, type DrawnSymbolName } from "@/ui/shell/DrawnSymbol";
 
 /**
  * The glyph on a plate that has something to read: the sign over the lines.
@@ -10,16 +10,18 @@ import { SystemSymbol, type SystemSymbolName } from "@/ui/shell/SystemSymbol";
  * bullet beside them.
  *
  * @upstream ByteRipperApp/Window/TransientNoticeView.swift#TransientNoticeView.symbolPointSize
+ * @upstream-differs a drawing's side with its margin, as large as a symbol of upstream's 72 points
  */
-const SYMBOL_SIZE = 72;
+const SYMBOL_SIZE = 88;
 
 /**
  * The glyph on a plate that is nothing but the glyph — big enough to read as a
  * sign rather than as an icon beside missing text.
  *
  * @upstream ByteRipperApp/Window/TransientNoticeView.swift#TransientNoticeView.glyphPointSize
+ * @upstream-differs a drawing's side with its margin, as large as a symbol of upstream's 76 points
  */
-const GLYPH_SIZE = 76;
+const GLYPH_SIZE = 92;
 
 /** What a plate that is only its glyph says to a reader who cannot see it. */
 const GLYPH_LABEL: () => Record<NoticeGlyph, string> = localized(() => ({
@@ -95,10 +97,10 @@ function Plate({ notice, leaving }: { readonly notice: Notice; readonly leaving:
       role="status"
       aria-label={glyphOnly ? GLYPH_LABEL()[notice.glyph] : notice.lines.join(" ")}
     >
-      <SystemSymbol
+      <DrawnSymbol
         className="transient-notice-glyph"
-        name={NOTICE_SYMBOLS[notice.glyph]}
-        pointSize={glyphOnly ? GLYPH_SIZE : SYMBOL_SIZE}
+        name={NOTICE_SIGNS[notice.glyph]}
+        size={glyphOnly ? GLYPH_SIZE : SYMBOL_SIZE}
       />
       {glyphOnly ? null : (
         <div className="transient-notice-lines">
@@ -117,7 +119,7 @@ function Plate({ notice, leaving }: { readonly notice: Notice; readonly leaving:
 }
 
 /**
- * The system symbol of each sign: what upstream passes as a plate's `symbol:`.
+ * The drawing of each sign: upstream passes the system's symbol as a plate's `symbol:`.
  *
  * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAToolViewController.copySummaryGlyph
  * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAToolViewController.copyScreenshotGlyph
@@ -125,17 +127,17 @@ function Plate({ notice, leaving }: { readonly notice: Notice; readonly leaving:
  * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/SearchWrapSigns.swift#SearchWrapSigns.forward
  * @upstream Packages/ToolModuleKit/Sources/ToolModuleKit/SearchWrapSigns.swift#SearchWrapSigns.backward
  * @upstream ByteRipperApp/Window/SurfaceCommands.swift#SurfaceCommands.useSelectionForFind
- * @upstream-differs drawn (`SystemSymbol`), so there is no fallback to choose
+ * @upstream-differs this edition's own drawings (`DrawnSymbol`), so there is no fallback to choose
  */
-export const NOTICE_SYMBOLS: Record<NoticeGlyph, SystemSymbolName> = {
-  wrapForward: "arrow.trianglehead.topright.capsulepath.clockwise",
-  wrapBackward: "arrow.trianglehead.bottomleft.capsulepath.clockwise",
-  smartSearch: "wand.and.sparkles",
-  addedToFavorites: "star.fill",
-  copySummary: "doc.on.doc",
+export const NOTICE_SIGNS: Record<NoticeGlyph, DrawnSymbolName> = {
+  wrapForward: "wrapForward",
+  wrapBackward: "wrapBackward",
+  smartSearch: "smartSearch",
+  addedToFavorites: "star",
+  copySummary: "copy",
   copyScreenshot: "camera",
   cleaned: "eraser",
-  unlocked: "lock.open",
+  unlocked: "unlocked",
   linkCopied: "link",
-  warning: "exclamationmark.triangle",
+  warning: "warning",
 };

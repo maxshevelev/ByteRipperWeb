@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { L } from "@/core/localization/localization";
-import { SystemSymbol } from "@/ui/shell/SystemSymbol";
+import { DrawnSymbol } from "@/ui/shell/DrawnSymbol";
 
 /** How long the check mark says it was copied before the copy sign comes back. */
 const COPIED_FOR_MS = 1500;
@@ -77,7 +77,7 @@ export function CopyableText({
             <path d="M3 8.5l3.2 3.2L13 4.5" />
           </svg>
         ) : (
-          <SystemSymbol name="doc.on.doc" pointSize={12} />
+          <DrawnSymbol name="copy" size={16} />
         )}
       </button>
     </fieldset>

@@ -101,8 +101,8 @@ import type { ToolValueTone } from "@/tools/toolValueTone";
 import { useZoneSelection } from "@/tools/toolZoneSelection";
 import { HelpPopover } from "@/ui/help/HelpPopover";
 import { HelpPopoverLayout, HelpPopoverProse } from "@/ui/help/HelpPopoverLayout";
+import { DrawnSymbol } from "@/ui/shell/DrawnSymbol";
 import { PaneDivider } from "@/ui/shell/PaneDivider";
-import { SystemSymbol } from "@/ui/shell/SystemSymbol";
 import { ColumnResizer } from "@/ui/toolPanel/ColumnResizer";
 import { columnTemplate, type TableColumn, useColumnWidths } from "@/ui/toolPanel/columnWidths";
 import { DisclosureChevron } from "@/ui/toolPanel/DisclosureChevron";
@@ -1166,7 +1166,7 @@ function MeToolView({ context }: { readonly context: ToolContext }) {
                         aria-label={L("Copy Summary")}
                         onClick={copySummary}
                       >
-                        <SystemSymbol name="doc.on.doc" pointSize={11} />
+                        <DrawnSymbol name="copy" size={15} />
                       </button>
                     ),
                   },
@@ -1180,7 +1180,7 @@ function MeToolView({ context }: { readonly context: ToolContext }) {
                         aria-label={L("Copy Screenshot")}
                         onClick={copyScreenshot}
                       >
-                        <SystemSymbol name="camera" pointSize={11} />
+                        <DrawnSymbol name="camera" size={15} />
                       </button>
                     ),
                   },
