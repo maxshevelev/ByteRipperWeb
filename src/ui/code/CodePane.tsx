@@ -21,6 +21,7 @@ import { shortcutLabel } from "@/state/keyboardShortcuts";
 import type { SurfaceId } from "@/state/workspaceStore";
 import { useShowsCodeReadiness } from "@/tools/codeReadinessDisplay";
 import { CODE_READINESS_SYMBOL, codeReadinessWords } from "@/tools/toolRowMarks";
+import { BookGlyph } from "@/ui/code/BookGlyph";
 import { CodeDescriptionView } from "@/ui/code/CodeDescriptionView";
 import { CodeExplanationPopover } from "@/ui/code/CodeExplanationPopover";
 import { CodeFunctionPopover } from "@/ui/code/CodeFunctionPopover";
@@ -123,6 +124,7 @@ import {
   lineSegments,
   lineStarts,
 } from "@/ui/code/codeText";
+import { NavigatorBarGlyph } from "@/ui/code/NavigatorBarGlyph";
 import { rowsToDraw, useScrollWindow, useTopRowKept } from "@/ui/code/scrollWindow";
 import { usePlayingFlash } from "@/ui/code/usePlayingFlash";
 import { HelpButton } from "@/ui/help/HelpButton";
@@ -478,43 +480,6 @@ function orderButton(
         tooltip: L("Gather the module's code into the groups the review made"),
       };
   }
-}
-
-/**
- * The eye of Clear New marks: what was new has been seen.
- *
- * @upstream-differs a browser has no SF Symbols: an inline drawing of `eye`
- */
-function EyeGlyph() {
-  return (
-    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-      <path
-        d="M1.5 8C3.2 5 5.4 3.5 8 3.5S12.8 5 14.5 8C12.8 11 10.6 12.5 8 12.5S3.2 11 1.5 8Z"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.3"
-        strokeLinejoin="round"
-      />
-      <circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" strokeWidth="1.3" />
-    </svg>
-  );
-}
-
-/** The order's symbol, drawn as the list it lays out. */
-function OrderGlyph({ order, onlyOpenWay }: { order: FunctionOrder; onlyOpenWay: boolean }) {
-  const path =
-    order === "address"
-      ? "M3 4h10M3 8h10M3 12h10"
-      : order === "groups"
-        ? "M2 4h4M8 4h6M4 8h10M4 12h10M2 4v8"
-        : onlyOpenWay
-          ? "M3 3v4h4M7 7v4h4M11 11h2"
-          : "M3 3v10M3 7h5M3 12h5M8 7v4h5";
-  return (
-    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-      <path d={path} fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-    </svg>
-  );
 }
 
 /**
@@ -963,7 +928,7 @@ function CodeNavigator({
             disabled={!controller.clearNewMarksIsEnabled}
             onClick={() => controller.clearNewMarks()}
           >
-            <EyeGlyph />
+            <NavigatorBarGlyph sign="seen" />
           </button>
         )}
         {state.list !== "functions" ? null : (
@@ -991,7 +956,9 @@ function CodeNavigator({
                     controller.setFunctionOrder(order);
                   }}
                 >
-                  <OrderGlyph order={order} onlyOpenWay={state.showsOnlyOpenWay} />
+                  <NavigatorBarGlyph
+                    sign={order === "calls" && state.showsOnlyOpenWay ? "openWay" : order}
+                  />
                 </button>
               );
             })}
@@ -1589,27 +1556,6 @@ function RecipeLine({ manifest }: { readonly manifest: AnalysisManifest }) {
       </svg>
       <span>{recipeSummary(manifest)}</span>
     </div>
-  );
-}
-
-/**
- * The book's three forms, drawn after the SF Symbols upstream's are: open, closed with lines of
- * text on it, and closed and empty.
- *
- * @upstream-differs a browser has no SF Symbols: an inline drawing of each
- */
-function BookGlyph({ symbol }: { readonly symbol: "book" | "text.book.closed" | "book.closed" }) {
-  return (
-    <svg viewBox="0 0 18 18" width="17" height="17" aria-hidden="true" className="code-book">
-      {symbol === "book" ? (
-        <path d="M9 4.6C7.4 3.4 5.2 3 2.6 3.1v10.6c2.6-.1 4.8.3 6.4 1.5 1.6-1.2 3.8-1.6 6.4-1.5V3.1C12.8 3 10.6 3.4 9 4.6Zm0 0v10.6" />
-      ) : (
-        <>
-          <path d="M4.6 2.6h9.4v12.8H4.6a1.4 1.4 0 0 1-1.4-1.4V4a1.4 1.4 0 0 1 1.4-1.4ZM5.8 2.6v12.8" />
-          {symbol === "text.book.closed" ? <path d="M8 6h4M8 8.4h4M8 10.8h2.6" /> : null}
-        </>
-      )}
-    </svg>
   );
 }
 
