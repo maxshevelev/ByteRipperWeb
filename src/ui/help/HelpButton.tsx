@@ -2,23 +2,22 @@
  * The question mark in a circle that opens the help at the page about what it
  * stands beside.
  *
- * Two shapes, as upstream has two, because the app has two kinds of place to
- * put one:
+ * It looks the same wherever it stands: the grey outline of the other small
+ * controls, in the accent under the pointer. Two shapes differ in the room
+ * alone:
  *
- * - `standard` belongs at the foot of a form or a dialog — the platform's own
- *   round help button upstream, and here a circle of the same size and weight
- *   as the buttons beside it.
- * - `inline` is a glyph for a panel's own chrome, where a bezelled round
- *   button would not fit and would read as one somebody forgot to style. It is
- *   in a link's colour (the stylesheet's), because it opens something: the help.
+ * - `standard` belongs at the foot of a form or a dialog, as high as the
+ *   buttons beside it and pushed to the row's start.
+ * - `inline` stands in a panel's own chrome and beside a word, and takes no
+ *   more room than its circle.
  *
  * Both carry their destination, so a caller wires nothing: the button knows its
  * page and opens it.
  *
  * @upstream Packages/HelpUI/Sources/HelpUI/HelpButton.swift#HelpButton
- * @upstream-differs upstream takes AppKit's `.helpButton` bezel for the round
- * one, which a browser has no equivalent of; both shapes are drawn here, and
- * the glyph is the same circle the dock's help pill wears
+ * @upstream-differs one look for all, where upstream has the system's round
+ * button in a form, a link-coloured glyph in a panel and a solid grey circle in
+ * a title bar (the owner's decision, 2026-12-27)
  */
 
 import { helpTerm, helpTopic } from "@/core/help/helpBook";
@@ -28,20 +27,20 @@ import { L } from "@/core/localization/localization";
 import { appEdition } from "@/platform/edition";
 import { helpStore, showHelp } from "@/state/helpStore";
 import { useStore } from "@/state/useStore";
+import { HelpGlyph } from "@/ui/help/HelpGlyph";
 import { helpNameOf } from "@/ui/help/helpNames";
 
 export interface HelpButtonProps {
   /** Where this `?` goes. */
   readonly link: HelpLink;
   /**
-   * `standard` for a form, `inline` for a panel's chrome, `greyCircle` for a panel's title bar:
-   * the mark dark on a solid grey circle, a step darker than one over text.
+   * `standard` for a form, `inline` for a panel's chrome and its title bar.
    *
    * @upstream Packages/HelpUI/Sources/HelpUI/HelpButton.swift#HelpButton.standard
    * @upstream Packages/HelpUI/Sources/HelpUI/HelpButton.swift#HelpButton.inline
    * @upstream Packages/HelpUI/Sources/HelpUI/HelpButton.swift#HelpButton.greyCircle
    */
-  readonly shape?: "standard" | "inline" | "greyCircle";
+  readonly shape?: "standard" | "inline";
   /** A label of the caller's own, where the page's title is not what to say. */
   readonly label?: string;
   /**
@@ -95,11 +94,7 @@ export function HelpButton({ link, shape = "standard", label, onOpen }: HelpButt
       title={says}
       aria-label={says}
     >
-      <svg viewBox="0 0 16 16" aria-hidden="true">
-        <circle cx="8" cy="8" r={shape === "greyCircle" ? 7.5 : 6.2} />
-        <path d="M6.1 6.1a1.9 1.9 0 1 1 2.5 1.8c-.5.2-.8.6-.8 1.1v.4" />
-        <circle cx="7.8" cy="11.6" r="0.75" />
-      </svg>
+      <HelpGlyph />
     </button>
   );
 }

@@ -1,6 +1,7 @@
 import { L } from "@/core/localization/localization";
 import { WORD_SIZES, wordSizeTitle } from "@/render/hexGrid/hexLayout";
 import { CpuidGlyph } from "@/ui/cpuidLookup/CpuidGlyph";
+import { HelpGlyph } from "@/ui/help/HelpGlyph";
 import { NotesGlyph } from "@/ui/notes/NotesGlyph";
 import { ChevronShapes } from "@/ui/shell/chevronGlyph";
 import { MenuButton } from "@/ui/shell/MenuButton";
@@ -15,7 +16,6 @@ import {
   FindGlyph,
   ForwardGlyph,
   GoToGlyph,
-  HelpGlyph,
   IdenticalGlyph,
   MinimapGlyph,
   PaneLayoutGlyph,
@@ -289,7 +289,7 @@ export function ToolbarView({
           <MenuButton
             key={key}
             className="toolbar-help"
-            label={<HelpGlyph />}
+            label={<HelpGlyph className="help-glyph" />}
             ariaLabel={L("Help", { context: "menu" })}
             title={L("Where to start reading the help book")}
             entries={help}

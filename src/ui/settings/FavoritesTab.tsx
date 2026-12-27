@@ -548,7 +548,7 @@ export function FavoritesTab() {
           <span>{L("Name")}</span>
           <span>{L("Pattern")}</span>
           <span>{L("Encoding")}</span>
-          <span>{L("Match Case")}</span>
+          <span>{L("Match Case", { context: "column" })}</span>
         </div>
         <ol className="favorites-body" aria-label={L("Search Patterns")}>
           {rows.length === 0 ? (

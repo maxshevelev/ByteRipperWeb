@@ -14,13 +14,13 @@ afterEach(() => {
 
 describe("the Code panel's help", () => {
   // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testTheHeaderOpensTheHelpForTheCodePanel
-  it("opens the page about the Code panel, as a grey circle", () => {
+  it("opens the page about the Code panel", () => {
     vi.stubGlobal("byteripperDesktop", {});
     const help = codeTitleBarHelp() as ReactElement<HelpButtonProps>;
     expect(help.props.link).toEqual(topicLink(TOPIC.codePanel));
-    expect(help.props.shape).toBe("greyCircle");
+    expect(help.props.shape).toBe("inline");
     const html = renderToStaticMarkup(help);
-    expect(html).toContain('data-shape="greyCircle"');
+    expect(html).toContain('data-shape="inline"');
     expect(html).toContain("<svg");
   });
 

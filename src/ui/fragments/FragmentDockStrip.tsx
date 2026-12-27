@@ -2,7 +2,7 @@ import { L } from "@/core/localization/localization";
 import type { PanelId } from "@/state/fragmentDock";
 import { CpuidGlyph } from "@/ui/cpuidLookup/CpuidGlyph";
 import { PANE_DRAG_TYPE } from "@/ui/drag/dragDrop";
-import { HelpGlyph } from "@/ui/fragments/DockPanelHeader";
+import { HelpGlyph } from "@/ui/help/HelpGlyph";
 import { NotesGlyph } from "@/ui/notes/NotesGlyph";
 import { PartBadge } from "@/ui/parts/PartBadge";
 import { CloseButton } from "@/ui/shell/CloseButton";

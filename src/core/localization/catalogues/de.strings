@@ -708,6 +708,7 @@
 "Manifest" = "Manifest";
 "Master" = "Master";
 "Match Case" = "Groß-/Kleinschreibung";
+"column|Match Case" = "Schreibung";
 "match case" = "Groß-/Kleinschreibung beachten";
 "ME Analyzer" = "ME Analyzer";
 "Meaning" = "Bedeutung";

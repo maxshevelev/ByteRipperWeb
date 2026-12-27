@@ -708,6 +708,7 @@
 "Manifest" = "Маніфест";
 "Master" = "Master";
 "Match Case" = "Враховувати регістр";
+"column|Match Case" = "Регістр";
 "match case" = "з урахуванням регістру";
 "ME Analyzer" = "ME Analyzer";
 "Meaning" = "Що це означає";

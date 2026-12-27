@@ -3,6 +3,7 @@ import type { HelpLink } from "@/core/help/helpIds";
 import { focusDump } from "@/state/navigationStore";
 import type { PaneId } from "@/state/paneId";
 import { frontPane, workspaceStore } from "@/state/workspaceStore";
+import { useMovedDialog } from "@/ui/dialogs/movedDialog";
 import { HelpButton } from "@/ui/help/HelpButton";
 import { CloseButton } from "@/ui/shell/CloseButton";
 import { desktopBridge } from "@/ui/shell/desktopMenu";
@@ -159,6 +160,23 @@ export function keyboardBackAfterDialog(
   give();
 }
 
+/** Whether a dialog's pointer event is on its backdrop: its own, and outside its box. */
+export function isOnBackdrop(event: {
+  readonly target: unknown;
+  readonly currentTarget: Pick<Element, "getBoundingClientRect">;
+  readonly clientX: number;
+  readonly clientY: number;
+}): boolean {
+  if (event.target !== event.currentTarget) return false;
+  const box = event.currentTarget.getBoundingClientRect();
+  return (
+    event.clientX < box.left ||
+    event.clientX > box.right ||
+    event.clientY < box.top ||
+    event.clientY > box.bottom
+  );
+}
+
 export function Dialog({
   open,
   title,
@@ -170,6 +188,8 @@ export function Dialog({
   onCancelRequest,
 }: DialogProps) {
   const ref = useRef<HTMLDialogElement | null>(null);
+  const moveBy = useMovedDialog(ref, open);
+  const pressedOutside = useRef(false);
 
   useEffect(() => {
     const element = ref.current;
@@ -225,19 +245,21 @@ export function Dialog({
       // same as Cancel. The backdrop belongs to the dialog element, so a click
       // on it reaches the element too — and so does a click in the gap a
       // child's margin leaves inside it. Only a point outside the box is outside.
+      //
+      // The browser also calls it a click when the button went down inside and came up outside —
+      // text selected past the edge, a reach for a corner to resize by. So the press counts too:
+      // both ends of the tap are outside, or it closes nothing.
+      onPointerDown={(event) => {
+        pressedOutside.current = isOnBackdrop(event);
+      }}
       onClick={(event) => {
-        if (event.target !== event.currentTarget) return;
-        const box = event.currentTarget.getBoundingClientRect();
-        const inside =
-          event.clientX >= box.left &&
-          event.clientX <= box.right &&
-          event.clientY >= box.top &&
-          event.clientY <= box.bottom;
-        if (!inside) onClose();
+        const tapped = pressedOutside.current && isOnBackdrop(event);
+        pressedOutside.current = false;
+        if (tapped) onClose();
       }}
     >
       {closeButton === true ? (
-        <div className="dialog-head">
+        <div className="dialog-head" onPointerDown={moveBy}>
           <h2 className="dialog-title">{title}</h2>
           <span className="dialog-head-end">
             {helpLink === undefined ? null : <HelpButton link={helpLink} shape="inline" />}
@@ -245,7 +267,9 @@ export function Dialog({
           </span>
         </div>
       ) : (
-        <h2 className="dialog-title">{title}</h2>
+        <h2 className="dialog-title" onPointerDown={moveBy}>
+          {title}
+        </h2>
       )}
       {children}
     </dialog>

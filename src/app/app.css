@@ -1528,6 +1528,12 @@ textarea,
   display: flex;
 }
 
+/* A dialog is moved by its title row (`useMovedDialog`). */
+.dialog > .dialog-title,
+.dialog > .dialog-head {
+  touch-action: none;
+}
+
 .dialog:focus,
 .help-popover:focus {
   outline: none;
@@ -5642,8 +5648,17 @@ button.uefi-title {
 
 /* ── Settings ─────────────────────────────────────────────────────────── */
 
+/* From one tab to another only the bottom edge moves: the width is one for every tab, and the top
+   stands where it is rather than half the difference higher or lower, as a centred dialog's does. */
 .settings-dialog {
-  max-width: min(44rem, 94vw);
+  --settings-top: min(4rem, 6vh);
+  width: min(44rem, 94vw);
+  max-width: none;
+  /* Moved down, it has the room that is left under it: a longer tab scrolls, and the top stays. */
+  max-height: calc(100vh - 2 * var(--settings-top) - max(0px, var(--moved-down, 0px)));
+  min-height: min(16rem, 80vh);
+  margin-top: var(--settings-top);
+  margin-bottom: auto;
 }
 
 /* Only the page scrolls: the title and the tab strip stay on screen however long the tab is, as
@@ -5714,12 +5729,26 @@ button.uefi-title {
 /* The Settings tabs are a `.tab-strip` across the dialog: each tab takes its share of the width. */
 .settings-tabs {
   display: flex;
-  flex-wrap: wrap;
   margin: 0.6rem 1rem 0;
 }
 
+/* A picture and its name under it, as a settings window's toolbar has them: every tab as wide as
+   the next, a long name on two lines. */
 .settings-tab {
-  flex: 1 1 auto;
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  gap: 3px;
+  padding: 6px 3px 5px;
+  font-size: 10px;
+  line-height: 12px;
+  text-align: center;
+}
+
+.settings-tab[aria-selected="true"] > .settings-tab-glyph {
+  color: var(--accent);
 }
 
 .settings-pane {
@@ -6038,7 +6067,7 @@ button.uefi-title {
 /* The Favorites tab (§11): wider than the others, because four columns have to
    fit and the pattern is the one with something to say. */
 .settings-favorites {
-  width: min(540px, 80vw);
+  width: 100%;
 }
 
 .settings-favorites .settings-problem {
@@ -6056,7 +6085,7 @@ button.uefi-title {
 
 .favorites-row {
   display: grid;
-  grid-template-columns: 18px 110px minmax(0, 1fr) auto 76px;
+  grid-template-columns: 18px 130px minmax(0, 1fr) 104px 84px;
   align-items: center;
   gap: 6px;
   min-height: 22px;
@@ -6066,6 +6095,23 @@ button.uefi-title {
 .favorites-row.is-head {
   border-bottom: 1px solid var(--border);
   color: var(--text-muted);
+}
+
+/* A title stands over its fields' text, past their frame and padding. */
+.favorites-row.is-head > :nth-child(2),
+.favorites-row.is-head > :nth-child(3) {
+  padding-left: 4px;
+}
+
+.favorites-row.is-head > :last-child {
+  text-align: center;
+}
+
+/* As wide as the longest encoding's name, the rest of the row being the pattern's. */
+.favorites-row .settings-select {
+  display: block;
+  width: 100%;
+  min-width: 0;
 }
 
 /* Four rows' worth at least, twelve before the list scrolls. */
@@ -7132,13 +7178,8 @@ button.uefi-title {
   }
 }
 
-/* The `?` that opens the help at the page about what it stands beside.
-
-   Two shapes, as upstream has two: the round button a form carries at the start
-   of its actions, and the quiet glyph a panel's chrome has room for. Upstream
-   gets the first from AppKit's own help bezel; a browser has none, so both are
-   drawn here — and both wear the circle the dock's help pill wears, so a reader
-   meets one sign for the help and not three. */
+/* The `?` that opens the help at the page about what it stands beside: one look wherever it is, the
+   grey of the small controls round it, the accent under the pointer. */
 .help-button {
   display: inline-flex;
   align-items: center;
@@ -7151,68 +7192,16 @@ button.uefi-title {
   cursor: pointer;
 }
 
-.help-button svg {
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 1.2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.help-button circle:last-of-type {
-  fill: currentcolor;
-  stroke: none;
-}
-
 .help-button:hover {
   color: var(--accent);
 }
 
-/* A form's own: the size of the buttons it stands beside, and pushed to the
+/* A form's own: as high as the buttons it stands beside, and pushed to the
    left of the row so the actions that act stay together on the right. */
 .help-button[data-shape="standard"] {
   width: var(--toolbar-control-height);
   height: var(--toolbar-control-height);
   margin-right: auto;
-}
-
-.help-button[data-shape="standard"] svg {
-  width: 18px;
-  height: 18px;
-}
-
-/* A panel's chrome: sized like the icon controls beside it, and in a link's
-   colour, because it opens something — the help (upstream b7248e3c, the
-   design guide's §4). */
-.help-button[data-shape="inline"] {
-  color: var(--accent);
-}
-
-.help-button[data-shape="inline"] svg {
-  width: 15px;
-  height: 15px;
-}
-
-/* A panel's title bar: the mark dark on a solid grey circle, the circle a step darker than one
-   over text, since it stands on the bar (`GreyCircleSymbol.circleOnBar`).
-
-   @upstream Packages/HelpUI/Sources/HelpUI/HelpButton.swift#HelpButton.greyCircle */
-.help-button[data-shape="greyCircle"] {
-  color: var(--text);
-}
-
-.help-button[data-shape="greyCircle"] svg {
-  width: 16px;
-  height: 16px;
-}
-
-.help-button[data-shape="greyCircle"] circle:first-of-type {
-  fill: var(--grey-circle-on-bar);
-  stroke: none;
-}
-
-.help-button[data-shape="greyCircle"]:hover {
-  color: var(--text);
 }
 
 /* What stands before the panel's own buttons in a pane's title bar: the header's own gap, eight
