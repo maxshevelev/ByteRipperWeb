@@ -54,7 +54,7 @@ import { DockPanelHeader, HelpGlyph } from "@/ui/fragments/DockPanelHeader";
 import { HelpBlocks, HelpKey } from "@/ui/help/HelpBlocks";
 import { helpNameOf, plainHelpName } from "@/ui/help/helpNames";
 import { detectKeyboardPlatform } from "@/ui/pane/hexKeys";
-import { SystemSymbol } from "@/ui/shell/SystemSymbol";
+import { DrawnSymbol } from "@/ui/shell/DrawnSymbol";
 
 /**
  * The chord a reader on this keyboard types — what a search over the book
@@ -148,7 +148,7 @@ export function HelpPanel() {
             aria-label={L("Copy Link to This Page")}
             title={L("Copy Link to This Page")}
           >
-            <SystemSymbol name="link" pointSize={11} />
+            <DrawnSymbol name="link" size={15} />
           </button>
         ) : null}
       </DockPanelHeader>
