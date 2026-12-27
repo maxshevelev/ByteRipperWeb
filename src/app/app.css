@@ -6067,7 +6067,7 @@ button.uefi-title {
 /* The Favorites tab (§11): wider than the others, because four columns have to
    fit and the pattern is the one with something to say. */
 .settings-favorites {
-  width: min(540px, 80vw);
+  width: 100%;
 }
 
 .settings-favorites .settings-problem {
@@ -6085,7 +6085,7 @@ button.uefi-title {
 
 .favorites-row {
   display: grid;
-  grid-template-columns: 18px 110px minmax(0, 1fr) auto 76px;
+  grid-template-columns: 18px 130px minmax(0, 1fr) 104px 144px;
   align-items: center;
   gap: 6px;
   min-height: 22px;
@@ -6095,6 +6095,23 @@ button.uefi-title {
 .favorites-row.is-head {
   border-bottom: 1px solid var(--border);
   color: var(--text-muted);
+}
+
+/* A title stands over its fields' text, past their frame and padding. */
+.favorites-row.is-head > :nth-child(2),
+.favorites-row.is-head > :nth-child(3) {
+  padding-left: 4px;
+}
+
+.favorites-row.is-head > :last-child {
+  text-align: center;
+}
+
+/* As wide as the longest encoding's name, the rest of the row being the pattern's. */
+.favorites-row .settings-select {
+  display: block;
+  width: 100%;
+  min-width: 0;
 }
 
 /* Four rows' worth at least, twelve before the list scrolls. */
