@@ -651,6 +651,7 @@
 "Index/IO registers, not an address" = "регістри Index/IO, а не адреса";
 "Indexing…" = "Індексування…";
 "Insert" = "Вставити";
+"typing|Insert" = "Вводити";
 "Insert %1$@ byte(s) at offset %2$@. Existing bytes from this offset on will shift." = "За адресою %2$@ буде вставлено байтів: %1$@. Наявні байти, починаючи з цієї адреси, зсунуться.";
 "Insert at Start" = "Вставити на початок";
 "Insert File at Start…" = "Вставити файл на початок…";
@@ -1593,7 +1594,6 @@
 "There was nothing to put back." = "Немає змін для повернення.";
 "Two writes cover 0x%1$@." = "Два записи перекриваються за адресою 0x%1$@.";
 "Undo in “%1$@” takes it back." = "«Скасувати» в «%1$@» повертає все назад.";
-"Undo takes it back." = "«Скасувати» повертає все назад.";
 "%1$@ copy" = "%1$@ копія";
 "Zoom In" = "Збільшити";
 "Zoom Out" = "Зменшити";
@@ -2640,6 +2640,7 @@
 "Unlock the flash descriptor?" = "Відкрити дескриптор флеш-пам’яті?";
 "The flash descriptor was not changed" = "Дескриптор флеш-пам’яті не змінено";
 "Show Descriptor" = "Показати дескриптор";
+"The change can be undone." = "Зміну можна скасувати.";
 "ME configuration" = "Конфігурація ME";
 "EOM on First Boot: Enabled → Disabled" = "EOM on First Boot: Enabled → Disabled";
 "No changes: EOM on First Boot was already off." = "Змін немає: налаштування EOM on First Boot уже було вимкнено.";

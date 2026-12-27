@@ -748,8 +748,8 @@ export class CodeUsages {
   }
 
   /**
-   * The global a node's line declares, and where its name stands: `UINT8 gFan; /* at 0x80000 *\/`
-   * or `#define GPIO_A (*(volatile T *)0xF000)`.
+   * The global a node's line declares, and where its name stands: `UINT8 gFan; /* at 0x80000 *\/`,
+   * `const T *gST = NULL; /* at 0x32BB0 *\/` or `#define GPIO_A (*(volatile T *)0xF000)`.
    *
    * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/CodeUsages.swift#CodeUsages.declaredGlobal
    */
@@ -759,7 +759,9 @@ export class CodeUsages {
       const rest = line.slice(marker + 6);
       const digits = /^[^ ;]*/u.exec(rest)?.[0] ?? "";
       const address = CodeAddress.fromHex(digits);
-      const last = CodeUsages.identifierRanges(line.slice(0, marker)).at(-1);
+      // Up to the `=`: a value may be a name too.
+      const head = line.slice(0, marker).split("=", 1)[0] ?? "";
+      const last = CodeUsages.identifierRanges(head).at(-1);
       if (address === undefined || last === undefined) return undefined;
       return { address, name: last };
     }

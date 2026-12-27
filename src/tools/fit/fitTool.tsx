@@ -657,12 +657,11 @@ function FitToolView({ context }: { readonly context: ToolContext }) {
               return;
             }
             say(
-              // @upstream-differs Undo rather than ⌘Z: the key is the platform's
               `${
                 fix.writes.length > 1
                   ? L("Checksum written, in the Top Swap backup's table too.")
                   : L("Checksum written.")
-              } ${L("Undo takes it back.")}`
+              } ${L("The change can be undone.")}`
             );
           });
           return;

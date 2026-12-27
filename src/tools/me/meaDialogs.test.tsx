@@ -39,6 +39,7 @@ describe("the dialog after Unlock FD", () => {
       "EOM on First Boot: Enabled → Disabled",
       "Region access settings",
       "BIOS access table",
+      "The change can be undone.",
     ]) {
       expect(html).toContain(text);
     }

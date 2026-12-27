@@ -81,7 +81,7 @@ describe("a change to the microcodes", () => {
     ]);
   });
 
-  it("says what was done, and that undo takes it back, once the progress modal is gone", async () => {
+  it("says what was done, and that the change can be undone, once the progress modal is gone", async () => {
     // @upstream ByteRipperTests/FITToolFlowTests.swift#FITToolFlowTests.testASuccessIsASheetAndTheProgressSheetIsGone
     const { host, log, phases, results } = recordingHost();
 
@@ -95,7 +95,7 @@ describe("a change to the microcodes", () => {
     expect(log).toEqual(["begin Adding a microcode", "finish", "report Microcode added"]);
     expect(results[0]?.isProblem).toBe(false);
     expect(results[0]?.message.startsWith("Added CPUID 906EA at 0x2100.")).toBe(true);
-    expect(results[0]?.message.endsWith("Undo takes it back.")).toBe(true);
+    expect(results[0]?.message.endsWith("The change can be undone.")).toBe(true);
   });
 
   it("is titled by what it came to: put in, put in the place of another, taken out", () => {

@@ -651,6 +651,7 @@
 "Index/IO registers, not an address" = "регистры Index/IO, а не адрес";
 "Indexing…" = "Индексирование…";
 "Insert" = "Вставить";
+"typing|Insert" = "Вводить";
 "Insert %1$@ byte(s) at offset %2$@. Existing bytes from this offset on will shift." = "Вставить байтов: %1$@ по адресу %2$@. Существующие байты с этого адреса сдвинутся.";
 "Insert at Start" = "Вставить в начало";
 "Insert File at Start…" = "Вставить файл в начало…";
@@ -1593,7 +1594,6 @@
 "There was nothing to put back." = "Возвращать было нечего.";
 "Two writes cover 0x%1$@." = "Две записи перекрываются на 0x%1$@.";
 "Undo in “%1$@” takes it back." = "«Отменить» в «%1$@» возвращает всё назад.";
-"Undo takes it back." = "«Отменить» возвращает всё назад.";
 "%1$@ copy" = "%1$@ копия";
 "Zoom In" = "Увеличить";
 "Zoom Out" = "Уменьшить";
@@ -2640,6 +2640,7 @@
 "Unlock the flash descriptor?" = "Открыть дескриптор флеш-памяти?";
 "The flash descriptor was not changed" = "Дескриптор флеш-памяти не изменён";
 "Show Descriptor" = "Показать дескриптор";
+"The change can be undone." = "Изменение можно отменить.";
 "ME configuration" = "Конфигурация ME";
 "EOM on First Boot: Enabled → Disabled" = "EOM on First Boot: Enabled → Disabled";
 "No changes: EOM on First Boot was already off." = "Изменений нет: настройка EOM on First Boot уже была выключена.";

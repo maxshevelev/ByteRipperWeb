@@ -6,6 +6,6 @@
     "  python3 Skills/port-from-byteripper/scripts/port_report.py --set-base <sha>"
   ],
   "sourceRepo": "https://github.com/maxshevelev/ByteRipper",
-  "baseCommit": "96fb3e507c13b2537ce7ffa325d52cf98a1e307f",
-  "baselineNote": "Back after Unlock FD's Show Descriptor opens the ME Analyzer again, and Forward the UEFI Structure: only over that step, a tool changed or closed by hand stays. A step out to the Annotations window keeps how its place was come to. Read by Coder2 (GO) (2026-12-26)"
+  "baseCommit": "6558a32ba4ed2a6693576dc4587e969503e69475",
+  "baselineNote": "The definition of a global or a constant is its name, not its value: the name is looked for up to the =. The nodes' number is raised, so a store makes each index again on the next request. Read by Coder2 (GO) (2026-12-27)"
 }

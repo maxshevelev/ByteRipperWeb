@@ -1473,7 +1473,7 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
       if (problem === undefined) {
         context.reportResult(
           L("Written from the update file"),
-          `${L("%1$@ bytes written in %2$@ parts.", bytes, chosen.size)} ${L("Undo takes it back.")}`,
+          `${L("%1$@ bytes written in %2$@ parts.", bytes, chosen.size)} ${L("The change can be undone.")}`,
           false
         );
       } else {
@@ -3244,8 +3244,13 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
                             label: L("Fix Checksum"),
                             disabled: context.isReadOnly,
                             onSelect: () => {
-                              void fixFirmwareChecksum(context.pane, node.id).then((problem) => {
-                                if (problem !== undefined) context.report(problem);
+                              void fixFirmwareChecksum(context.pane, node.id).then((fix) => {
+                                if (fix.kind === "closed") return;
+                                context.report(
+                                  fix.kind === "problem"
+                                    ? fix.text
+                                    : `${L("Checksum written.")} ${L("The change can be undone.")}`
+                                );
                               });
                             },
                           },

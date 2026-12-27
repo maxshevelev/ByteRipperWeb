@@ -238,7 +238,10 @@ test("writes no sum over an edit on its way", async () => {
     answer({ data: { kind: "firmwareRepair", id, node: [0], writes } });
   }
   void document?.overwrite(0x21, Uint8Array.of(0xcc));
-  expect(await fixing).toBe("The file was changed in the meantime. Try again.");
+  expect(await fixing).toEqual({
+    kind: "problem",
+    text: "The file was changed in the meantime. Try again.",
+  });
   expect(await document?.read(0x20, 2)).toEqual(Uint8Array.of(0, 0xcc));
 });
 
@@ -249,7 +252,10 @@ test("puts no checksum right in a file open read-only, and says so", async () =>
     if (a === undefined) throw new Error("pane A holds nothing");
     return { ...state, panes: { ...state.panes, a: { ...a, readOnly: true } } };
   });
-  expect(await fixFirmwareChecksum("a", [0])).toBe("This file is open read-only.");
+  expect(await fixFirmwareChecksum("a", [0])).toEqual({
+    kind: "problem",
+    text: "This file is open read-only.",
+  });
   expect(posted).toEqual([]);
 });
 

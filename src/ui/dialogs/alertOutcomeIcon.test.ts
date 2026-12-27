@@ -11,10 +11,10 @@ describe("an alert's outcome", () => {
   afterEach(dismissAlert);
 
   it("is kept with the title and the message", () => {
-    reportAlert("Updated “bios.bin”", "⌘Z takes it back.", "success");
+    reportAlert("Updated “bios.bin”", "The change can be undone.", "success");
     expect(workspaceStore.getSnapshot().alert).toEqual({
       title: "Updated “bios.bin”",
-      message: "⌘Z takes it back.",
+      message: "The change can be undone.",
       outcome: "success",
     });
 

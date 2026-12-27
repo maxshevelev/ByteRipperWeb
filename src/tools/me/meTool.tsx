@@ -1029,7 +1029,7 @@ function MeToolView({ context }: { readonly context: ToolContext }) {
     const descriptor = await readPaneDescriptor(pane, plan);
     if (isShown.current) setUnlocked({ outcome, descriptor });
     // The panel left while it was written: there is nothing to put the dialog over.
-    else showNotice("unlocked", [L("Flash Descriptor Unlocked"), L("Undo takes it back.")]);
+    else showNotice("unlocked", [L("Flash Descriptor Unlocked"), L("The change can be undone.")]);
   };
 
   /** That dialog was answered. */
@@ -1057,7 +1057,7 @@ function MeToolView({ context }: { readonly context: ToolContext }) {
       context.reportResult((unlocks ? unlockWords() : cleanWords()).refusal, problem, true);
     } else if (outcome !== undefined) {
       await showUnlocked(outcome, plan);
-    } else showNotice("cleaned", [L("ME Region Cleaned"), L("Undo takes it back.")]);
+    } else showNotice("cleaned", [L("ME Region Cleaned"), L("The change can be undone.")]);
   };
 
   const hasContent = analysis !== undefined;

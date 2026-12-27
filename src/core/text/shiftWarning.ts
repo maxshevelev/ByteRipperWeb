@@ -75,7 +75,9 @@ export function shiftWarning(edit: ShiftingEdit): ShiftWarning {
           "Inserting at offset %1$@ shifts every byte from here on — the file structure may be affected.",
           at
         ),
-        confirmLabel: L("Insert"),
+        // Typing, not pasting: English says "Insert" for both, and a language that does not has
+        // somewhere to say so.
+        confirmLabel: L("Insert", { context: "typing" }),
       };
     // Edit ▸ Paste Insert, which is what a paste into an insert-mode pane is.
     // A paste while a selection stands removes those bytes first — the offsets

@@ -5226,6 +5226,11 @@ button.uefi-title {
   line-height: 1.2;
 }
 
+.me-unlocked .me-unlocked-undo {
+  margin-top: 10px;
+  color: var(--text-muted);
+}
+
 .me-content {
   display: grid;
   min-height: 0;

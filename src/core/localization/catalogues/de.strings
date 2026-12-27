@@ -651,6 +651,7 @@
 "Index/IO registers, not an address" = "Index/IO-Register, keine Adresse";
 "Indexing…" = "Indizierung…";
 "Insert" = "Einfügen";
+"typing|Insert" = "Tippen";
 "Insert %1$@ byte(s) at offset %2$@. Existing bytes from this offset on will shift." = "%1$@ Byte(s) bei Offset %2$@ einfügen. Die vorhandenen Bytes ab diesem Offset verschieben sich.";
 "Insert at Start" = "Am Anfang einfügen";
 "Insert File at Start…" = "Datei am Anfang einfügen…";
@@ -1594,7 +1595,6 @@
 "There was nothing to put back." = "Es gab nichts zurückzuschreiben.";
 "Two writes cover 0x%1$@." = "Zwei Schreibvorgänge überdecken 0x%1$@.";
 "Undo in “%1$@” takes it back." = "„Widerrufen“ in „%1$@“ nimmt es zurück.";
-"Undo takes it back." = "„Widerrufen“ nimmt es zurück.";
 "%1$@ copy" = "%1$@ Kopie";
 "Zoom In" = "Vergrößern";
 "Zoom Out" = "Verkleinern";
@@ -2641,6 +2641,7 @@
 "Unlock the flash descriptor?" = "Flash-Descriptor entsperren?";
 "The flash descriptor was not changed" = "Der Flash-Descriptor wurde nicht geändert";
 "Show Descriptor" = "Descriptor anzeigen";
+"The change can be undone." = "Die Änderung kann rückgängig gemacht werden.";
 "ME configuration" = "ME-Konfiguration";
 "EOM on First Boot: Enabled → Disabled" = "EOM on First Boot: Enabled → Disabled";
 "No changes: EOM on First Boot was already off." = "Keine Änderungen: EOM on First Boot war bereits deaktiviert.";
