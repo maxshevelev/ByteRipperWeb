@@ -58,6 +58,7 @@ import { AgentTab } from "@/ui/settings/AgentTab";
 import { CodeAnalysisTab } from "@/ui/settings/CodeAnalysisTab";
 import { FavoritesTab } from "@/ui/settings/FavoritesTab";
 import { allFontFamilies, monospacedFontFamilies } from "@/ui/settings/fontFamilies";
+import { SettingsTabGlyph } from "@/ui/settings/SettingsTabGlyph";
 import { ShortcutsTab } from "@/ui/settings/ShortcutsTab";
 import {
   formatFontSize,
@@ -147,7 +148,8 @@ export interface SettingsDialogProps {
  * @upstream ByteRipperApp/Settings/SettingsWindowController.swift#SettingsWindow
  * @upstream ByteRipperApp/Settings/SettingsWindowController.swift#SettingsWindow.cancelOperation
  * @upstream ByteRipperApp/Settings/SettingsWindowController.swift#SettingsWindowController.favoritesController
- * @upstream-differs a <dialog> with a tab strip: Escape closes it natively, and it sizes to the tab it shows
+ * @upstream-differs a <dialog> with a tab strip: Escape closes it natively, and its height alone follows the tab it
+ *   shows, under a top edge that stays
  */
 export function SettingsDialog({ open, onClose, tab: requested }: SettingsDialogProps) {
   // Settings opens on General, as the system's own settings windows do — or on the tab its opener
@@ -181,7 +183,8 @@ export function SettingsDialog({ open, onClose, tab: requested }: SettingsDialog
             aria-selected={tab === one.id}
             onClick={() => setTab(one.id)}
           >
-            {one.label}
+            <SettingsTabGlyph tab={one.id} />
+            <span>{one.label}</span>
           </button>
         ))}
       </div>

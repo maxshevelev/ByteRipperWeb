@@ -1528,6 +1528,12 @@ textarea,
   display: flex;
 }
 
+/* A dialog is moved by its title row (`useMovedDialog`). */
+.dialog > .dialog-title,
+.dialog > .dialog-head {
+  touch-action: none;
+}
+
 .dialog:focus,
 .help-popover:focus {
   outline: none;
@@ -5642,8 +5648,17 @@ button.uefi-title {
 
 /* ── Settings ─────────────────────────────────────────────────────────── */
 
+/* From one tab to another only the bottom edge moves: the width is one for every tab, and the top
+   stands where it is rather than half the difference higher or lower, as a centred dialog's does. */
 .settings-dialog {
-  max-width: min(44rem, 94vw);
+  --settings-top: min(4rem, 6vh);
+  width: min(44rem, 94vw);
+  max-width: none;
+  /* Moved down, it has the room that is left under it: a longer tab scrolls, and the top stays. */
+  max-height: calc(100vh - 2 * var(--settings-top) - max(0px, var(--moved-down, 0px)));
+  min-height: min(16rem, 80vh);
+  margin-top: var(--settings-top);
+  margin-bottom: auto;
 }
 
 /* Only the page scrolls: the title and the tab strip stay on screen however long the tab is, as
@@ -5714,12 +5729,26 @@ button.uefi-title {
 /* The Settings tabs are a `.tab-strip` across the dialog: each tab takes its share of the width. */
 .settings-tabs {
   display: flex;
-  flex-wrap: wrap;
   margin: 0.6rem 1rem 0;
 }
 
+/* A picture and its name under it, as a settings window's toolbar has them: every tab as wide as
+   the next, a long name on two lines. */
 .settings-tab {
-  flex: 1 1 auto;
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  gap: 3px;
+  padding: 6px 4px 5px;
+  font-size: 11px;
+  line-height: 13px;
+  text-align: center;
+}
+
+.settings-tab[aria-selected="true"] > .settings-tab-glyph {
+  color: var(--accent);
 }
 
 .settings-pane {

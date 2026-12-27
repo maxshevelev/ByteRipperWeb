@@ -3,6 +3,7 @@ import type { HelpLink } from "@/core/help/helpIds";
 import { focusDump } from "@/state/navigationStore";
 import type { PaneId } from "@/state/paneId";
 import { frontPane, workspaceStore } from "@/state/workspaceStore";
+import { useMovedDialog } from "@/ui/dialogs/movedDialog";
 import { HelpButton } from "@/ui/help/HelpButton";
 import { CloseButton } from "@/ui/shell/CloseButton";
 import { desktopBridge } from "@/ui/shell/desktopMenu";
@@ -170,6 +171,7 @@ export function Dialog({
   onCancelRequest,
 }: DialogProps) {
   const ref = useRef<HTMLDialogElement | null>(null);
+  const moveBy = useMovedDialog(ref, open);
 
   useEffect(() => {
     const element = ref.current;
@@ -237,7 +239,7 @@ export function Dialog({
       }}
     >
       {closeButton === true ? (
-        <div className="dialog-head">
+        <div className="dialog-head" onPointerDown={moveBy}>
           <h2 className="dialog-title">{title}</h2>
           <span className="dialog-head-end">
             {helpLink === undefined ? null : <HelpButton link={helpLink} shape="inline" />}
@@ -245,7 +247,9 @@ export function Dialog({
           </span>
         </div>
       ) : (
-        <h2 className="dialog-title">{title}</h2>
+        <h2 className="dialog-title" onPointerDown={moveBy}>
+          {title}
+        </h2>
       )}
       {children}
     </dialog>

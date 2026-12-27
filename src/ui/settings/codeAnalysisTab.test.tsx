@@ -276,7 +276,9 @@ describe("Settings ▸ Code Analysis", () => {
     const html = renderToStaticMarkup(
       <SettingsDialog open tab="codeAnalysis" onClose={() => undefined} />
     );
-    expect(html).toMatch(/<button[^>]*aria-selected="true"[^>]*>Code Analysis<\/button>/);
+    expect(html).toMatch(
+      /<button[^>]*aria-selected="true"[^>]*>(?:(?!<\/button>).)*Code Analysis<\/span><\/button>/
+    );
     expect(html).toContain("settings-code-analysis");
   });
 
