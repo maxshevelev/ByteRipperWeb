@@ -123,6 +123,7 @@ import {
   lineSegments,
   lineStarts,
 } from "@/ui/code/codeText";
+import { NavigatorBarGlyph } from "@/ui/code/NavigatorBarGlyph";
 import { rowsToDraw, useScrollWindow, useTopRowKept } from "@/ui/code/scrollWindow";
 import { usePlayingFlash } from "@/ui/code/usePlayingFlash";
 import { HelpButton } from "@/ui/help/HelpButton";
@@ -478,43 +479,6 @@ function orderButton(
         tooltip: L("Gather the module's code into the groups the review made"),
       };
   }
-}
-
-/**
- * The eye of Clear New marks: what was new has been seen.
- *
- * @upstream-differs a browser has no SF Symbols: an inline drawing of `eye`
- */
-function EyeGlyph() {
-  return (
-    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-      <path
-        d="M1.5 8C3.2 5 5.4 3.5 8 3.5S12.8 5 14.5 8C12.8 11 10.6 12.5 8 12.5S3.2 11 1.5 8Z"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.3"
-        strokeLinejoin="round"
-      />
-      <circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" strokeWidth="1.3" />
-    </svg>
-  );
-}
-
-/** The order's symbol, drawn as the list it lays out. */
-function OrderGlyph({ order, onlyOpenWay }: { order: FunctionOrder; onlyOpenWay: boolean }) {
-  const path =
-    order === "address"
-      ? "M3 4h10M3 8h10M3 12h10"
-      : order === "groups"
-        ? "M2 4h4M8 4h6M4 8h10M4 12h10M2 4v8"
-        : onlyOpenWay
-          ? "M3 3v4h4M7 7v4h4M11 11h2"
-          : "M3 3v10M3 7h5M3 12h5M8 7v4h5";
-  return (
-    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-      <path d={path} fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-    </svg>
-  );
 }
 
 /**
@@ -963,7 +927,7 @@ function CodeNavigator({
             disabled={!controller.clearNewMarksIsEnabled}
             onClick={() => controller.clearNewMarks()}
           >
-            <EyeGlyph />
+            <NavigatorBarGlyph sign="seen" />
           </button>
         )}
         {state.list !== "functions" ? null : (
@@ -991,7 +955,9 @@ function CodeNavigator({
                     controller.setFunctionOrder(order);
                   }}
                 >
-                  <OrderGlyph order={order} onlyOpenWay={state.showsOnlyOpenWay} />
+                  <NavigatorBarGlyph
+                    sign={order === "calls" && state.showsOnlyOpenWay ? "openWay" : order}
+                  />
                 </button>
               );
             })}
