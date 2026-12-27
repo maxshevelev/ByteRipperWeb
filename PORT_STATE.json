@@ -6,6 +6,6 @@
     "  python3 Skills/port-from-byteripper/scripts/port_report.py --set-base <sha>"
   ],
   "sourceRepo": "https://github.com/maxshevelev/ByteRipper",
-  "baseCommit": "6558a32ba4ed2a6693576dc4587e969503e69475",
-  "baselineNote": "The definition of a global or a constant is its name, not its value: the name is looked for up to the =. The nodes' number is raised, so a store makes each index again on the next request. Read by Coder2 (GO) (2026-12-27)"
+  "baseCommit": "05a4c4e4121717338ee61f1c6b0eecaede52d03d",
+  "baselineNote": "Seven reports of the server's board: a library entry keeps the reasons of its name and signature, and a changed one is shown; a proposal of a layout the archive has is refused when filed; a local's value is not known past a call that may write it; new ids never read as numbers (2026-12-27)"
 }

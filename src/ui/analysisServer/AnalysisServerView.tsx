@@ -133,7 +133,12 @@ export function catalogRowModel(
               : [
                   {
                     label: L("Open with Code"),
-                    onSelect: () => controller.openCode(module.module),
+                    onSelect: () => {
+                      // The row becomes the one chosen, as a double click makes it: its card is
+                      // where the load shows.
+                      controller.choose(row.key);
+                      controller.openCode(module.module);
+                    },
                   },
                   { kind: "separator" as const },
                 ]),
@@ -220,7 +225,11 @@ export function AnalysisServerView({
               onSideArrow={(right) => controller.side(right)}
             />
           </div>
-          <CatalogNodeCard card={state.card} onOpenCode={(module) => controller.openCode(module)} />
+          <CatalogNodeCard
+            card={state.card}
+            openingModule={state.openingModule}
+            onOpenCode={(module) => controller.openCode(module)}
+          />
         </div>
         {message === undefined ? null : (
           <p className="analysis-server-message">{messageText(message, words.message)}</p>

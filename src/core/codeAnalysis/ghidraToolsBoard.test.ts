@@ -646,6 +646,18 @@ describe("TicketBookTests", () => {
     expect(record(remark.last_reply).text).toBe("retyped");
   });
 
+  // The answer is looked up by the id the server knows, not by the form it was sent in.
+  // @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools+Tickets.swift#GhidraTools.replyTool
+  it("answers a reply with its remark when its id came as `id-…`", async () => {
+    const { asked, backend } = ok(TICKET.replaceAll('"r1"', '"775940e3"'));
+    const given = await named(backend, "ghidra_ticket_reply").run(
+      call("ghidra_ticket_reply", { agent: "A", module: MODULE, id: "id-775940e3", text: "x" })
+    );
+    const answered = given.kind === "text" ? value(given.text) : (given.value as GhidraValue);
+    expect(asked[0]?.body).toContain('"id":"775940e3"');
+    expect(record(record(answered).remark).status).toBe("fixed");
+  });
+
   // `ghidra_tickets` with a module answers every remark in a line — its text cut at 200
   // characters, its thread counted — and `verbose` the ticket whole.
   // @upstream Packages/GhidraHost/Tests/GhidraHostTests/TicketBookTests.swift#TicketBookTests.testAModuleTicketReadsAsRemarkLinesUnlessVerbose

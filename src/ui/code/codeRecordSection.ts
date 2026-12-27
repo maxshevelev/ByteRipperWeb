@@ -731,7 +731,7 @@ export class CodeRecordSection {
         );
       case AnalysisProfile.acpiPortsSummary:
         return L(
-          "Ports 0x62 (data) and 0x66 (command): the standard ACPI embedded controller interface — EC RAM read and write (0x80/0x81), query 0x84 and the SCI. In the EC the first PMC channel (PMC1) takes them."
+          "Ports 0x62 (data) and 0x66 (command): the EC controller's standard ACPI interface — EC RAM read and write (0x80/0x81), query 0x84 and the SCI. In the EC the first PMC channel (PMC1) takes them."
         );
       case AnalysisProfile.oemPortsSummary:
         return L(

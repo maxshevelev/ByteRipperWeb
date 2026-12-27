@@ -60,6 +60,7 @@ function view(given: Partial<AnalysisServerSnapshot>): string {
       chosen: undefined,
       reveal: undefined,
       card: undefined,
+      openingModule: undefined,
       ...given,
     }),
     refresh: () => undefined,

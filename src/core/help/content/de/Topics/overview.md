@@ -1,11 +1,11 @@
-@source-sha 8c7d234b721f7759d82e56629b1d00eb85575cc2ff8034cf732563cf6b844cf3
+@source-sha 5e218c9561642668834aca4cd5643a5d21f7a483914d21a229672c213dbca88f
 # Wofür ByteRipper da ist
 
 > Ein Hex-Editor für Firmware-Images, aufgebaut um den Vergleich zweier Dumps an gleichen Adressen.
 
 ByteRipper öffnet eine oder zwei Binärdateien, zeigt jedes ihrer Bytes und lässt jedes davon bearbeiten. Sind zwei Dateien geöffnet, vergleicht das Programm sie **Byte für Byte an derselben Adresse** und kennzeichnet jede Adresse, an der sie voneinander abweichen.
 
-Die Dateien, für die das Programm gedacht ist, sind Firmware-Dumps: der Inhalt eines BIOS-Bausteins, eines Embedded Controllers oder einer ME-Region, mit einem Programmiergerät von einer Platine gelesen oder als Datei bezogen.
+Die Dateien, für die das Programm gedacht ist, sind Firmware-Dumps: der Inhalt eines BIOS-Bausteins, eines EC-Controllers oder einer ME-Region, mit einem Programmiergerät von einer Platine gelesen oder als Datei bezogen.
 
 ## Was das Programm leistet
 

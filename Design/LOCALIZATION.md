@@ -162,6 +162,10 @@ letter.
 - **Format and structure names** — `$FPT`, `$CPD`, `MFS`, `BPDT`, `Boot Guard`,
   `FIT`, `SVN` — in every language, because that is what the datasheets and the
   benches call them.
+- **The EC is the "EC controller"** in running text: `EC controller`,
+  `EC-контроллер`, `EC-Controller`, `EC-контролер`. "Embedded Controller" is
+  spelled out only where the glossary explains the letters (upstream's rule,
+  `b94426e9`).
 - **The capability sentences the browser forces on us** are translated like any
   other UI string, but the API names in them (`File System Access`) are not.
 

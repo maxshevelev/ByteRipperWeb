@@ -48,6 +48,32 @@ const draw = (card?: AnalysisServerCard, onOpenCode?: (module: string) => void) 
 
 afterEach(() => forgetCatalogues());
 
+/** @upstream ByteRipperTests/AnalysisServerTreeTests.swift#AnalysisServerTreeTests.testACardShowsItsModulesCodeBeingLoaded */
+it("shows a bar while its module's code loads, on that card only", () => {
+  const card: AnalysisServerCard = {
+    node: module(),
+    parent: undefined,
+    read: { opens: "ready" },
+  };
+  const drawn = (openingModule: string | undefined, shownAfter = 0) =>
+    renderToStaticMarkup(
+      <CatalogNodeCard
+        card={card}
+        openingModule={openingModule}
+        openingShownAfter={shownAfter}
+        onOpenCode={() => undefined}
+      />
+    );
+  expect(drawn(undefined)).not.toContain('role="progressbar"');
+  expect(drawn(undefined)).not.toContain("disabled");
+  expect(drawn(HEX)).toContain('role="progressbar"');
+  // One load at a time.
+  expect(drawn(HEX)).toContain("disabled");
+  expect(drawn("cd".repeat(32))).not.toContain('role="progressbar"');
+  // Not before a moment has passed.
+  expect(drawn(HEX, 0.3)).not.toContain('role="progressbar"');
+});
+
 /** @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#CatalogTreeNode.card */
 describe("what a node's card says", () => {
   it("of a board: its model and devices where they are known, and its firmware", () => {
