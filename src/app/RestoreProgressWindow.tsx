@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { type Ref, useEffect, useLayoutEffect, useRef, useState } from "react";
 import appIcon from "@/assets/appIcon.png";
 import { L } from "@/core/localization/localization";
 import {
@@ -25,6 +25,8 @@ export interface RestoreWindowState {
 export interface RestoreWindowBridge {
   /** How the restore stands, now and whenever it changes. */
   onState(callback: (state: RestoreWindowState) => void): () => void;
+  /** How tall the page is, in its own pixels: the window is made as tall, at the app's zoom. */
+  fit(height: number): void;
 }
 
 /** The bridge, where this page is the window over the app; nothing anywhere else. */
@@ -54,19 +56,41 @@ export function RestoreProgressWindow({ bridge }: { readonly bridge: RestoreWind
   // Its words follow the app's language.
   useStore(languageStore);
   const [state, setState] = useState<RestoreWindowState | undefined>(undefined);
+  const box = useRef<HTMLDivElement | null>(null);
+  // Before the state is asked for, which is what shows the window; and again when the page's own
+  // height changes, or the zoom, which the page sees as another size of its window.
+  useLayoutEffect(() => {
+    const element = box.current;
+    if (element === null) return;
+    const tell = () => bridge.fit(element.getBoundingClientRect().height);
+    tell();
+    const sizes = new ResizeObserver(tell);
+    sizes.observe(element);
+    window.addEventListener("resize", tell);
+    return () => {
+      sizes.disconnect();
+      window.removeEventListener("resize", tell);
+    };
+  }, [bridge]);
   useEffect(() => bridge.onState(setState), [bridge]);
-  return <RestoreProgressView state={state} />;
+  return <RestoreProgressView state={state} box={box} />;
 }
 
 /** What the window shows of `state`. */
-export function RestoreProgressView({ state }: { readonly state: RestoreWindowState | undefined }) {
+export function RestoreProgressView({
+  state,
+  box,
+}: {
+  readonly state: RestoreWindowState | undefined;
+  readonly box?: Ref<HTMLDivElement>;
+}) {
   const step = state?.step ?? "files";
   const at = RESTORE_STEPS.indexOf(step);
   const title = restoreWindowTitle(state?.project);
   const count = state === undefined ? undefined : restoreCount(state.done, state.total);
   // help: workspace.restore-check
   return (
-    <div className="restore-window">
+    <div className="restore-window" ref={box}>
       <img className="restore-window-icon" src={appIcon} alt="" width={56} height={56} />
       <div className="restore-window-text">
         <h1 className="restore-window-title">{title}</h1>
