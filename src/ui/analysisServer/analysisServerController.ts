@@ -52,6 +52,12 @@ export interface AnalysisServerSnapshot {
   readonly reveal: number | undefined;
   /** The card of the row chosen; undefined shows what to do. */
   readonly card: AnalysisServerCard | undefined;
+  /**
+   * The module whose code is being opened, until its panel is up: its card shows the load.
+   *
+   * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.openingModule
+   */
+  readonly openingModule: string | undefined;
 }
 
 /** What a test stands in for: the shell, the connection and the pauses. */
@@ -169,6 +175,7 @@ export class AnalysisServerController {
    * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.openingTask
    */
   private opening: Reading | undefined;
+  private openingModule: string | undefined;
   private heard: string | undefined;
   private readonly stop: () => void;
   /** @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.catalogueObserver */
@@ -182,6 +189,7 @@ export class AnalysisServerController {
       chosen: undefined,
       reveal: undefined,
       card: undefined,
+      openingModule: undefined,
     });
     this.session = new SessionPanels({
       read: deps.readPanel,
@@ -206,7 +214,7 @@ export class AnalysisServerController {
 
   /** The tab closed: its reads end, and nothing is read again, or opened. */
   close(): void {
-    this.endOpening();
+    this.stopOpening();
     this.session.dropWaitingPanels();
     this.stop();
     this.stopHearing?.();
@@ -239,10 +247,16 @@ export class AnalysisServerController {
    * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.open
    */
   openCode(module: string): void {
-    this.endOpening();
-    if (raiseCatalogueCode(module)) return;
+    if (raiseCatalogueCode(module)) {
+      this.stopOpening();
+      return;
+    }
+    // Asked for again while it loads: it goes on.
+    if (module === this.openingModule) return;
+    this.stopOpening();
     const reading = this.begin();
     this.opening = reading;
+    this.showOpening(module);
     void this.deps
       .read(module, reading.call)
       .catch((error: unknown): CatalogModuleOpened => {
@@ -252,21 +266,38 @@ export class AnalysisServerController {
       .then((read) => {
         if (reading.cancelled) return;
         this.opening = undefined;
-        if (read.ok) openCatalogueCode(read);
-        // @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.presentFailure
-        else {
-          reportAlert(
-            L("The module's code could not be opened"),
-            catalogModuleWords(read.failure),
-            "problem"
-          );
+        try {
+          if (read.ok) openCatalogueCode(read);
+        } finally {
+          // However it went: a bar left up would keep the module from being asked for again.
+          this.stopOpening();
         }
+        if (read.ok) return;
+        // @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.presentFailure
+        reportAlert(
+          L("The module's code could not be opened"),
+          catalogModuleWords(read.failure),
+          "problem"
+        );
       });
   }
 
-  private endOpening(): void {
+  /**
+   * The load is over, done or let go.
+   *
+   * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.stopOpening
+   */
+  stopOpening(): void {
     if (this.opening !== undefined) this.cancel(this.opening);
     this.opening = undefined;
+    this.showOpening(undefined);
+  }
+
+  /** The bar on the card, while the card is the module's being opened. */
+  private showOpening(module: string | undefined): void {
+    if (module === this.openingModule) return;
+    this.openingModule = module;
+    this.store.update((state) => ({ ...state, openingModule: module }));
   }
 
   // MARK: - The connection
@@ -756,6 +787,7 @@ export class AnalysisServerController {
       chosen: this.chosen,
       reveal: this.reveal,
       card: this.card,
+      openingModule: this.openingModule,
     }));
   }
 }

@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import type { CatalogModuleState } from "@/core/codeAnalysis/catalogModuleOpening";
 import { L } from "@/core/localization/localization";
 import { CODE_READINESS_SYMBOL, codeReadinessWords } from "@/tools/toolRowMarks";
@@ -36,6 +37,34 @@ function CardMark({ mark, size }: { readonly mark: CatalogCardContent["mark"]; s
 }
 
 /**
+ * The module's code is being loaded and its panel made: a bar beside the button, once that has
+ * taken a moment.
+ *
+ * @upstream ByteRipperApp/AnalysisServer/CatalogNodeCard.swift#CatalogNodeCard.setOpeningCode
+ * @upstream ByteRipperApp/AnalysisServer/CatalogNodeCard.swift#CatalogNodeCard.showsOpeningBar
+ */
+function OpeningBar({ shownAfter }: { readonly shownAfter: number }) {
+  const [shown, setShown] = useState(shownAfter <= 0);
+  useEffect(() => {
+    if (shownAfter <= 0) return;
+    const reveal = setTimeout(() => setShown(true), shownAfter * 1000);
+    return () => clearTimeout(reveal);
+  }, [shownAfter]);
+  if (!shown) return null;
+  return (
+    <span
+      className="code-work-strip"
+      role="progressbar"
+      aria-label={L("Loading the module's code")}
+      title={L("Loading the module's code")}
+      data-indeterminate=""
+    >
+      <span className="code-work-fill" />
+    </span>
+  );
+}
+
+/**
  * The right side of the Analysis Server tab: what the node chosen in the catalogue is. A board's
  * models and firmware; a firmware's version, kind, chip and how far its modules are reviewed; a
  * module's readiness, where it is listed, its description, and the way to its code. With nothing
@@ -52,9 +81,19 @@ function CardMark({ mark, size }: { readonly mark: CatalogCardContent["mark"]; s
 // help: window.analysis-server.card
 export function CatalogNodeCard({
   card,
+  openingModule,
+  openingShownAfter = 0.3,
   onOpenCode,
 }: {
   readonly card: AnalysisServerCard | undefined;
+  /** The module whose code is being opened, on this card or another. */
+  readonly openingModule?: string | undefined;
+  /**
+   * How many seconds a load goes on before the bar shows, as the code panel's.
+   *
+   * @upstream ByteRipperApp/AnalysisServer/CatalogNodeCard.swift#CatalogNodeCard.openingShownAfter
+   */
+  readonly openingShownAfter?: number;
   /**
    * Opens the module's code; without it nothing opens from here, and the button is disabled.
    *
@@ -77,6 +116,8 @@ export function CatalogNodeCard({
   }
   const { listed, read } = card;
   const module = card.node.kind.kind === "module" ? card.node.kind.module.module : undefined;
+  // @upstream ByteRipperApp/AnalysisServer/CatalogNodeCard.swift#CatalogNodeCard.isOpeningCode
+  const isOpening = module !== undefined && module === openingModule;
   const fields =
     listed === undefined
       ? content.fields
@@ -98,9 +139,10 @@ export function CatalogNodeCard({
             <ToolPanelPopoverAction
               title={L("Open with Code")}
               tooltip={L("Opens the module's code, read from the analysis server")}
-              disabled={onOpenCode === undefined || read?.opens !== "ready"}
+              disabled={onOpenCode === undefined || read?.opens !== "ready" || isOpening}
               onClick={() => onOpenCode?.(module)}
             />
+            {isOpening ? <OpeningBar key={module} shownAfter={openingShownAfter} /> : null}
             <p>{openingNote(read)}</p>
           </div>
         )}

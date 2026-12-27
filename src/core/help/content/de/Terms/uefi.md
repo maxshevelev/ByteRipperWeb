@@ -1,4 +1,4 @@
-@source-sha 3fe9606dc00d2af9dd59c7a96656868459644bd7ef52e35f151c37c5a95819d4
+@source-sha 39ce376339cd07abaabe9e7eab4d9e2be905b7dc26da4b4a6f6d5ec536a1f6a5
 @term flash-descriptor
 @name Flash Descriptor
 @short Die ersten `0x1000` Bytes eines Intel-Flash-Images: die Karte des Chips.
@@ -25,7 +25,7 @@ Der [[term:flash-descriptor|Descriptor]] vergibt Rechte nicht an Programme, sond
 - **BIOS** — der Host, also alles, was die CPU ausführt: die Firmware selbst oder ein Flash-Werkzeug unter dem Betriebssystem.
 - **ME** — die [[term:me|Management Engine]], die ihre eigene Region schreibt.
 - **GbE** — der kabelgebundene Netzwerk-Controller, für seine eigene Region.
-- **EC** — der [[term:ec|Embedded Controller]], und nur im Descriptor der Version 2, ab Skylake.
+- **EC** — der [[term:ec|EC-Controller]], und nur im Descriptor der Version 2, ab Skylake.
 
 Jeder Master hat eine Lese- und eine Schreibmaske, ein Bit je [[term:region|Region]]. Die Masken regeln nur das Lesen und Schreiben über den Chipsatz: ein [[term:programmer|Programmer]] beachtet sie nicht, und die Bytes werden in jede Region geschrieben. Der Unterschied zeigt sich beim nächsten Start — das [[term:acm|ACM]] prüft den Bootblock, die Engine ihre eigene Region —, und eine Änderung im [[term:ibb|IBB]] oder in der ME-Region ist dann geschrieben und abgewiesen. Was diese Prüfungen nicht abdecken, bleibt geschrieben und läuft.
 
@@ -59,7 +59,7 @@ Woraus der Abschnitt besteht, kommt aus Intels eigener Aufteilung — der, die d
 
 Die Aufteilungen werden je Länge des Abschnitts geführt — nach der Anzahl Wörter, die der Deskriptor angibt —, weil diese eine von der anderen unterscheidet, und das Programm führt die Längen, die in seinen Dumps vorkamen. Ein Abschnitt einer Länge, die nicht darunter ist, wird als Zahlen allein gezeigt, und über seine Bits wird nichts behauptet.
 
-Drei Auswertungen stehen als eigene Zeilen über der Tabelle. Das Bit, mit dem die Management Engine per Software stillgelegt wird, steht immer dort (siehe [[term:hap|HAP-Bit]]): Keine Aufteilung nennt es, deshalb liest das Programm es an der Position, die ifdtool und me_cleaner verwenden. **GPR0** — ein Bereich des Flash, den der Chipsatz dem Host verweigert, gleich was die Zugriffsmasken der Master erlauben, und der Bereich, unter den coreboot die ME-Region legt — und der **eSPI-Takt**, der Takt des Busses zum Embedded Controller, werden gezeigt, wo die Aufteilung des Abschnitts sie nennt; ein Abschnitt ohne vorliegende Aufteilung zeigt keines von beiden.
+Drei Auswertungen stehen als eigene Zeilen über der Tabelle. Das Bit, mit dem die Management Engine per Software stillgelegt wird, steht immer dort (siehe [[term:hap|HAP-Bit]]): Keine Aufteilung nennt es, deshalb liest das Programm es an der Position, die ifdtool und me_cleaner verwenden. **GPR0** — ein Bereich des Flash, den der Chipsatz dem Host verweigert, gleich was die Zugriffsmasken der Master erlauben, und der Bereich, unter den coreboot die ME-Region legt — und der **eSPI-Takt**, der Takt des Busses zum EC-Controller, werden gezeigt, wo die Aufteilung des Abschnitts sie nennt; ein Abschnitt ohne vorliegende Aufteilung zeigt keines von beiden.
 
 @see term:flash-descriptor
 @see term:hap
@@ -116,7 +116,7 @@ Was darin steht, hängt ganz am Hersteller. Behandeln Sie sie als möglicherweis
 
 @term ec-region
 @name EC-Region
-@short Firmware für den Embedded Controller — den kleinen Chip für Tastatur, Lüfter, Akku und Einschaltsequenz.
+@short Firmware für den EC-Controller — den kleinen Chip für Tastatur, Lüfter, Akku und Einschaltsequenz.
 
 In Notebooks liegt die EC-Firmware mal als eigene Region im selben SPI-Chip wie das BIOS, mal in einem eigenen Chip. Eine Platine, die gar nicht angeht oder sofort wieder ausgeht, ist häufiger ein EC- als ein BIOS-Problem.
 
@@ -328,7 +328,7 @@ Anhand der Tabelle lässt sich am schnellsten feststellen, welche Firmware ein D
 
 @term ec-firmware
 @name EC-Firmware in einem BIOS-Abbild
-@short Der Code des Embedded Controllers, der oft in der BIOS-Region liegt, ohne dass ihn dort etwas erwähnt.
+@short Der Code des EC-Controllers, oft in der BIOS-Region abgelegt, ohne dass ihn dort etwas erwähnt.
 
 Seit Skylake kann ein Board eine richtige [[term:ec-region|EC-Region]] haben, die der Deskriptor deklariert. Davor — und auf etlichen Boards auch danach — ist die EC-Firmware schlicht ein Block in der BIOS-Region, den der Parser als [[term:padding|Füllung]] zeigt, meist als die erste. In Insyde-Firmware benennt die [[term:flash-device-map|Flash Device Map]] diesen Block, und der Baum zeigt ihn als **EC Firmware**.
 

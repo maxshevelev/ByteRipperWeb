@@ -1,7 +1,7 @@
-@source-sha 13eb63ecdc48569f9cba83176048ddcf4735c3ea9953712d5f935f357d28757f
+@source-sha 59d4e31849fc99c23ed7cd7f0ec76420e94a6e96ec1921f4eb9ba0186c27475f
 # Codeanalysen und der Analyseserver
 
-> Eine Codeanalyse ist das, was Ghidra in einem PEI- oder DXE-Modul oder in der Firmware eines Embedded Controllers (EC) gefunden hat: seine Funktionen, Befehle und den dekompilierten C-Code sowie die Namen, die eine Durchsicht ihnen gegeben hat. Die Analysen liegen auf einem Analyseserver, mit dem sich jeder PC eines Netzwerks verbinden kann.
+> Eine Codeanalyse ist das, was Ghidra in einem PEI- oder DXE-Modul oder in der Firmware eines EC-Controllers gefunden hat: seine Funktionen, Befehle und den dekompilierten C-Code sowie die Namen, die eine Durchsicht ihnen gegeben hat. Die Analysen liegen auf einem Analyseserver, mit dem sich jeder PC eines Netzwerks verbinden kann.
 
 @covers settings.code-analysis
 @covers settings.code-analysis.server
@@ -29,7 +29,7 @@ Hat die Analyse eine Beschreibung des Moduls geschrieben, folgt auf das Wort ein
 
 ## EC-Firmware
 
-Auch die Firmware eines ITE-Embedded-Controllers mit NDS32-Kern, etwa `ITE8380-EC-V0.00`, ist ein Modul. Ihre Zeile im UEFI-Baum hat das Code-Symbol wie ein PE32- oder TE-Image. Als Modul gilt das Abbild selbst bis zum Ende seines Codes, nicht der gesamte Block: Die gelöschten Bytes dahinter und die Laufzeitdaten des Controllers gehören nicht dazu. Ein Byte des Abbilds überschreibt der Controller in seinem eigenen Flash-Speicher; für die Identität des Moduls wird es nicht berücksichtigt. Eine Kopie der Firmware in einem BIOS-Update und eine Auslesung des Controller-Chips haben deshalb dasselbe Symbol.
+Auch die Firmware eines ITE-EC-Controllers mit NDS32-Kern, etwa `ITE8380-EC-V0.00`, ist ein Modul. Ihre Zeile im UEFI-Baum hat das Code-Symbol wie ein PE32- oder TE-Image. Als Modul gilt das Abbild selbst bis zum Ende seines Codes, nicht der gesamte Block: Die gelöschten Bytes dahinter und die Laufzeitdaten des Controllers gehören nicht dazu. Ein Byte des Abbilds überschreibt der Controller in seinem eigenen Flash-Speicher; für die Identität des Moduls wird es nicht berücksichtigt. Eine Kopie der Firmware in einem BIOS-Update und eine Auslesung des Controller-Chips haben deshalb dasselbe Symbol.
 
 ## Ein Modul mit seiner Analyse öffnen
 

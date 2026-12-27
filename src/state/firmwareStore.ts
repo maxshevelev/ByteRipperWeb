@@ -1264,6 +1264,13 @@ export function scanFirmwareCode(
   });
 }
 
+/** What putting a node's checksums back came to. */
+export type ChecksumFix =
+  | { readonly kind: "written" }
+  /** The panel closed first: nothing was written. */
+  | { readonly kind: "closed" }
+  | { readonly kind: "problem"; readonly text: string };
+
 /**
  * Puts one node's checksums back, as one undoable edit.
  *
@@ -1272,8 +1279,8 @@ export function scanFirmwareCode(
  * makes can be taken back with the same key the user's own typing is. Then the
  * image is parsed again: the tree describes bytes, and these bytes changed.
  *
- * Returns the reason nothing was written, or nothing when it all was — or when the panel closed,
- * which leaves nobody to tell.
+ * A panel closed meanwhile is told apart from the sums written: nothing was, and there is nobody
+ * to tell.
  *
  * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.fixChecksum
  * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolViewController.swift#UEFIToolViewController.onFixChecksum
@@ -1281,11 +1288,12 @@ export function scanFirmwareCode(
 export async function fixFirmwareChecksum(
   pane: PaneId,
   path: readonly number[]
-): Promise<string | undefined> {
+): Promise<ChecksumFix> {
   const slot = paneState(pane);
-  const nothing = () => L("There was nothing to put back.");
+  const problem = (text: string): ChecksumFix => ({ kind: "problem", text });
+  const nothing = () => problem(L("There was nothing to put back."));
   if (slot === undefined) return nothing();
-  if (slot.readOnly === true) return L("This file is open read-only.");
+  if (slot.readOnly === true) return problem(L("This file is open read-only."));
 
   // The worker sums the bytes it was last handed, and a change still waiting
   // out its delay has not been handed over: a checksum worked out now would be
@@ -1296,8 +1304,8 @@ export async function fixFirmwareChecksum(
   if (over?.document !== slot.document) return nothing();
 
   // The panel may have closed while the change went through, and the tree with it.
-  if (workers[pane] === undefined) return undefined;
-  if (isBehind(pane)) return changedMeanwhile();
+  if (workers[pane] === undefined) return { kind: "closed" };
+  if (isBehind(pane)) return problem(changedMeanwhile());
 
   const id = nextJob(pane);
   const answer = await new Promise<RepairWrites | AskEnd>((resolve) => {
@@ -1305,18 +1313,18 @@ export async function fixFirmwareChecksum(
     send(pane, { kind: "firmwareRepair", id, node: path });
   });
   if ("kind" in answer) {
-    if (answer.kind === "closed") return undefined;
-    return answer.kind === "failed" ? answer.problem : changedMeanwhile();
+    if (answer.kind === "closed") return { kind: "closed" };
+    return problem(answer.kind === "failed" ? answer.problem : changedMeanwhile());
   }
   const writes = answer;
   if (writes.length === 0) return nothing();
   // An edit made while the sum was worked out leaves it a sum of other bytes.
   if (!contentIsStill(pane, over)) return nothing();
 
-  const problem = await applyTransaction(pane, { name: L("Fix Checksum"), writes }, over);
-  if (problem !== undefined) return problem;
+  const refused = await applyTransaction(pane, { name: L("Fix Checksum"), writes }, over);
+  if (refused !== undefined) return problem(refused);
   await parsePaneFirmware(pane);
-  return undefined;
+  return { kind: "written" };
 }
 
 /**

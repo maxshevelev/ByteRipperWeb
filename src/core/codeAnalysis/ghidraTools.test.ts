@@ -619,6 +619,15 @@ describe("GhidraTools' lease and publish", () => {
     expect(list(field(library, "updated"))).toHaveLength(1);
     expect(list(field(library, "conflicts"))).toHaveLength(1);
     expect(list(field(compact, "type_conflicts"))).toHaveLength(0);
+    // But one whose reason was not stored is told (upstream's TOOL_CONTRACTS §7.5).
+    const told = GhidraTools.compactPublish({
+      kind: "json",
+      value: value(`{"library":{"unchanged":[{"id":"b"},{"id":"c","dropped":["name_reason"]}]}}`),
+    });
+    expect(field(json(told), "library")).toEqual({
+      unchanged_count: 2,
+      unchanged: [{ id: "c", dropped: ["name_reason"] }],
+    });
   });
 
   it("creates by `module`: the hello, what the registry applied, the review and the catalogue", async () => {

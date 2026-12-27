@@ -22,11 +22,8 @@
 export type ZoneKind = "plain";
 
 /** @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/Zone.swift#Zone */
-// Upstream's book carried a page about the zones' one user, the Zone Sketch
-// panel, and the panel's module anchored it. This app does not offer that
-// panel (upstream's debug-only demonstration, an `n/a` in the module map), and
-// an anchor is a promise that the book explains a thing the user can reach —
-// so the shared type carries no anchor of its own.
+// The shared type carries no help anchor of its own: an anchor is a promise that
+// the book explains a thing the user can reach, and that is a tool's zones.
 export interface Zone {
   /** @upstream Packages/ToolModuleCore/Sources/ToolModuleCore/Zone.swift#Zone.id */
   readonly id: string;

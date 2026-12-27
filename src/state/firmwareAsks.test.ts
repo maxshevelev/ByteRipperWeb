@@ -591,7 +591,9 @@ describe("every kind of ask", () => {
     repair: {
       ask: () => fixFirmwareChecksum("a", [0]),
       request: "firmwareRepair",
-      replaced: CHANGED,
+      replaced: { kind: "problem", text: CHANGED },
+      // Not "written": the panel would say so of a file nothing was written to.
+      closed: { kind: "closed" },
     },
     fitRead: { ask: () => readPaneFit("a"), request: "fitRead" },
     fitEdit: {
@@ -688,7 +690,8 @@ describe("every kind of ask", () => {
       reply({ kind: "firmwareFailed", id: sent(kind.request)[0]?.id, problem: "It broke." });
       const came = await outcome();
       expect(came).not.toBe(NEVER);
-      if (["repair", "fitEdit", "agentUefi"].includes(name)) expect(came).toBe("It broke.");
+      if (["fitEdit", "agentUefi"].includes(name)) expect(came).toBe("It broke.");
+      if (name === "repair") expect(came).toEqual({ kind: "problem", text: "It broke." });
       expect(firmwareStore.getSnapshot().panes.a?.status).toBe("ready");
     }
   );
@@ -722,8 +725,8 @@ describe("every kind of ask", () => {
       reply({ kind: "firmwareRepair", id: one.id, node: [0], writes: [] });
     }
     expect(await Promise.race([Promise.all([first, second]), soonNever()])).toEqual([
-      "There was nothing to put back.",
-      "There was nothing to put back.",
+      { kind: "problem", text: "There was nothing to put back." },
+      { kind: "problem", text: "There was nothing to put back." },
     ]);
   });
   const soonNever = () => new Promise((resolve) => setTimeout(() => resolve(NEVER), 100));
@@ -923,7 +926,7 @@ describe("a change to the FIT", () => {
         const late = new Promise((resolve) => setTimeout(() => resolve("never"), 600));
         const both = Promise.all([removing(), fixFirmwareChecksum("a", [0])]);
         const done = await Promise.race([both, late]);
-        expect(done).toMatchObject([{ problem: REPLACED }, CHANGED]);
+        expect(done).toMatchObject([{ problem: REPLACED }, { kind: "problem", text: CHANGED }]);
         expect(sent("fitEdit")).toEqual([]);
         expect(sent("firmwareRepair")).toEqual([]);
         expect(await isPaneMeClean("a")).toBeUndefined();
@@ -1177,7 +1180,7 @@ describe("a change to the FIT", () => {
       expect((await planning)?.problem).toBe(
         "The file was closed while the change was being worked out. Nothing was written."
       );
-      expect(await fixing).toBeUndefined();
+      expect(await fixing).toEqual({ kind: "closed" });
       expect(fakeWorkers).toHaveLength(made);
     }));
 

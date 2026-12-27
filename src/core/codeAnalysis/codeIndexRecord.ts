@@ -93,8 +93,9 @@ export const CodeIndexRecord = {
   currentVersion: 4,
 
   /**
-   * What the nodes' own C looks like. Raised when `CodeNodes` writes the same node otherwise: a
-   * store that makes indexes makes them again, and a reader of any build shows what it is given.
+   * What the nodes' own C looks like, and where its usages stand. Raised when `CodeNodes` writes
+   * the same node otherwise, or `CodeUsages` places a name in it otherwise: a store that makes
+   * indexes makes them again, and a reader of any build shows what it is given.
    * 1: an array in a constant is its elements, not one number.
    * 2: a single structure datum prints a field on each line.
    * 3: a library's types are nodes of their library (TOOL_CONTRACTS §16.1 L4).
@@ -106,10 +107,11 @@ export const CodeIndexRecord = {
    *    structure's field is declared with comes with the structure.
    * 8: the nodes say what no group holds (`ungrouped`); kept nodes of 7 have none, and read it
    *    as not known.
+   * 9: a datum whose value is a name (`gST = NULL`) is defined at its own name, not at the value.
    *
    * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+CodeIndex.swift#CodeIndexRecord.currentNodesText
    */
-  currentNodesText: 8,
+  currentNodesText: 9,
 
   /**
    * Every object the record names.

@@ -1,6 +1,6 @@
 # Code Analyses and the Analysis Server
 
-> A code analysis is what Ghidra found in one PEI or DXE module, or in the firmware of an embedded controller (EC) — its functions, instructions and decompiled C, and the names a review gave them. The analyses are kept on an analysis server, which every PC in a network can connect to.
+> A code analysis is what Ghidra found in one PEI or DXE module, or in the firmware of an EC controller — its functions, instructions and decompiled C, and the names a review gave them. The analyses are kept on an analysis server, which every PC in a network can connect to.
 
 @covers settings.code-analysis
 @covers settings.code-analysis.server
@@ -29,7 +29,7 @@ A module whose review wrote a description carries a third mark after the word: *
 
 ## EC firmware
 
-The firmware of an ITE embedded controller with an NDS32 core, such as `ITE8380-EC-V0.00`, is a module as well. Its row in the UEFI tree carries the code badge as a PE32 or TE image does. The module is the image itself, up to where its code ends, not the whole block: the erased bytes after it and the controller's run-time data are not part of it. One byte of the image, which the controller rewrites in its own flash memory, does not count towards the module's identity. A copy of the firmware in a BIOS update and a dump read from the controller's chip therefore carry the same badge.
+The firmware of an ITE EC controller with an NDS32 core, such as `ITE8380-EC-V0.00`, is a module as well. Its row in the UEFI tree carries the code badge as a PE32 or TE image does. The module is the image itself, up to where its code ends, not the whole block: the erased bytes after it and the controller's run-time data are not part of it. One byte of the image, which the controller rewrites in its own flash memory, does not count towards the module's identity. A copy of the firmware in a BIOS update and a dump read from the controller's chip therefore carry the same badge.
 
 ## Opening a module with its analysis
 

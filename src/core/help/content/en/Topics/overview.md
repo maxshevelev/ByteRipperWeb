@@ -12,7 +12,7 @@
 
 ByteRipper opens one or two binary files, displays every byte of them and allows every byte to be edited. When two files are open it compares them **byte by byte at the same address** and marks every address at which they disagree.
 
-The files it is designed for are firmware dumps: the contents of a BIOS chip, an embedded controller or an ME region, read from a board with a programmer or obtained as a file.
+The files it is designed for are firmware dumps: the contents of a BIOS chip, an EC controller or an ME region, read from a board with a programmer or obtained as a file.
 
 ## What the program does
 

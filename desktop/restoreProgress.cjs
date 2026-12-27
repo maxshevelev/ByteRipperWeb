@@ -12,6 +12,9 @@ const RESTORE_STALL_MS = 60000;
 /** How long its page may take to draw itself before the window is given up. */
 const RESTORE_READY_MS = 3000;
 
+/** How wide its page is, at the zoom of 100% (`.restore-window`). */
+const RESTORE_WIDTH = 492;
+
 /** A page's word on its restore, checked: what it may say and no more. */
 function standingOf(given) {
   if (given === null || typeof given !== "object") return undefined;
@@ -133,9 +136,8 @@ function restoreWindow({
   readyMs = RESTORE_READY_MS,
 }) {
   const window = new BrowserWindow({
-    width: 492,
-    // What its page comes to (`.restore-window`), so the margin under the last line is the one over
-    // the first.
+    // Until its page says what it comes to (`fit`).
+    width: RESTORE_WIDTH,
     height: 210,
     useContentSize: true,
     frame: false,
@@ -169,6 +171,19 @@ function restoreWindow({
     if (state !== undefined && !window.isDestroyed())
       window.webContents.send("restore:state", state);
   };
+  // As tall as its page comes to (`.restore-window`), so the margin under the last line is the one
+  // over the first. The page is drawn at the app's zoom, which every page of the app shares: a
+  // window of a fixed size cut its last line off in an app zoomed in.
+  const fit = (event, height) => {
+    if (event.sender !== window.webContents || window.isDestroyed()) return;
+    if (typeof height !== "number" || !(height > 0 && height <= 1000)) return;
+    const zoom = window.webContents.getZoomFactor();
+    const size = [Math.ceil(RESTORE_WIDTH * zoom), Math.ceil(height * zoom)];
+    const [width, tall] = window.getContentSize();
+    if (width === size[0] && tall === size[1]) return;
+    window.setContentSize(...size);
+    window.center();
+  };
   // Shown once its page has drawn itself and asks how the restore stands — before, the window would
   // be an empty plate for as long as the page takes to load.
   const ready = (event) => {
@@ -184,6 +199,7 @@ function restoreWindow({
   unready.unref?.();
   window.webContents.on("did-fail-load", failed);
   window.webContents.on("render-process-gone", failed);
+  ipcMain.on("restore:fit", fit);
   ipcMain.on("restore:ready", ready);
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   window.webContents.on("will-navigate", (event) => event.preventDefault());
@@ -204,6 +220,7 @@ function restoreWindow({
       closed = true;
       clearTimeout(unready);
       app.removeListener("browser-window-created", made);
+      ipcMain.removeListener("restore:fit", fit);
       ipcMain.removeListener("restore:ready", ready);
       // The others free first: a window destroyed while they are held hands the focus to another
       // program on Windows.

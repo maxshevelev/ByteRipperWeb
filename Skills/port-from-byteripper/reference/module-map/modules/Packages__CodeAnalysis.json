@@ -442,6 +442,7 @@
     "Packages/CodeAnalysis/Sources/CodeAnalysis/CatalogClient.swift#CatalogClient.ModulePage.*": "n/a — a field of the interface it is anchored as a whole, or a private decoding type's (catalogClient.ts)",
     "Packages/CodeAnalysis/Sources/CodeAnalysis/CatalogClient.swift#CatalogClient.OtherVersion.reader": "n/a — a field of the interface it is anchored as a whole, or a private decoding type's (catalogClient.ts)",
     "Packages/CodeAnalysis/Sources/CodeAnalysis/CatalogClient.swift#CatalogClient.OtherVersion.server": "n/a — a field of the interface it is anchored as a whole, or a private decoding type's (catalogClient.ts)",
-    "Packages/CodeAnalysis/Sources/CodeAnalysis/CatalogClient.swift#CatalogClient.Page.*": "n/a — a field of the interface it is anchored as a whole, or a private decoding type's (catalogClient.ts)"
+    "Packages/CodeAnalysis/Sources/CodeAnalysis/CatalogClient.swift#CatalogClient.Page.*": "n/a — a field of the interface it is anchored as a whole, or a private decoding type's (catalogClient.ts)",
+    "Packages/CodeAnalysis/Sources/CodeAnalysis/LibraryRegistry.swift#LibraryIndex.held": "n/a — the library registry's publish side, the server's: the app never writes a store (Design/CODE_ANALYSIS_CLIENT.md)"
   }
 }

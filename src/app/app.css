@@ -5226,6 +5226,11 @@ button.uefi-title {
   line-height: 1.2;
 }
 
+.me-unlocked .me-unlocked-undo {
+  margin-top: 10px;
+  color: var(--text-muted);
+}
+
 .me-content {
   display: grid;
   min-height: 0;
@@ -7583,7 +7588,6 @@ button.uefi-title {
   cursor: pointer;
 }
 
-/* biome-ignore lint/style/noDescendingSpecificity: a sound player's button, never a help button */
 .tool-detail-sound-button svg {
   width: 15px;
   height: 15px;
@@ -8111,7 +8115,6 @@ body[data-pulling-panel] * {
   cursor: pointer;
 }
 
-/* biome-ignore lint/style/noDescendingSpecificity: a card's icon, which is no help button */
 .note-card-icon svg {
   width: 14px;
   height: 14px;

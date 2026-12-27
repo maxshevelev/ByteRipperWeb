@@ -300,6 +300,32 @@ describe("Open with Code", () => {
     expect(dock().panels.map((panel) => paneState(partPane(panel))?.name)).toEqual(["PeiCore"]);
   });
 
+  /** @upstream ByteRipperTests/AnalysisServerTreeTests.swift#AnalysisServerTreeTests.testACardShowsItsModulesCodeBeingLoaded */
+  it("says which module it is loading until its panel is up, or the load is let go", async () => {
+    const { tab, readings, cancelled } = reader();
+    const loading = () => tab.store.getSnapshot().openingModule;
+    const module = opening().manifest.module.sha256.hex;
+    expect(loading()).toBeUndefined();
+    tab.openCode(module);
+    expect(loading()).toBe(module);
+    // Asked for again, the load goes on.
+    tab.openCode(module);
+    expect(cancelled).toEqual([]);
+    expect(readings).toHaveLength(1);
+    readings[0]?.answer(opening());
+    await settled();
+    expect(loading()).toBeUndefined();
+    expect(cancelled).toEqual([]);
+    tab.openCode("a".repeat(64));
+    readings[1]?.answer({ ok: false, failure: { kind: "noAnalysis" } });
+    await settled();
+    expect(loading()).toBeUndefined();
+    tab.openCode("b".repeat(64));
+    tab.stopOpening();
+    expect(cancelled).toHaveLength(1);
+    expect(loading()).toBeUndefined();
+  });
+
   /** @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.presentFailure */
   it("says why a module does not open", async () => {
     for (const [failure, text] of [

@@ -214,7 +214,7 @@ describe("a dialog in the way", () => {
   // Upstream's `update_in_parent` refuses while any sheet hangs on the window, alerts included.
   it("is an alert waiting for its button, or a modal the shell has up", () => {
     expect(aDialogIsOpen()).toBe(false);
-    reportAlert("Updated", "Undo takes it back.", "success");
+    reportAlert("Updated", "The change can be undone.", "success");
     expect(aDialogIsOpen()).toBe(true);
     dismissAlert();
     expect(aDialogIsOpen()).toBe(false);

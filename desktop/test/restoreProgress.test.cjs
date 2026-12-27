@@ -71,6 +71,7 @@ function fakeElectron() {
       this.sent = [];
       this.webContents = Object.assign(new EventEmitter(), {
         send: (channel, state) => this.sent.push([channel, state]),
+        getZoomFactor: () => this.zoom ?? 1,
         setWindowOpenHandler: (handler) => {
           this.openHandler = handler;
         },
@@ -82,6 +83,15 @@ function fakeElectron() {
     }
     setAlwaysOnTop(on, level) {
       this.onTop = [on, level];
+    }
+    getContentSize() {
+      return this.size ?? [this.options.width, this.options.height];
+    }
+    setContentSize(...size) {
+      this.size = size;
+    }
+    center() {
+      this.centred = (this.centred ?? 0) + 1;
     }
     isDestroyed() {
       return this.destroyed;
@@ -160,6 +170,28 @@ test("the window over the app holds every other until it goes, and shows once it
   assert.equal(alreadyHeld.enabled, false);
   assert.equal(app.listenerCount("browser-window-created"), 0);
   assert.equal(ipcMain.listenerCount("restore:ready"), 0);
+});
+
+// The page is drawn at the app's zoom: a window of a fixed size cut its last line off.
+test("the window over the app is as large as its page at the app's zoom", () => {
+  const { restoreWindow } = require("../restoreProgress.cjs");
+  const { Win, app, ipcMain } = fakeElectron();
+  const tab = new Win();
+  const shown = restoreWindow({ BrowserWindow: Win, app, ipcMain, url: "u", preload: "p" });
+  const popup = Win.getAllWindows().at(-1);
+  const fit = (height, sender = popup.webContents) =>
+    ipcMain.emit("restore:fit", { sender }, height);
+  fit(210);
+  assert.equal(popup.centred, undefined, "it stands as it is");
+  popup.zoom = 1.2;
+  fit(210);
+  assert.deepEqual(popup.getContentSize(), [591, 252]);
+  assert.equal(popup.centred, 1);
+  for (const height of [0, -1, Number.NaN, 1e6, "300", undefined]) fit(height);
+  fit(300, tab.webContents);
+  assert.deepEqual(popup.getContentSize(), [591, 252]);
+  shown.close();
+  assert.equal(ipcMain.listenerCount("restore:fit"), 0);
 });
 
 test("a window whose page does not load, goes or does not draw itself is given up", async () => {

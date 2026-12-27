@@ -169,11 +169,11 @@ That is the reason [[term:boot-guard|Boot Guard]] cannot be switched off from a 
 
 @term lpc
 @name LPC
-@short "Low Pin Count" — an old, slow bus still used for the embedded controller and TPM headers.
+@short "Low Pin Count" — an old, slow bus still used for the EC controller and TPM headers.
 
 The bus that connects the [[term:pch|chipset]] to slow peripherals. Intel introduced it in 1998 to replace ISA while staying software-compatible with it: instead of a wide parallel bus, four multiplexed data lines at 33 MHz and seven signals in all, which saves a chip several dozen pins. Hence the name.
 
-Over LPC the chipset communicates with the Super I/O (keyboard, mouse, serial and parallel ports), with the [[term:ec|embedded controller]] and with the TPM header. On older platforms the firmware sat on it too, in a Firmware Hub. The firmware is now connected over [[term:spi|SPI]], which is the bus the dumps this program works with come off; LPC itself is giving way to eSPI on newer boards.
+Over LPC the chipset communicates with the Super I/O (keyboard, mouse, serial and parallel ports), with the [[term:ec|EC controller]] and with the TPM header. On older platforms the firmware sat on it too, in a Firmware Hub. The firmware is now connected over [[term:spi|SPI]], which is the bus the dumps this program works with come off; LPC itself is giving way to eSPI on newer boards.
 
 @see term:spi
 

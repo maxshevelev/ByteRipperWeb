@@ -233,5 +233,3 @@ the selection), the word-size items (a select in the toolbar), and Update in
 Parent (the pane's header). Each is an `unported` entry in the module map and a
 row in `Design/GAPS.md`.
 
-**Known limitation, as upstream's:** a tool-module's "⌘Z takes it back" cannot
-read the profile.

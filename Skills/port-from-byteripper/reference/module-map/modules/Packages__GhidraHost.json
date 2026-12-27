@@ -94,7 +94,8 @@
     "Packages/GhidraHost/Sources/GhidraHost/GhidraInstall.swift#GhidraHostError.names": "n/a — set only by the host on its own refusals (GhidraHost+LongPublish, +LostWrites); the client's GhidraRemote reads a refusal's error, rights and code alone, and the agent is told the server's sentence, as the web's CurrentGhidraBackend does",
     "Packages/GhidraHost/Sources/GhidraHost/GhidraInstall.swift#GhidraHostError.writersWay": "n/a — set only by the host on its own refusals (GhidraHost+LongPublish, +TakenTypes); the client's GhidraRemote never reads it, and the agent is told the server's sentence",
     "Packages/GhidraHost/Sources/GhidraHost/GhidraTools.swift#GhidraTools.instructions": "n/a — the analysis server's MCP instructions for its own readers (ServerTools.instructions); the app's service gives its own",
-    "Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Create.swift#GhidraHost.ecUsedReferences": "n/a — the server's EC review (GAPS §2.1)"
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Create.swift#GhidraHost.ecUsedReferences": "n/a — the server's EC review (GAPS §2.1)",
+    "Packages/GhidraHost/Sources/GhidraHost/RecordID.swift#RecordID.new": "n/a — an id is given by the server's books: the app makes none"
   },
   "files": {
     "Sources/GhidraHost/FormQuery.swift": "src/core/codeAnalysis/formQuery.ts",
@@ -114,6 +115,7 @@
     "Sources/GhidraHost/GhidraTools.swift": "src/core/codeAnalysis/ghidraTools.ts",
     "Sources/GhidraHost/GhidraTools+Catalog.swift": "src/core/codeAnalysis/ghidraTools.ts",
     "Sources/GhidraHost/GhidraTools+Tickets.swift": "src/core/codeAnalysis/ghidraTools.ts",
-    "Sources/GhidraHost/GhidraTools+TypeProposals.swift": "src/core/codeAnalysis/ghidraTools.ts"
+    "Sources/GhidraHost/GhidraTools+TypeProposals.swift": "src/core/codeAnalysis/ghidraTools.ts",
+    "Sources/GhidraHost/RecordID.swift": "src/core/codeAnalysis/recordId.ts"
   }
 }

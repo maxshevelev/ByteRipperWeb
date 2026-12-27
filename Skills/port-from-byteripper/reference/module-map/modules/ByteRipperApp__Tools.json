@@ -58,7 +58,6 @@
     "ByteRipperApp/Tools/ToolPanelView.swift#ToolPanelView.paneTitles": "n/a — test accessor of the AppKit view",
     "ByteRipperApp/Tools/ToolPanelView.swift#ToolPanelView.tickedPaneIndex": "n/a — test accessor of the AppKit view",
     "ByteRipperApp/Tools/ToolPanelView.swift#ToolPanelView.paneSelector": "n/a — test accessor of the AppKit view",
-    "ByteRipperApp/Tools/ToolRegistry.swift#ToolRegistry.builtIn": "n/a — Zone Sketch, upstream's debug-only demonstration module, is not ported",
     "ByteRipperApp/Tools/ToolRegistry.swift#ToolRegistry.modules": "n/a — the test seam; web tests mock the registry module instead",
     "ByteRipperTests/ToolSessionTests.swift#ToolSessionTests.testAnEditInTheOtherPaneIsNotItsBusiness": "later — needs two panes each hosting a tool; the port delivers to the pane's own tree, and no test has two tools open at once",
     "ByteRipperApp/Tools/PaneToolHost.swift#PaneToolHost.owner": "n/a — a tool reads the pane's file, caret and selection from the stores it subscribes to",

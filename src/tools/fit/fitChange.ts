@@ -109,7 +109,7 @@ export async function changeMicrocode(
   } else if (done.summary !== undefined && done.kind !== undefined) {
     host.reportResult(
       microcodeDoneTitle(done.kind),
-      `${done.summary} ${L("Undo takes it back.")}`,
+      `${done.summary} ${L("The change can be undone.")}`,
       false
     );
   }

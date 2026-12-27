@@ -234,6 +234,31 @@ describe("the usages in the C", () => {
     expect(table[0]?.place).toEqual({ kind: "node", index: 3 });
   });
 
+  // A datum is defined where its name stands, not where a value that is a name too does.
+  // @upstream Packages/CodeAnalysis/Tests/CodeAnalysisTests/CodeUsagesTests.swift#CodeUsagesTests.testADatumWithANameForItsValueIsDefinedAtItsOwnName
+  it("defines a datum whose value is a name at its own name", () => {
+    const nodes = CodeNodes.make(
+      [
+        node(
+          "constant",
+          "gST",
+          "/* The system table */\nconst EFI_SYSTEM_TABLE * gST = NULL; /* at 0x32BB0 */"
+        ),
+      ],
+      new Set()
+    );
+    const usages = new CodeUsages();
+    usages.addNodes(nodes, CodeUsageNames.make({ globals: new Map([["gST", address(0x32bb0)]]) }));
+    const found = usages.usages({ kind: "global", address: address(0x32bb0) });
+    expect(
+      found.map((usage) => usage.kind),
+      "and its name is no read of itself"
+    ).toEqual(["definition"]);
+    const range = found[0]?.range;
+    expect(nodes.nodes[0]?.c.slice(range?.start, range?.end)).toBe("gST");
+    expect(inLine(found[0])).toBe("gST");
+  });
+
   // Two subjects read as one: one subject's order, a shared place once.
   // @upstream Packages/CodeAnalysis/Tests/CodeAnalysisTests/CodeUsagesTests.swift#CodeUsagesTests.testSeveralSubjectsAreOneList
   it("lists several subjects as one", () => {

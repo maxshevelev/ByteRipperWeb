@@ -6,6 +6,6 @@
     "  python3 Skills/port-from-byteripper/scripts/port_report.py --set-base <sha>"
   ],
   "sourceRepo": "https://github.com/maxshevelev/ByteRipper",
-  "baseCommit": "96fb3e507c13b2537ce7ffa325d52cf98a1e307f",
-  "baselineNote": "Back after Unlock FD's Show Descriptor opens the ME Analyzer again, and Forward the UEFI Structure: only over that step, a tool changed or closed by hand stays. A step out to the Annotations window keeps how its place was come to. Read by Coder2 (GO) (2026-12-26)"
+  "baseCommit": "05a4c4e4121717338ee61f1c6b0eecaede52d03d",
+  "baselineNote": "Seven reports of the server's board: a library entry keeps the reasons of its name and signature, and a changed one is shown; a proposal of a layout the archive has is refused when filed; a local's value is not known past a call that may write it; new ids never read as numbers (2026-12-27)"
 }

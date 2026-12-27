@@ -56,6 +56,8 @@ export function MeaUnlockedDialog({
                 ))}
               </div>
             )}
+            {/* No key named: it differs between the systems the app runs on. */}
+            <p className="me-unlocked-undo">{L("The change can be undone.")}</p>
           </div>
         </div>
         <div className="dialog-actions">

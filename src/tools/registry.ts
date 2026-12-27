@@ -15,7 +15,7 @@ import { uefiStructureTool } from "@/tools/uefi/uefiStructureTool";
  * @upstream ByteRipperApp/Tools/ToolRegistry.swift#ToolRegistry
  */
 
-/** @upstream ByteRipperApp/Tools/ToolRegistry.swift#ToolRegistry.shipping */
+/** @upstream ByteRipperApp/Tools/ToolRegistry.swift#ToolRegistry.builtIn */
 export const TOOLS: readonly ToolModule[] = [meTool, fitTool, uefiStructureTool];
 
 /**

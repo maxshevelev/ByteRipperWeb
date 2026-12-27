@@ -651,6 +651,7 @@
 "Index/IO registers, not an address" = "регистры Index/IO, а не адрес";
 "Indexing…" = "Индексирование…";
 "Insert" = "Вставить";
+"typing|Insert" = "Вводить";
 "Insert %1$@ byte(s) at offset %2$@. Existing bytes from this offset on will shift." = "Вставить байтов: %1$@ по адресу %2$@. Существующие байты с этого адреса сдвинутся.";
 "Insert at Start" = "Вставить в начало";
 "Insert File at Start…" = "Вставить файл в начало…";
@@ -1593,7 +1594,6 @@
 "There was nothing to put back." = "Возвращать было нечего.";
 "Two writes cover 0x%1$@." = "Две записи перекрываются на 0x%1$@.";
 "Undo in “%1$@” takes it back." = "«Отменить» в «%1$@» возвращает всё назад.";
-"Undo takes it back." = "«Отменить» возвращает всё назад.";
 "%1$@ copy" = "%1$@ копия";
 "Zoom In" = "Увеличить";
 "Zoom Out" = "Уменьшить";
@@ -2402,7 +2402,7 @@
 "Pin %1$@ is inferred, not shown on the board's schematic." = "Ножка %1$@ выведена, на схеме платы её нет.";
 "Ports" = "Порты";
 "Ports 0x60 (data) and 0x64 (command): the PC's legacy 8042 interface. In the EC the 8042-compatible block (KBC) takes them. It carries the standard 8042 commands (settings byte, self-test, mouse port, the host reset line) and many of the manufacturer's commands; on a given board little of it may be about a keyboard." = "Порты 0x60 (данные) и 0x64 (команды): унаследованный интерфейс 8042 персонального компьютера. В EC их принимает 8042-совместимый блок (KBC). Через него идут стандартные команды 8042 (байт настроек, самопроверка, порт мыши, линия сброса хоста) и многие команды производителя; на конкретной плате к клавиатуре может относиться лишь малая их часть.";
-"Ports 0x62 (data) and 0x66 (command): the standard ACPI embedded controller interface — EC RAM read and write (0x80/0x81), query 0x84 and the SCI. In the EC the first PMC channel (PMC1) takes them." = "Порты 0x62 (данные) и 0x66 (команды): стандартный интерфейс встроенного контроллера ACPI — чтение и запись EC RAM (0x80/0x81), запрос 0x84 и SCI. В EC их принимает первый канал PMC (PMC1).";
+"Ports 0x62 (data) and 0x66 (command): the EC controller's standard ACPI interface — EC RAM read and write (0x80/0x81), query 0x84 and the SCI. In the EC the first PMC channel (PMC1) takes them." = "Порты 0x62 (данные) и 0x66 (команды): стандартный интерфейс ACPI для EC-контроллера — чтение и запись EC RAM (0x80/0x81), запрос 0x84 и SCI. В EC их принимает первый канал PMC (PMC1).";
 "Ports 0x68 (data) and 0x6C (command): the second PMC channel (PMC2), usually the manufacturer's (OEM) commands — modes, flash mode, service functions." = "Порты 0x68 (данные) и 0x6C (команды): второй канал PMC (PMC2), обычно команды производителя (OEM) — режимы, режим прошивки, сервисные функции.";
 "Power" = "Питание";
 "Purpose" = "Назначение";
@@ -2640,6 +2640,7 @@
 "Unlock the flash descriptor?" = "Открыть дескриптор флеш-памяти?";
 "The flash descriptor was not changed" = "Дескриптор флеш-памяти не изменён";
 "Show Descriptor" = "Показать дескриптор";
+"The change can be undone." = "Изменение можно отменить.";
 "ME configuration" = "Конфигурация ME";
 "EOM on First Boot: Enabled → Disabled" = "EOM on First Boot: Enabled → Disabled";
 "No changes: EOM on First Boot was already off." = "Изменений нет: настройка EOM on First Boot уже была выключена.";

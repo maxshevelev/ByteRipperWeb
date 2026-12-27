@@ -446,7 +446,7 @@ describe("update_in_parent", () => {
   it("is refused while an alert or a dialog is up, and writes nothing", async () => {
     const id = await openedPart();
     await call("write", { document: id, offset: "0x0", bytes: "22", label: "t" });
-    reportAlert("Updated", "Undo takes it back.", "success");
+    reportAlert("Updated", "The change can be undone.", "success");
     const refused = await call("update_in_parent", { document: id });
     expect(refused.text).toBe(
       "A dialog is open in that window. Ask the person to finish it first. Nothing was written."

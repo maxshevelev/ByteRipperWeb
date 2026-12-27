@@ -411,6 +411,24 @@ describe("the code pane", () => {
     expect(view.chosenHeadingRow).toBeUndefined();
   });
 
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testAChangeOfListOrOrderLeavesTheFunctionOnScreen
+  it("leaves the function on screen when the list or its order changes", () => {
+    const view = pane(ARTIFACT, teModule());
+    view.setFunctionOrder("address");
+    view.selectFunction(1);
+    const shown = view.state.function;
+    expect(shown).toBeDefined();
+    for (const order of ["groups", "address", "calls", "address"] as const) {
+      view.setFunctionOrder(order);
+      expect(view.state.function).toBe(shown);
+    }
+    for (const list of ["strings", "functions"] as const) {
+      view.selectList(list);
+      expect(view.state.function).toBe(shown);
+    }
+    expect(view.chosenRows).toEqual([1]);
+  });
+
   // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testTheCallTreeSelectsEveryPlaceOfTheFunction
   // @upstream-differs the rows are read off the controller: no fonts, frames or zoom here; the
   //   clicked way and the arrows are checked besides

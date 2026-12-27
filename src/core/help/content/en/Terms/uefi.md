@@ -24,7 +24,7 @@ The [[term:flash-descriptor|descriptor]] does not grant access to programs. It g
 - **BIOS** — the host, meaning whatever the CPU is running: the firmware itself, or a flashing utility under the operating system.
 - **ME** — the [[term:me|Management Engine]], writing its own region.
 - **GbE** — the wired network controller, for its own region.
-- **EC** — the [[term:ec|embedded controller]], and only in descriptor version 2, from Skylake on.
+- **EC** — the [[term:ec|EC controller]], and only in descriptor version 2, from Skylake on.
 
 Each master carries a read mask and a write mask, one bit per [[term:region|region]]. The masks govern reading and writing through the chipset and nothing else: a [[term:programmer|programmer]] does not ask them, and the bytes go into any region. The difference shows at the next start — the [[term:acm|ACM]] checks the boot block, the engine checks its own region — and an edit inside the [[term:ibb|IBB]] or in the ME region ends up written and rejected. What those checks do not cover stays written, and works.
 
@@ -58,7 +58,7 @@ What the section is made of comes from Intel's own layout of it, the one the Fla
 
 The layouts are kept per length of the section — the number of words the descriptor states — because that is what tells one from another, and the app carries the lengths its own dumps showed. A section of a length that is not among them is listed as numbers, and nothing about its bits is claimed.
 
-Three readings are shown as rows of their own above the table. The bit that soft-disables the Management Engine always is (see [[term:hap|HAP bit]]): no layout names it, so the app reads it at the position ifdtool and me_cleaner use. **GPR0** — a range of the flash the chipset refuses the host whatever the masters' access masks allow, and the range coreboot puts the ME region under — and the **eSPI clock**, the clock of the bus to the embedded controller, are shown where the layout of the section names them; a section whose layout is not at hand shows neither.
+Three readings are shown as rows of their own above the table. The bit that soft-disables the Management Engine always is (see [[term:hap|HAP bit]]): no layout names it, so the app reads it at the position ifdtool and me_cleaner use. **GPR0** — a range of the flash the chipset refuses the host whatever the masters' access masks allow, and the range coreboot puts the ME region under — and the **eSPI clock**, the clock of the bus to the EC controller, are shown where the layout of the section names them; a section whose layout is not at hand shows neither.
 
 @see term:flash-descriptor
 @see term:hap
@@ -115,7 +115,7 @@ What is in it depends entirely on the vendor. Treat it as potentially board-spec
 
 @term ec-region
 @name EC region
-@short Firmware for the embedded controller — the small chip that runs the keyboard, fans, battery and power sequencing.
+@short Firmware for the EC controller — the small chip that runs the keyboard, fans, battery and power sequencing.
 
 On laptops the EC firmware is sometimes in the same SPI chip as the BIOS, as its own region, and sometimes in a chip of its own. A board that does not power on at all, or that powers on and immediately shuts down, is often an EC problem rather than a BIOS one.
 
@@ -327,7 +327,7 @@ The table is the quickest way to establish which firmware a dump contains, and w
 
 @term ec-firmware
 @name EC firmware inside a BIOS image
-@short The embedded controller's code, often located in the BIOS region with nothing to identify it.
+@short The EC controller's code, often located in the BIOS region with nothing to identify it.
 
 Since Skylake a board may have a proper [[term:ec-region|EC region]] that the descriptor declares. Before that — and on many boards since — the EC firmware is simply a block inside the BIOS region, which the parser shows as [[term:padding|padding]], usually the first one. On Insyde firmware the [[term:flash-device-map|flash device map]] names that block, and the tree shows it as **EC Firmware**.
 
