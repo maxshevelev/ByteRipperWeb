@@ -489,7 +489,7 @@ function orderButton(
  * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.titleBarHelp
  */
 export const codeTitleBarHelp = (): ReactNode => (
-  <HelpButton link={topicLink(TOPIC.codePanel)} shape="greyCircle" />
+  <HelpButton link={topicLink(TOPIC.codePanel)} shape="inline" />
 );
 
 /**

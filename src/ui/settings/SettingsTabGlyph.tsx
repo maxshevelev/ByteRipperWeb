@@ -2,8 +2,8 @@ import type { ReactNode } from "react";
 import type { SettingsTab } from "@/ui/settings/SettingsDialog";
 
 /**
- * The picture over a Settings tab's name: 24 pixels drawn one to one, a line 1.5 wide with round
- * ends, small parts solid.
+ * The picture over a Settings tab's name: drawn on 24 and shown at 32, the line 1.7 pixels
+ * wide with round ends, small parts solid.
  *
  * @upstream ByteRipperApp/Settings/SettingsWindowController.swift#SettingsWindowController.toolbar
  * @upstream-differs drawings of this edition's own, where upstream names the system's symbols,
@@ -14,12 +14,12 @@ export function SettingsTabGlyph({ tab }: { readonly tab: SettingsTab }) {
     <svg
       className="settings-tab-glyph"
       viewBox="0 0 24 24"
-      width="24"
-      height="24"
+      width="32"
+      height="32"
       aria-hidden="true"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.5"
+      strokeWidth="1.25"
       strokeLinecap="round"
       strokeLinejoin="round"
     >
