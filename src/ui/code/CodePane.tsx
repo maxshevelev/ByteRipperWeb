@@ -21,6 +21,7 @@ import { shortcutLabel } from "@/state/keyboardShortcuts";
 import type { SurfaceId } from "@/state/workspaceStore";
 import { useShowsCodeReadiness } from "@/tools/codeReadinessDisplay";
 import { CODE_READINESS_SYMBOL, codeReadinessWords } from "@/tools/toolRowMarks";
+import { BookGlyph } from "@/ui/code/BookGlyph";
 import { CodeDescriptionView } from "@/ui/code/CodeDescriptionView";
 import { CodeExplanationPopover } from "@/ui/code/CodeExplanationPopover";
 import { CodeFunctionPopover } from "@/ui/code/CodeFunctionPopover";
@@ -1555,27 +1556,6 @@ function RecipeLine({ manifest }: { readonly manifest: AnalysisManifest }) {
       </svg>
       <span>{recipeSummary(manifest)}</span>
     </div>
-  );
-}
-
-/**
- * The book's three forms, drawn after the SF Symbols upstream's are: open, closed with lines of
- * text on it, and closed and empty.
- *
- * @upstream-differs a browser has no SF Symbols: an inline drawing of each
- */
-function BookGlyph({ symbol }: { readonly symbol: "book" | "text.book.closed" | "book.closed" }) {
-  return (
-    <svg viewBox="0 0 18 18" width="17" height="17" aria-hidden="true" className="code-book">
-      {symbol === "book" ? (
-        <path d="M9 4.6C7.4 3.4 5.2 3 2.6 3.1v10.6c2.6-.1 4.8.3 6.4 1.5 1.6-1.2 3.8-1.6 6.4-1.5V3.1C12.8 3 10.6 3.4 9 4.6Zm0 0v10.6" />
-      ) : (
-        <>
-          <path d="M4.6 2.6h9.4v12.8H4.6a1.4 1.4 0 0 1-1.4-1.4V4a1.4 1.4 0 0 1 1.4-1.4ZM5.8 2.6v12.8" />
-          {symbol === "text.book.closed" ? <path d="M8 6h4M8 8.4h4M8 10.8h2.6" /> : null}
-        </>
-      )}
-    </svg>
   );
 }
 

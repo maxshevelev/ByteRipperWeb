@@ -65,6 +65,7 @@ import type { CodeIndexSource } from "@/tools/codeAnalysisSource";
 import { CodeReadinessDisplay } from "@/tools/codeReadinessDisplay";
 import { DependencyOutline } from "@/tools/dependencyOutline";
 import { type CodeReadiness, codeReadinessOf, codeReadinessWords } from "@/tools/toolRowMarks";
+import type { BookSymbol } from "@/ui/code/BookGlyph";
 import { CodeCommentReflow, type ReflowPlan } from "@/ui/code/codeCommentReflow";
 import { CodeDescription, type DescriptionRange } from "@/ui/code/codeDescription";
 import { type CodeDiffLine, type CodeDiffToken, CodeDiffView } from "@/ui/code/codeDiff";
@@ -1366,7 +1367,7 @@ export class CodePaneController {
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.drawDescriptionButton
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.descriptionButtonSymbol
    */
-  get descriptionButtonSymbol(): "book" | "text.book.closed" | "book.closed" {
+  get descriptionButtonSymbol(): BookSymbol {
     return this.showsDescription
       ? "book"
       : this.hasDescription

@@ -10531,14 +10531,6 @@ body[data-pulling-panel] * {
   margin-left: 0;
 }
 
-.code-book {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.2;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-}
-
 /* The description in place of the code: the column of sections at its left, set in from the
    area's edges as far as the text is from its top (`CodePaneView.updateHeaderForMode`). */
 .code-description-area {
