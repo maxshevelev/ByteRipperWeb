@@ -3178,6 +3178,8 @@ textarea,
  * height comes from the header's own padding and font.
  */
 .minimap-head {
+  /* The progress is placed against it. */
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3193,12 +3195,16 @@ textarea,
 .minimap-modes {
   /* A fieldset for the grouping semantics, not for its chrome. */
   margin: 0;
-  min-width: 0;
-  max-width: 100%;
+  flex: none;
 }
 
+/* Along the head's lower edge: beside the modes it would take its room from their titles. */
 .minimap-progress {
-  flex: 1;
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
   height: 3px;
 }
 
@@ -5719,14 +5725,12 @@ button.uefi-title {
   cursor: default;
 }
 
-/* The minimap's mode strip may be narrower than its titles: each one shortens with an ellipsis rather than the
-   strip running past the panel. */
+/* The minimap's modes are read whole at the panel's least width in every language: upstream's 10-point
+   titles, close set, each tab as wide as its own title. */
 .minimap-modes .tab-strip-item {
-  min-width: 0;
-  padding: 1px 6px;
-  font-size: 11px;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex: none;
+  padding: 1px 4px;
+  font-size: 10px;
   white-space: nowrap;
 }
 
