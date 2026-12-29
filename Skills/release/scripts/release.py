@@ -185,6 +185,29 @@ def check_windows(exe: Path) -> None:
             fail(f"{name} is not beside {exe.name}")
 
 
+def certificate_named() -> bool:
+    """Whether this machine names a certificate to sign with (desktop/windowsSigning.cjs)."""
+    return bool(os.environ.get("BYTERIPPER_WINDOWS_SIGNING")) or (
+        Path.home() / ".config" / "byteripperweb" / "windows-signing.json").exists()
+
+
+def check_signed(files: list[Path]) -> None:
+    """Every file carries the publisher's signature and a time stamp, or nothing is released."""
+    for file in files:
+        if not file.exists():
+            fail(f"the Windows build did not make {file.name}")
+        shown = subprocess.run(["osslsigncode", "verify", "-in", str(file)],
+                               capture_output=True, text=True).stdout
+        # The chain is Windows's to trust; what is asked here is that the file is signed,
+        # unchanged since, and stamped.
+        current = re.search(r"^Current message digest\s*: (\w+)", shown, re.M)
+        calculated = re.search(r"^Calculated message digest\s*: (\w+)", shown, re.M)
+        if not current or not calculated or current.group(1) != calculated.group(1):
+            fail(f"{file.name} is not signed, or was changed after it was")
+        if "Timestamp Server Signature verification" not in shown and "Timestamp time:" not in shown:
+            fail(f"{file.name} is signed without a time stamp")
+
+
 def sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
@@ -222,7 +245,12 @@ def cmd_build(out: Path | None, skip_checks: bool) -> None:
     for built in (setup, portable, archive):
         if not built.exists():
             fail(f"the Windows build did not make {built.name}")
-    check_windows(DESKTOP / "release" / "win-unpacked" / "ByteRipper.exe")
+    unpacked = DESKTOP / "release" / "win-unpacked"
+    check_windows(unpacked / "ByteRipper.exe")
+    if certificate_named():
+        check_signed([setup, portable, unpacked / "ByteRipper.exe"])
+    else:
+        print("NOT SIGNED: this machine names no certificate (desktop/windowsSigning.cjs)")
 
     shutil.rmtree(target, ignore_errors=True)
     target.mkdir(parents=True)
