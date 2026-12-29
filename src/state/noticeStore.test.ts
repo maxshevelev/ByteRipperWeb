@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { attemptsFor } from "@/core/search/smartSearch";
 import {
+  DONE_HOLD_DURATION_MS,
   dismissNotice,
   FADE_OUT_MS,
   GLYPH_HOLD_DURATION_MS,
@@ -49,6 +50,19 @@ describe("a plate", () => {
 
     vi.advanceTimersByTime(GLYPH_HOLD_DURATION_MS);
     expect(notice().current).toBeUndefined();
+  });
+
+  // @web-only upstream holds every plate with words for the same time
+  it("holds half as long when it only says that an action is done", () => {
+    showNotice("cleaned", ["ME Region Cleaned", "The change can be undone."]);
+    vi.advanceTimersByTime(DONE_HOLD_DURATION_MS - 1);
+    expect(notice().current).toBeDefined();
+    vi.advanceTimersByTime(1);
+    expect(notice().current).toBeUndefined();
+
+    showNotice("warning", ["Could not open file."]);
+    vi.advanceTimersByTime(DONE_HOLD_DURATION_MS);
+    expect(notice().current).toBeDefined();
   });
 
   it("turns the way the search was going", () => {

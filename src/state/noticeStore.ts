@@ -89,6 +89,30 @@ export interface NoticeState {
 export const HOLD_DURATION_MS = 4000;
 
 /**
+ * How long a plate that says an action is done holds: a few words the reader expects, not a report
+ * to read.
+ *
+ * @web-only half of upstream's one time for every plate with words (the owner's decision,
+ * 2026-12-29)
+ */
+export const DONE_HOLD_DURATION_MS = HOLD_DURATION_MS / 2;
+
+/** The signs of an action done. */
+const DONE: ReadonlySet<NoticeGlyph> = new Set([
+  "addedToFavorites",
+  "copySummary",
+  "copyScreenshot",
+  "cleaned",
+  "unlocked",
+  "linkCopied",
+]);
+
+function holdDuration(glyph: NoticeGlyph, lines: readonly string[]): number {
+  if (lines.length === 0) return GLYPH_HOLD_DURATION_MS;
+  return DONE.has(glyph) ? DONE_HOLD_DURATION_MS : HOLD_DURATION_MS;
+}
+
+/**
  * How long a plate that is only a glyph holds: taken in at a glance, with
  * nothing to read — by the time a wrap is understood it has done its job.
  *
@@ -131,10 +155,7 @@ export function showNotice(glyph: NoticeGlyph, lines: readonly string[]): void {
   dismissNotice(false);
   const notice: Notice = { id: nextId++, glyph, lines };
   noticeStore.update(() => ({ current: notice, leaving: undefined }));
-  holdTimer = setTimeout(
-    () => dismissNotice(true),
-    lines.length === 0 ? GLYPH_HOLD_DURATION_MS : HOLD_DURATION_MS
-  );
+  holdTimer = setTimeout(() => dismissNotice(true), holdDuration(glyph, lines));
 }
 
 /**
