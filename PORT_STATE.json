@@ -6,6 +6,6 @@
     "  python3 Skills/port-from-byteripper/scripts/port_report.py --set-base <sha>"
   ],
   "sourceRepo": "https://github.com/maxshevelev/ByteRipper",
-  "baseCommit": "9c601834b29d8053877d39a2986a901f02bba985",
-  "baselineNote": "ME Configuration tab: the warning banner stays in sight with the column names while the list scrolls (2026-12-29)"
+  "baseCommit": "5ea6c17caaa55ebe0ec6e348b88c4d9f65a199f5",
+  "baselineNote": "EC modules: the RAM block is placed by the image's reset code, and an ITE image is told by the fixed bytes of its signature (2026-12-29)"
 }

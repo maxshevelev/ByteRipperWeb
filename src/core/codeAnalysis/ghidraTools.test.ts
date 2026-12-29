@@ -681,9 +681,14 @@ describe("GhidraTools' lease and publish", () => {
     );
   });
 
-  it("creates with a warning when the registry cannot apply, and without what is not there", async () => {
+  it("creates with a warning when the registry cannot apply, beside the server's own, and without what is not there", async () => {
     const { backend } = server((method, path) => {
-      if (path.endsWith("/hello")) return ok('{"functions":1,"catalog":null}');
+      if (path.endsWith("/hello")) {
+        return ok(
+          '{"functions":1,"catalog":null,"ram":{"start":"0x80000","end":"0x83000","from":"family"},' +
+            '"warnings":[{"code":"ec_ram_assumed","text":"Compare it."}]}'
+        );
+      }
       if (path.endsWith("/library")) {
         return { status: 409, body: '{"error":"The registry is busy.","code":"busy"}' };
       }
@@ -693,7 +698,9 @@ describe("GhidraTools' lease and publish", () => {
     expect(
       await text(named(backend, "ghidra_create").run(call("ghidra_create", { module: MODULE })))
     ).toBe(
-      '{"catalog":null,"functions":1,"warnings":[{"code":"library_settle","text":"The registry is busy."}]}'
+      '{"catalog":null,"functions":1,"ram":{"end":"0x83000","from":"family","start":"0x80000"},' +
+        '"warnings":[{"code":"ec_ram_assumed","text":"Compare it."},' +
+        '{"code":"library_settle","text":"The registry is busy."}]}'
     );
   });
 

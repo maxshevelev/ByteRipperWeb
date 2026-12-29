@@ -569,7 +569,9 @@ export const GhidraTools = {
       }
     } catch (error) {
       if (GhidraTools.endsTheRun(error, signal)) throw error;
+      const said = object.warnings;
       object.warnings = [
+        ...(Array.isArray(said) && said.every(isRecord) ? said : []),
         { code: LIBRARY_SETTLE, text: error instanceof Error ? error.message : String(error) },
       ];
     }

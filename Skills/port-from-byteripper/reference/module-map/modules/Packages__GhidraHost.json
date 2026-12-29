@@ -95,7 +95,9 @@
     "Packages/GhidraHost/Sources/GhidraHost/GhidraInstall.swift#GhidraHostError.writersWay": "n/a — set only by the host on its own refusals (GhidraHost+LongPublish, +TakenTypes); the client's GhidraRemote never reads it, and the agent is told the server's sentence",
     "Packages/GhidraHost/Sources/GhidraHost/GhidraTools.swift#GhidraTools.instructions": "n/a — the analysis server's MCP instructions for its own readers (ServerTools.instructions); the app's service gives its own",
     "Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Create.swift#GhidraHost.ecUsedReferences": "n/a — the server's EC review (GAPS §2.1)",
-    "Packages/GhidraHost/Sources/GhidraHost/RecordID.swift#RecordID.new": "n/a — an id is given by the server's books: the app makes none"
+    "Packages/GhidraHost/Sources/GhidraHost/RecordID.swift#RecordID.new": "n/a — an id is given by the server's books: the app makes none",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Create.swift#GhidraHost.ecCreated": "n/a — the server's create (§5.2): where an EC module's RAM lies, answered in ghidra_create's hello, which the client passes on as it comes (5ea6c17c)",
+    "Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Create.swift#GhidraHost.ecRAM": "n/a — the server's create (§5.2): where an EC module's RAM lies, answered in ghidra_create's hello, which the client passes on as it comes (5ea6c17c)"
   },
   "files": {
     "Sources/GhidraHost/FormQuery.swift": "src/core/codeAnalysis/formQuery.ts",

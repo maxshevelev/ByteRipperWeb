@@ -1,10 +1,17 @@
 import {
+  type AddressRange,
   type ECChipFamily,
   ecChipFamilyOf,
   familyVersion,
   inAddressRange,
 } from "@/firmware/ecImage/ecChipFamily";
-import { decodeNDS32, NDS32_GLOBAL_POINTER, NDS32Constants } from "@/firmware/ecImage/nds32Decode";
+import {
+  decodeNDS32,
+  NDS32_GLOBAL_POINTER,
+  NDS32_STACK_POINTER,
+  NDS32Constants,
+  nds32Effects,
+} from "@/firmware/ecImage/nds32Decode";
 import { sha256 } from "@/firmware/me/crypto/digest";
 
 /**
@@ -87,6 +94,12 @@ export interface ECFirmware {
    * @upstream Packages/ECImage/Sources/ECImage/ECFirmware.swift#ECFirmware.startup
    */
   readonly startup: ECStartup | undefined;
+  /**
+   * The image's data RAM (upstream's TOOL_CONTRACTS §18 W11).
+   *
+   * @upstream Packages/ECImage/Sources/ECImage/ECFirmware.swift#ECFirmware.ram
+   */
+  readonly ram: ECDataRAM;
 }
 
 /**
@@ -115,13 +128,16 @@ const hex = (value: number): string => value.toString(16).toUpperCase();
 export const isECImage = (data: Uint8Array): boolean => ecChipFamilyOf(data) !== undefined;
 
 /**
- * The slice read as an EC image, or why it is not one.
+ * The slice read as an EC image, or why it is not one. `recorded` is the data RAM of a
+ * program made earlier, whose blocks stand as they were laid; without it the RAM is read
+ * from the image.
  *
  * @upstream Packages/ECImage/Sources/ECImage/ECFirmware.swift#ECFirmware.init
  * @upstream-differs a refusal is answered, not thrown: Swift's `throws` is a union here
  */
 export function readECFirmware(
-  data: Uint8Array
+  data: Uint8Array,
+  recorded?: AddressRange
 ):
   | { readonly ok: true; readonly firmware: ECFirmware }
   | { readonly ok: false; readonly failure: ECFirmwareFailure } {
@@ -142,6 +158,17 @@ export function readECFirmware(
     extent = Math.min(data.length, (last + 1 + 3) & ~3);
     extentSource = "heuristic";
   }
+  // An 8051's XDATA is where the family says: nothing is read for it.
+  const ram: ECDataRAM =
+    recorded !== undefined
+      ? { range: recorded, source: "family" }
+      : (startup?.ram ??
+        (family.architecture === "nds32"
+          ? assumedRAM(
+              family,
+              "the first vector is no jump into the image: the reset code was not read"
+            )
+          : { range: family.ram, source: "family" }));
 
   // Past the image: erased in a BIOS copy; in a chip read, the EC's run-time data and
   // nothing between.
@@ -177,6 +204,7 @@ export function readECFirmware(
       version: familyVersion(family, data),
       image,
       startup,
+      ram,
     },
   };
 }
@@ -215,6 +243,138 @@ function digestHex(data: Uint8Array): string {
 }
 
 /**
+ * What says where the data RAM lies.
+ *
+ * - `reset_code` — the stack pointer, gp and the stores of the reset code;
+ * - `family` — the chip family's place, the reset code giving none.
+ *
+ * @upstream Packages/ECImage/Sources/ECImage/ECFirmware.swift#ECDataRAM.Source
+ */
+export type ECDataRAMSource = "reset_code" | "family";
+
+/**
+ * Where an image's data RAM lies, and what says so.
+ *
+ * @upstream Packages/ECImage/Sources/ECImage/ECFirmware.swift#ECDataRAM
+ * @upstream Packages/ECImage/Sources/ECImage/ECFirmware.swift#ECDataRAM.init
+ */
+export interface ECDataRAM {
+  /** @upstream Packages/ECImage/Sources/ECImage/ECFirmware.swift#ECDataRAM.range */
+  readonly range: AddressRange;
+  /** @upstream Packages/ECImage/Sources/ECImage/ECFirmware.swift#ECDataRAM.source */
+  readonly source: ECDataRAMSource;
+  /**
+   * Why the family's place was taken, or what the reset code leaves open about the range it
+   * gives. Undefined when nothing is.
+   *
+   * @upstream Packages/ECImage/Sources/ECImage/ECFirmware.swift#ECDataRAM.doubt
+   */
+  readonly doubt?: string | undefined;
+}
+
+/**
+ * The longest range taken for a RAM: more is no EC's.
+ *
+ * @upstream Packages/ECImage/Sources/ECImage/ECFirmware.swift#ECDataRAM.longest
+ */
+const LONGEST_RAM = 0x100000;
+
+/** @upstream Packages/ECImage/Sources/ECImage/ECFirmware.swift#ECDataRAM.assumed */
+const assumedRAM = (family: ECChipFamily, why: string): ECDataRAM => ({
+  range: family.ram,
+  source: "family",
+  doubt: why,
+});
+
+/**
+ * The rule of upstream's TOOL_CONTRACTS §18 W11. `stored` are the constant addresses the
+ * reset code stores through; `unplaced` says it has a store whose address was not read;
+ * `runs` are the stretches it clears or copies to, whose length it says; `unmeasured`, that
+ * it has one whose length was not read.
+ *
+ * @upstream Packages/ECImage/Sources/ECImage/ECFirmware.swift#ECDataRAM.read
+ */
+function readDataRAM(
+  read: {
+    readonly stack: number | undefined;
+    readonly globalPointer: number | undefined;
+    readonly stored: readonly number[];
+    readonly runs: readonly AddressRange[];
+    readonly unplaced: boolean;
+    readonly unmeasured: boolean;
+    readonly imageEnd: number;
+  },
+  family: ECChipFamily
+): ECDataRAM {
+  const { stack, globalPointer, stored, runs } = read;
+  if (stack === undefined) {
+    return assumedRAM(family, "the reset code sets no stack pointer that can be read");
+  }
+  // What lies in the flash or at the registers says nothing of the RAM: past the chip's
+  // flash too, which a short slice does not reach the end of.
+  const flashEnd = Math.max(read.imageEnd, family.flashBase + (family.hostUpdateSize ?? 0));
+  const mayBeRAM = (address: number): boolean =>
+    address >= flashEnd && address < family.registers.start;
+  const written = stored.filter(mayBeRAM);
+  const places =
+    globalPointer !== undefined && mayBeRAM(globalPointer) ? [...written, globalPointer] : written;
+  if (stack > family.ram.start && stack <= family.ram.end) {
+    const outside =
+      places.find((one) => !inAddressRange(family.ram, one)) ??
+      runs.find((run) => inAddressRange(family.ram, run.start) && run.end > family.ram.end)?.end;
+    return {
+      range: family.ram,
+      source: "reset_code",
+      doubt:
+        outside === undefined
+          ? undefined
+          : `the reset code also uses 0x${hex(outside)}, outside the block`,
+    };
+  }
+  if (stack > family.registers.start) {
+    return assumedRAM(family, `the stack pointer 0x${hex(stack)} lies at the registers`);
+  }
+  const below = places.filter((one) => one < stack);
+  if (below.length === 0) {
+    return assumedRAM(
+      family,
+      `nothing the reset code sets or writes below the stack pointer 0x${hex(stack)} ` +
+        "says where the RAM begins"
+    );
+  }
+  const start = below.reduce((least, one) => Math.min(least, one));
+  // A run that begins below the stack pointer and ends past it: the stack is not the RAM's
+  // end.
+  let end = stack;
+  for (const run of runs) {
+    if (run.start >= start && run.start < stack && run.end <= family.registers.start) {
+      end = Math.max(end, run.end);
+    }
+  }
+  if (end - start > LONGEST_RAM) {
+    return assumedRAM(family, `0x${hex(start)} to 0x${hex(end)} is longer than any EC's RAM`);
+  }
+  let doubt: string | undefined;
+  const above = places.find((one) => one >= end);
+  if (above !== undefined) {
+    doubt = `the reset code also uses 0x${hex(above)}, past the block's end`;
+  } else if (read.unplaced) {
+    doubt = "the reset code has a store whose address was not read: the RAM may begin lower";
+  } else if (read.unmeasured) {
+    doubt =
+      "the reset code clears or copies a run whose length was not read: the RAM may reach further";
+  } else if (!written.some((one) => one < stack)) {
+    doubt = "only gp gives the block's beginning: the RAM may begin lower";
+  }
+  return { range: { start, end }, source: "reset_code", doubt };
+}
+
+/** What a callee need not keep: r0-r5 and r15-r27. */
+const CALLER_SAVED: readonly number[] = [
+  0, 1, 2, 3, 4, 5, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27,
+];
+
+/**
  * What the reset code does, read from its instructions: the `.data` copy (source,
  * target, length) and the call it ends in, `main`.
  *
@@ -242,6 +402,12 @@ export interface ECStartup {
    * @upstream Packages/ECImage/Sources/ECImage/ECFirmware.swift#ECStartup.globalPointer
    */
   readonly globalPointer: number | undefined;
+  /**
+   * The data RAM, by the stack pointer it sets, gp and what it stores through.
+   *
+   * @upstream Packages/ECImage/Sources/ECImage/ECFirmware.swift#ECStartup.ram
+   */
+  readonly ram: ECDataRAM;
 }
 
 /** @upstream Packages/ECImage/Sources/ECImage/ECFirmware.swift#ECStartup.dataSourceEnd */
@@ -261,14 +427,43 @@ export function readECStartup(data: Uint8Array, family: ECChipFamily): ECStartup
     return undefined;
   }
   const reset = first.op.target;
+  // Two readings of one walk. `constants` and `copied` find the `.data` copy as they always
+  // have: the image's extent and so its identity rest on it. `careful` and `stored` are for
+  // the RAM alone: every store counts, and no constant outlives a write to its register.
   const constants = new NDS32Constants();
+  const careful = new NDS32Constants();
+  const copied: number[] = [];
+  let builtStack = false;
   let tested: number | undefined;
   let source: number | undefined;
-  let target: number | undefined;
   let length: number | undefined;
   let lastCall: number | undefined;
   let main: number | undefined;
   let gp: number | undefined;
+  let sp: number | undefined;
+  let ramPointer: number | undefined;
+  const stored: number[] = [];
+  let afterSource = 0;
+  let unplaced = false;
+  // The value a loop is guarded by (`beqz`), its run's length in bytes, until the first
+  // store after it: that begins the run. A guard without a count is one whose value is not
+  // known.
+  let guard: { readonly count: number | undefined } | undefined;
+  let unmeasured = false;
+  const runs: AddressRange[] = [];
+  const store = (base: number | undefined, imm: number): boolean => {
+    if (base === undefined) return false;
+    const at = base + imm;
+    stored.push(at);
+    if (guard === undefined) return true;
+    const { count } = guard;
+    guard = undefined;
+    if (count === undefined) unmeasured = true;
+    else if (count > 0 && count <= LONGEST_RAM && at >= 0 && at < 0xffff_ffff) {
+      runs.push({ start: at, end: at + count });
+    }
+    return true;
+  };
   let offset = reset;
   for (let step = 0; step < 400; step++) {
     const instruction = decodeNDS32(data, offset);
@@ -276,7 +471,10 @@ export function readECStartup(data: Uint8Array, family: ECChipFamily): ECStartup
     const op = instruction.op;
     switch (op.kind) {
       case "branchZero":
-        if (op.ifZero) tested = op.rt;
+        if (op.ifZero) {
+          tested = op.rt;
+          guard = { count: careful.get(op.rt) };
+        }
         break;
       case "load": {
         // The first load from a constant address in the image, past the vectors: the
@@ -289,15 +487,14 @@ export function readECStartup(data: Uint8Array, family: ECChipFamily): ECStartup
         if (at >= 0x100 && at < data.length && count !== undefined && count > 0) {
           source = at;
           length = count;
+          afterSource = copied.length;
         }
         break;
       }
       case "store": {
-        if (source === undefined || target !== undefined) break;
         const base = constants.get(op.ra);
-        if (base === undefined) break;
-        const at = base + op.imm;
-        if (inAddressRange(family.ram, at)) target = at;
+        if (base !== undefined) copied.push(base + op.imm);
+        if (!store(careful.get(op.ra), op.imm) && op.ra !== NDS32_STACK_POINTER) unplaced = true;
         break;
       }
       case "call":
@@ -312,11 +509,93 @@ export function readECStartup(data: Uint8Array, family: ECChipFamily): ECStartup
       default:
         break;
     }
+    switch (op.kind) {
+      case "other": {
+        const effects = nds32Effects(data, offset);
+        const written = effects.store;
+        const onStack = written?.kind === "at" && written.base === NDS32_STACK_POINTER;
+        if (written !== undefined && !onStack) {
+          if (written.kind === "somewhere" || !store(careful.get(written.base), written.offset)) {
+            unplaced = true;
+          }
+        }
+        // The stack's own use moves sp, not where it began.
+        careful.forget(effects.writes.filter((one) => one !== NDS32_STACK_POINTER));
+        if (effects.branches) guard = undefined;
+        if (onStack) builtStack = false;
+        break;
+      }
+      case "call":
+      case "callRegister":
+        careful.forget(CALLER_SAVED);
+        break;
+      default:
+        if (
+          op.kind === "add" &&
+          op.rt === NDS32_STACK_POINTER &&
+          op.ra === NDS32_STACK_POINTER &&
+          !builtStack
+        ) {
+          break;
+        }
+        careful.step(op);
+        break;
+    }
+    // `sethi sp` and the `ori` or `addi` after it are one constant, until the stack is used.
+    switch (op.kind) {
+      case "constant":
+      case "move":
+        if (op.rt === NDS32_STACK_POINTER) builtStack = true;
+        break;
+      case "add":
+        if (op.rt === NDS32_STACK_POINTER) builtStack = false;
+        break;
+      case "store":
+        if (op.ra === NDS32_STACK_POINTER) builtStack = false;
+        break;
+      case "call":
+      case "callRegister":
+        builtStack = false;
+        guard = undefined;
+        break;
+      case "jump":
+      case "jumpRegister":
+        guard = undefined;
+        break;
+      case "branchZero":
+        if (!op.ifZero) guard = undefined;
+        break;
+      default:
+        break;
+    }
     constants.step(op);
     if (main !== undefined) break;
     gp = constants.get(NDS32_GLOBAL_POINTER);
+    sp = careful.get(NDS32_STACK_POINTER);
+    ramPointer = careful.get(NDS32_GLOBAL_POINTER);
     offset += instruction.length;
   }
+  // Without main the walk ran past the reset code: what it left in the registers is not the
+  // reset code's.
+  const ram =
+    main === undefined
+      ? assumedRAM(family, "the reset code was not followed to its call of main")
+      : readDataRAM(
+          {
+            stack: sp,
+            globalPointer: ramPointer,
+            stored,
+            runs,
+            unplaced,
+            unmeasured,
+            imageEnd: data.length,
+          },
+          family
+        );
+  const target =
+    source === undefined
+      ? undefined
+      : copied.slice(afterSource).find((at) => inAddressRange(ram.range, at));
   const copies =
     source !== undefined &&
     length !== undefined &&
@@ -329,5 +608,6 @@ export function readECStartup(data: Uint8Array, family: ECChipFamily): ECStartup
     dataLength: copies ? length : undefined,
     main,
     globalPointer: main === undefined ? undefined : gp,
+    ram,
   };
 }

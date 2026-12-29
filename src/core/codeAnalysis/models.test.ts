@@ -102,6 +102,21 @@ describe("the analysis profiles in the store", () => {
     expect(written).toContain('"signature"');
     expect(written).not.toContain('"version"');
   });
+
+  // @upstream Packages/GhidraHost/Tests/GhidraHostTests/ECDataRAMAnswerTests.swift#ECDataRAMAnswerTests.testARangeTheResetCodeGaveIsAnsweredWithoutAWarning
+  // @upstream-differs the record's round trip only: the answer and its warnings are the server's
+  it("keeps an EC module's data RAM, and reads a module that records none", () => {
+    const old =
+      '{"family":"ite-nds32","extent":16,"extent_source":"crt0","slice_size":32,"raw_sha256":"00","masked":[],"chip_read":false}';
+    const before = ECModuleFacts.decode(json(old), "$");
+    expect(before.ram).toBeUndefined();
+    expect(swiftJSONString(ECModuleFacts.encode(before))).not.toContain('"ram"');
+    for (const doubt of [undefined, "only gp"]) {
+      const ram = { start: 0x100000, end: 0x10f800, from: "reset_code", doubt };
+      const written = swiftJSONString(ECModuleFacts.encode({ ...before, ram }));
+      expect(ECModuleFacts.decode(json(written), "$").ram).toEqual(ram);
+    }
+  });
 });
 
 describe("the order of two readings", () => {

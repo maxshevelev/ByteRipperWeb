@@ -139,8 +139,18 @@ describe("a module's layout", () => {
     expect(layout.is64Bit).toBe(false);
     expect(layout.fileOffset(address(0x1f0))).toBe(0x1f0);
     expect(layout.fileOffset(address(0x200))).toBeUndefined();
+    // ITE5508-COMPAL01's bytes at 10 and 11 of the block.
+    data.set([0x9c, 0x6e], 0x8a);
+    expect(new ModuleLayout(data).format).toBe("flat");
     data[0x83] = 0;
     expect(() => new ModuleLayout(data)).toThrow();
+    // An 8051 image told by its text alone.
+    data[0] = 0x02;
+    data.set(
+      Array.from("ITE EC-V", (one) => one.charCodeAt(0)),
+      0x50
+    );
+    expect(new ModuleLayout(data).format).toBe("flat");
   });
 
   // @upstream Packages/CodeAnalysis/Tests/CodeAnalysisTests/ModuleLayoutTests.swift#ModuleLayoutTests.testATEImageMapsAnAddressToItsBody

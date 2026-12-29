@@ -87,7 +87,8 @@ export interface ECChipFamily {
    */
   readonly flashBase: number;
   /**
-   * The data RAM and the register window.
+   * The data RAM where the family's images put it, and the register window. An image's own
+   * RAM is `ECFirmware.ram`: its reset code says.
    *
    * @upstream Packages/ECImage/Sources/ECImage/ECChipFamily.swift#ECChipFamily.ram
    */
@@ -236,7 +237,9 @@ export const ITE_NDS32: ECChipFamily = {
   resetOpcode: 0x48,
   signatureOffset: 0x80,
   // The seventh byte is A5 in the IT8227E images and A4 in an IT8380 image (Legion 5
-  // Pro NM-D711): a configuration byte, not the mark.
+  // Pro NM-D711): a configuration byte, not the mark. The eleventh and twelfth are 5A 5A
+  // in all but one of the NDS32 images seen: `ITE5508-COMPAL01` (LOQ 17IRX10 LA-O393P) has
+  // 9C 6E.
   signature: [
     0xa5,
     0xa5,
@@ -248,8 +251,8 @@ export const ITE_NDS32: ECChipFamily = {
     undefined,
     undefined,
     undefined,
-    0x5a,
-    0x5a,
+    undefined,
+    undefined,
     0xaa,
     undefined,
     0x55,
@@ -310,6 +313,8 @@ export const ITE_8051: ECChipFamily = {
   architecture: "i8051",
   resetOpcode: 0x02,
   signatureOffset: 0x40,
+  // Three of the images seen have other bytes than 5A 5A at 10 (upstream's
+  // UEFI_IMAGE_FORMAT §9).
   signature: [
     0xa5,
     0xa5,
@@ -321,8 +326,8 @@ export const ITE_8051: ECChipFamily = {
     undefined,
     undefined,
     undefined,
-    0x5a,
-    0x5a,
+    undefined,
+    undefined,
     0xaa,
     undefined,
     0x55,

@@ -65,6 +65,8 @@ export const ModuleSection = {
   },
 };
 
+const EC_TEXT = Array.from("ITE EC-V", (one) => one.charCodeAt(0));
+
 const MACHINES_64 = new Set([0x8664, 0xaa64, 0x0200, 0x5064, 0x5128]);
 
 interface Parsed {
@@ -106,22 +108,27 @@ const u64 = (bytes: Uint8Array, offset: number): bigint => {
 
 /**
  * An ITE EC image (module kind `EC`): the reset vector's NDS32 `j` at 0 and the signature's six
- * 0xA5 at 0x80, or an 8051's `LJMP` at 0 and the signature at 0x40.
+ * 0xA5 at 0x80, or an 8051's `LJMP` at 0 and the signature at 0x40; or either jump and the text
+ * `ITE EC-V` at 0x50.
  *
  * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ModuleLayout.swift#ModuleLayout.isECFlash
  */
 export function isECFlash(bytes: Uint8Array): boolean {
+  // The other bytes of the block differ between images.
   const signature = (base: number): boolean =>
     bytes.length > base + 0x10 &&
     bytes.subarray(base, base + 6).every((byte) => byte === 0xa5) &&
-    bytes[base + 0xa] === 0x5a &&
-    bytes[base + 0xb] === 0x5a &&
     bytes[base + 0xc] === 0xaa &&
     bytes[base + 0xe] === 0x55 &&
     bytes[base + 0xf] === 0x55;
   const first = bytes[0];
-  if (first === undefined) return false;
-  return (first === 0x48 && signature(0x80)) || (first === 0x02 && signature(0x40));
+  if (first !== 0x48 && first !== 0x02) return false;
+  // The second form: the text the BIOS's flash routine also takes.
+  return (
+    signature(first === 0x48 ? 0x80 : 0x40) ||
+    (bytes.length >= 0x50 + EC_TEXT.length &&
+      EC_TEXT.every((byte, index) => bytes[0x50 + index] === byte))
+  );
 }
 
 function sectionName(bytes: Uint8Array, at: number): string {

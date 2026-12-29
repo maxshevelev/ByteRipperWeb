@@ -214,6 +214,219 @@ function decode16(w: number, address: number): NDS32Op {
 }
 
 /**
+ * Where an instruction `decodeNDS32` calls `other` stores.
+ *
+ * - `at` — the first byte is at [base + offset];
+ * - `somewhere` — a store whose first byte this does not read.
+ *
+ * @upstream Packages/ECImage/Sources/ECImage/NDS32Decode.swift#NDS32.Effects.Store
+ */
+export type NDS32Store =
+  | { readonly kind: "at"; readonly base: number; readonly offset: number }
+  | { readonly kind: "somewhere" };
+
+/**
+ * What an instruction `decodeNDS32` calls `other` does to memory and to the registers, for a
+ * walk that must not keep a constant past a write, nor miss a store (`readECStartup`).
+ *
+ * @upstream Packages/ECImage/Sources/ECImage/NDS32Decode.swift#NDS32.Effects
+ */
+export interface NDS32Effects {
+  /** @upstream Packages/ECImage/Sources/ECImage/NDS32Decode.swift#NDS32.Effects.store */
+  readonly store?: NDS32Store;
+  /** @upstream Packages/ECImage/Sources/ECImage/NDS32Decode.swift#NDS32.Effects.writes */
+  readonly writes: readonly number[];
+  /**
+   * A conditional branch `decodeNDS32` does not name.
+   *
+   * @upstream Packages/ECImage/Sources/ECImage/NDS32Decode.swift#NDS32.Effects.branches
+   */
+  readonly branches: boolean;
+}
+
+const effectsOf = (store: NDS32Store | undefined, writes: readonly number[] = []): NDS32Effects =>
+  store === undefined ? { writes, branches: false } : { store, writes, branches: false };
+const storeAt = (base: number, offset = 0): NDS32Store => ({ kind: "at", base, offset });
+const writing = (...writes: number[]): NDS32Effects => effectsOf(undefined, writes);
+const SOMEWHERE: NDS32Store = { kind: "somewhere" };
+const NO_EFFECTS: NDS32Effects = { writes: [], branches: false };
+const BRANCHES: NDS32Effects = { writes: [], branches: true };
+const EVERY_REGISTER: readonly number[] = Array.from({ length: 32 }, (_, index) => index);
+
+/** @upstream Packages/ECImage/Sources/ECImage/NDS32Decode.swift#NDS32.effects */
+export function nds32Effects(bytes: Uint8Array, offset: number): NDS32Effects {
+  if (offset < 0 || offset + 2 > bytes.length) return NO_EFFECTS;
+  const half = ((bytes[offset] as number) << 8) | (bytes[offset + 1] as number);
+  if ((half & 0x8000) !== 0) return effects16(half);
+  if (offset + 4 > bytes.length) return NO_EFFECTS;
+  return effects32(
+    ((half << 16) | ((bytes[offset + 2] as number) << 8) | (bytes[offset + 3] as number)) >>> 0
+  );
+}
+
+/**
+ * The encodings are those of Ghidra's `nds32.sinc` and `lsmw.sinc`.
+ *
+ * @upstream Packages/ECImage/Sources/ECImage/NDS32Decode.swift#NDS32.effects32
+ */
+function effects32(w: number): NDS32Effects {
+  if (w === 0x4000_0009) return NO_EFFECTS; // nop, written as srli r0,r0,0
+  const rt = (w >>> 20) & 0x1f;
+  const ra = (w >>> 15) & 0x1f;
+  const rb = (w >>> 10) & 0x1f;
+  switch ((w >>> 25) & 0x3f) {
+    case 0x0c:
+    case 0x0d:
+    case 0x0e:
+    case 0x0f: // sbi.bi, shi.bi, swi.bi, sdi.bi: the base moves after
+      return effectsOf(storeAt(ra), [ra]);
+    case 0x0b: // sdi
+      return effectsOf(storeAt(ra, signed(w & 0x7fff, 15) << 2));
+    case 0x04:
+    case 0x05:
+    case 0x06:
+    case 0x07:
+    case 0x14:
+    case 0x15:
+    case 0x16: // the loads that move their base
+      return writing(rt, ra);
+    case 0x1c:
+      if ((w & 0x08) !== 0) {
+        // sb, sh, sw, sd with an index, and their .bi
+        return (w & 0x04) !== 0 ? effectsOf(storeAt(ra), [ra]) : effectsOf(SOMEWHERE);
+      }
+      return (w & 0x04) !== 0 ? writing(rt, ra) : writing(rt);
+    case 0x1d: {
+      // lmw, smw: rt...rb, and fp, gp, lp, sp by a mask
+      const moves = (w & 0x04) !== 0 ? [ra] : [];
+      if ((w & 0x20) !== 0) {
+        // A push is the stack's own use.
+        if (ra === NDS32_STACK_POINTER) return effectsOf(storeAt(ra));
+        // Upwards from the base, or a word past it; downwards is not read.
+        return effectsOf(
+          (w & 0x08) !== 0 ? SOMEWHERE : storeAt(ra, (w & 0x10) !== 0 ? 4 : 0),
+          moves
+        );
+      }
+      const writes: number[] = [];
+      if (rt <= rb && rt < 28) for (let one = rt; one <= rb; one++) writes.push(one);
+      if ((w & 0x200) !== 0) writes.push(28);
+      if ((w & 0x100) !== 0) writes.push(29);
+      if ((w & 0x80) !== 0) writes.push(30);
+      if ((w & 0x40) !== 0) writes.push(31);
+      return writing(...writes, ...moves);
+    }
+    case 0x1e: // lhi.gp, lhsi.gp, shi.gp, lwi.gp, swi.gp
+      switch ((w >>> 17) & 0x7) {
+        case 4:
+        case 5:
+          return effectsOf(storeAt(NDS32_GLOBAL_POINTER, signed(w & 0x3ffff, 18) << 1));
+        case 7:
+          return effectsOf(storeAt(NDS32_GLOBAL_POINTER, signed(w & 0x1ffff, 17) << 2));
+        default:
+          return writing(rt);
+      }
+    case 0x1f: // sbi.gp
+      return (w & 0x80000) === 0
+        ? effectsOf(storeAt(NDS32_GLOBAL_POINTER, signed(w & 0x7ffff, 19)))
+        : writing(rt);
+    case 0x19:
+    case 0x1b: // a coprocessor's stores
+      return effectsOf(SOMEWHERE);
+    case 0x26:
+    case 0x27:
+    case 0x2d:
+      return BRANCHES;
+    case 0x20: // divsr, divr: the remainder too
+      return (w & 0x1f) === 0x16 || (w & 0x1f) === 0x17
+        ? writing(rt, (w >>> 5) & 0x1f)
+        : writing(rt);
+    case 0x21: // mulsr64, mulr64: a pair
+      return (w & 0x3f) === 0x28 || (w & 0x3f) === 0x29 ? writing(rt & ~1, rt | 1) : writing(rt);
+    case 0x32: // mfsr; mtsr, isb, dsb, ... write none
+      return (w & 0x1f) === 0x02 ? writing(rt) : NO_EFFECTS;
+    default:
+      return writing(rt);
+  }
+}
+
+/** @upstream Packages/ECImage/Sources/ECImage/NDS32Decode.swift#NDS32.effects16 */
+function effects16(w: number): NDS32Effects {
+  const rt3 = (w >>> 6) & 0x7;
+  const ra3 = (w >>> 3) & 0x7;
+  const high3 = (w >>> 8) & 0x7;
+  const four = (w >>> 5) & 0xf;
+  const rt4 = four < 12 ? four : four + 4;
+  if (w === 0x9200) return NO_EFFECTS; // nop16, as srli45 r0,0
+  switch ((w >>> 5) & 0x3ff) {
+    case 0x2ea: // ex9.it: from a table
+      return effectsOf(SOMEWHERE, EVERY_REGISTER);
+    case 0x2ed: // add5.pc
+      return writing(w & 0x1f);
+    default:
+      break;
+  }
+  switch ((w >>> 9) & 0x3f) {
+    case 0x15: // swi333.bi
+      return effectsOf(storeAt(ra3), [ra3]);
+    case 0x11: // lwi333.bi
+      return writing(rt3, ra3);
+    case 0x1b: // swi450
+      return effectsOf(storeAt(w & 0x1f));
+    case 0x1c:
+    case 0x1d:
+    case 0x1e:
+    case 0x1f: // lwi37, swi37: from fp
+      return (w & 0x80) !== 0 ? effectsOf(storeAt(28, (w & 0x7f) << 2)) : writing(high3);
+    case 0x38:
+    case 0x39:
+    case 0x3a:
+    case 0x3b: // the same from sp
+      return (w & 0x80) !== 0 ? effectsOf(storeAt(NDS32_STACK_POINTER)) : writing(high3);
+    case 0x04:
+    case 0x05:
+    case 0x06:
+    case 0x08:
+    case 0x09:
+    case 0x19:
+    case 0x1a:
+      return writing(rt4);
+    case 0x0a:
+    case 0x0b:
+    case 0x0c:
+    case 0x0d:
+    case 0x0f:
+    case 0x18:
+    case 0x3f:
+      return writing(rt3);
+    case 0x30:
+    case 0x31:
+    case 0x32:
+    case 0x33: // slts45 and its kin: ta
+      return writing(15);
+    case 0x35: // ex9.it
+      return (w & 0x1e0) !== 0 ? effectsOf(SOMEWHERE, EVERY_REGISTER) : NO_EFFECTS;
+    case 0x28:
+    case 0x29:
+    case 0x2a:
+    case 0x2b:
+    case 0x2c:
+    case 0x2d:
+    case 0x2e:
+    case 0x2f:
+    case 0x34: // beqs38, bnes38, beqzs8
+      return BRANCHES;
+    case 0x3e: {
+      if ((w & 0x100) === 0) return effectsOf(storeAt(NDS32_STACK_POINTER)); // push25, pop25
+      const pair = ((w >>> 4) & 0xf) * 2; // movd44
+      return writing(pair, pair + 1);
+    }
+    default:
+      return NO_EFFECTS;
+  }
+}
+
+/**
  * Where the code goes on after a switch's table at `table`, which holds halfword distances from
  * the table itself (`movi r15,table; lh r0,[r15+(r0<<1)]; add r15,r0,r15; jr5 r15`): the nearest
  * case follows the last row. Nothing when the bytes are no such table.
@@ -241,6 +454,13 @@ export function switchTableEnd(bytes: Uint8Array, table: number): number | undef
 export const NDS32_GLOBAL_POINTER = 29;
 
 /**
+ * `sp`, the stack pointer: r31.
+ *
+ * @upstream Packages/ECImage/Sources/ECImage/NDS32Decode.swift#NDS32.stackPointer
+ */
+export const NDS32_STACK_POINTER = 31;
+
+/**
  * Register constants along a straight walk: what `sethi`/`ori`/`movi`/`addi` leave in
  * each register. Any other write is not followed — the walks here read set-up code,
  * where the values are built that way.
@@ -250,6 +470,15 @@ export const NDS32_GLOBAL_POINTER = 29;
 export class NDS32Constants {
   /** @upstream Packages/ECImage/Sources/ECImage/NDS32Decode.swift#NDS32.Constants.values */
   private readonly values = new Map<number, number>();
+
+  /**
+   * The registers named hold no known constant any more.
+   *
+   * @upstream Packages/ECImage/Sources/ECImage/NDS32Decode.swift#NDS32.Constants.forget
+   */
+  forget(registers: Iterable<number>): void {
+    for (const register of registers) this.values.delete(register);
+  }
 
   /** @upstream Packages/ECImage/Sources/ECImage/NDS32Decode.swift#NDS32.Constants.step */
   step(op: NDS32Op): void {

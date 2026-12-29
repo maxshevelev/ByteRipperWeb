@@ -224,6 +224,31 @@ export interface ECFlashRef {
 }
 
 /**
+ * An EC program's data RAM, and what gave it.
+ *
+ * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/Models.swift#ECModuleFacts.RAM
+ * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/Models.swift#ECModuleFacts.RAM.init
+ */
+export interface ECModuleRAM {
+  /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/Models.swift#ECModuleFacts.RAM.start */
+  readonly start: number;
+  /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/Models.swift#ECModuleFacts.RAM.end */
+  readonly end: number;
+  /**
+   * `reset_code`, or `family` where the reset code did not say.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/Models.swift#ECModuleFacts.RAM.from
+   */
+  readonly from: string;
+  /**
+   * What the reset code leaves open about the range, in words.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/Models.swift#ECModuleFacts.RAM.doubt
+   */
+  readonly doubt?: string | undefined;
+}
+
+/**
  * An EC firmware module's facts beside its identity: its identity hashes [0, `extent`) of the
  * slice it was read from, with the bytes the EC rewrites in its own flash normalised.
  *
@@ -280,6 +305,13 @@ export interface ECModuleFacts {
    * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/Models.swift#ECModuleFacts.refsPastExtent
    */
   readonly refsPastExtent?: readonly ECFlashRef[] | undefined;
+  /**
+   * The program's data RAM and what gave it. Undefined in a module made before it was
+   * recorded: the family's range then.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/Models.swift#ECModuleFacts.ram
+   */
+  readonly ram?: ECModuleRAM | undefined;
 }
 
 /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/Models.swift#ECModuleFacts */
@@ -315,6 +347,15 @@ export const ECModuleFacts = {
           return { address: r.decode("address", readInt), from: r.decode("from", readInt) };
         })
       ),
+      ram: c.decodeIfPresent("ram", (item, at) => {
+        const r = Keyed.of(item, at);
+        return {
+          start: r.decode("start", readInt),
+          end: r.decode("end", readInt),
+          from: r.decode("from", readString),
+          doubt: r.decodeIfPresent("doubt", readString),
+        };
+      }),
     };
   }) as Read<ECModuleFacts>,
 
@@ -335,6 +376,15 @@ export const ECModuleFacts = {
       host_update_size: facts.hostUpdateSize,
       signature: facts.signature,
       refs_past_extent: facts.refsPastExtent?.map((r) => ({ address: r.address, from: r.from })),
+      ram:
+        facts.ram === undefined
+          ? undefined
+          : {
+              start: facts.ram.start,
+              end: facts.ram.end,
+              from: facts.ram.from,
+              doubt: facts.ram.doubt,
+            },
     };
   },
 };
