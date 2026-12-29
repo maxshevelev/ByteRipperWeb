@@ -8,6 +8,7 @@ import {
   configurationAuto,
   configurationCondition,
   configurationDisabled,
+  configurationEncrypted,
   configurationFileDetail,
   configurationValue,
 } from "@/tools/meaConfigurationText";
@@ -55,6 +56,12 @@ export interface MEAConfigurationRow {
   readonly fitc: string | undefined;
   /** @upstream Modules/MEATool/Sources/MEATool/MEAConfiguration.swift#MEAConfigurationRow.mfs */
   readonly mfs: string | undefined;
+  /**
+   * The file system keeps the file encrypted: `mfs` says so, and is no value.
+   *
+   * @upstream Modules/MEATool/Sources/MEATool/MEAConfiguration.swift#MEAConfigurationRow.isMFSEncrypted
+   */
+  readonly isMFSEncrypted?: boolean | undefined;
 }
 
 /**
@@ -63,7 +70,10 @@ export interface MEAConfigurationRow {
  * @upstream Modules/MEATool/Sources/MEATool/MEAConfiguration.swift#MEAConfigurationRow.differs
  */
 export const configurationRowDiffers = (row: MEAConfigurationRow): boolean =>
-  row.fitc !== undefined && row.mfs !== undefined && row.fitc !== row.mfs;
+  row.isMFSEncrypted !== true &&
+  row.fitc !== undefined &&
+  row.mfs !== undefined &&
+  row.fitc !== row.mfs;
 
 /**
  * One configuration file's rows, under the heading that names it: MFIT's own name for the
@@ -128,10 +138,14 @@ export function buildConfiguration(analysis: FirmwareAnalysis): MEAConfiguration
           file.fitc?.settings.find((one) => one.name === name),
           setting
         ),
-        mfs: configurationValue(
-          file.mfs?.settings.find((one) => one.name === name),
-          setting
-        ),
+        mfs:
+          file.mfs?.isEncrypted === true
+            ? configurationEncrypted()
+            : configurationValue(
+                file.mfs?.settings.find((one) => one.name === name),
+                setting
+              ),
+        isMFSEncrypted: file.mfs?.isEncrypted === true,
       };
     });
     return { alias: file.alias, detail: configurationFileDetail(file), rows };

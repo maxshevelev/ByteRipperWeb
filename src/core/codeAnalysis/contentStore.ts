@@ -1699,6 +1699,7 @@ export class ContentStore {
    * An object's whole bytes as a gzip file, from its own file when that is what it holds.
    *
    * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+Parts.swift#ContentStore.gzippedObject
+   * @upstream-differs no test of the bytes (`where`): the server's, for what it may give out
    */
   async gzippedObject(digest: SHA256Digest): Promise<Uint8Array> {
     const stored = await this.readFile(this.objectURL(digest));

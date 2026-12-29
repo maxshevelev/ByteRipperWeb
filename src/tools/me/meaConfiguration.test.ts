@@ -50,6 +50,22 @@ const condition = (name: string, value: number, assumed = false): ConfigurationC
 });
 
 describe("the Configuration tab", () => {
+  // Ciphertext is no value: the cell says what it is, and is no disagreement.
+  // @upstream Modules/MEATool/Tests/MEAToolTests/MEASummaryTests.swift#MEASummaryTests.testAnEncryptedFileIsSaidToBeEncrypted
+  it("says that an encrypted file is encrypted", () => {
+    const configuration = [
+      file("/home/mca/eom_config", "EOM_Config", {
+        fitc: page(2, [setting("EomFirstBootEnabled", 0)]),
+        mfs: { ...page(2, []), isEncrypted: true },
+      }),
+    ];
+    const rows = buildConfiguration({ ...csme(16, 1, 25, 1991), configuration })[0]?.rows ?? [];
+    expect(rows.map((row) => row.mfs)).toEqual(["encrypted", "encrypted"]);
+    expect(rows.map((row) => row.fitc)).toEqual(["No", undefined]);
+    expect(rows.map(configurationRowDiffers)).toEqual([false, false]);
+    expect(rows.map((row) => row.isMFSEncrypted)).toEqual([true, true]);
+  });
+
   // The tab's blocks: one per configuration file, MFIT's own words for the file and for the
   // values it enumerates, both copies of a file read side by side, and no tab at all where the
   // image's generation has no map — a generation nobody has mapped reads nothing rather than

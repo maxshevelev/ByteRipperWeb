@@ -29,6 +29,60 @@ export const configurationFITC = (): string => L("FITC");
 export const configurationMFS = (): string => L("MFS");
 
 /**
+ * The first column where the image holds no OEM settings: what is in it then is Intel's defaults,
+ * not the OEM's.
+ *
+ * @upstream Packages/MEPresentation/Sources/MEPresentation/MEAConfigurationText.swift#MEAText.configurationIntel
+ */
+export const configurationIntel = (): string => L("Intel");
+
+/**
+ * What each column holds, in a few words under its name.
+ *
+ * @upstream Packages/MEPresentation/Sources/MEPresentation/MEAConfigurationText.swift#MEAText.configurationFITCDetail
+ */
+export const configurationFITCDetail = (): string => L("OEM settings");
+/** @upstream Packages/MEPresentation/Sources/MEPresentation/MEAConfigurationText.swift#MEAText.configurationMFSDetail */
+export const configurationMFSDetail = (): string => L("working settings");
+/** @upstream Packages/MEPresentation/Sources/MEPresentation/MEAConfigurationText.swift#MEAText.configurationIntelDetail */
+export const configurationIntelDetail = (): string => L("defaults");
+
+/**
+ * The heading over the settings' names.
+ *
+ * @upstream Packages/MEPresentation/Sources/MEPresentation/MEAConfigurationText.swift#MEAText.configurationParameter
+ */
+export const configurationParameter = (): string => L("Parameter");
+
+/**
+ * What the tab says above its rows where the OEM's settings are missing; the second sentence only
+ * where there is an Intel column to speak of.
+ *
+ * @upstream Packages/MEPresentation/Sources/MEPresentation/MEAConfigurationText.swift#MEAText.configurationOEMMissing
+ */
+export function configurationOEMMissing(hasIntelColumn: boolean): string {
+  const missing = L("This dump has no readable OEM settings (fitc.cfg).");
+  return hasIntelColumn ? `${missing} ${L("The Intel column shows Intel's defaults.")}` : missing;
+}
+
+/**
+ * What the tab says where Intel's defaults are another build's.
+ *
+ * @upstream Packages/MEPresentation/Sources/MEPresentation/MEAConfigurationText.swift#MEAText.configurationIntelForeign
+ */
+export const configurationIntelForeign = (): string =>
+  L(
+    "Intel's default settings (intel.cfg) are from another version of the ME. The likely cause is a BIOS or ME update."
+  );
+
+/**
+ * What the MFS column shows for a file the engine keeps encrypted.
+ *
+ * @upstream Packages/MEPresentation/Sources/MEPresentation/MEAConfigurationText.swift#MEAText.configurationEncrypted
+ */
+export const configurationEncrypted = (): string => L("encrypted");
+
+/**
  * What a column shows where that copy of the file is not there at all: a dash rather than a
  * zero — zero is a value, and this is its absence.
  *

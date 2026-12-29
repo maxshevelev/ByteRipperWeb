@@ -1,4 +1,13 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Fragment,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { analytics } from "@/core/analytics/analytics";
 import { TOPIC } from "@/core/help/helpIds";
 import { L, localized } from "@/core/localization/localization";
@@ -78,7 +87,14 @@ import {
 import {
   CONFIGURATION_ABSENT,
   configurationFITC,
+  configurationFITCDetail,
+  configurationIntel,
+  configurationIntelDetail,
+  configurationIntelForeign,
   configurationMFS,
+  configurationMFSDetail,
+  configurationOEMMissing,
+  configurationParameter,
 } from "@/tools/meaConfigurationText";
 import { meaPartOpen } from "@/tools/meaParts";
 import {
@@ -119,6 +135,7 @@ import {
   ToolDetail,
   toggleLargeDetailByUser,
 } from "@/ui/toolPanel/ToolDetail";
+import { ToolNoticeBanner } from "@/ui/toolPanel/ToolNoticeBanner";
 import { ToolRowMarksLegend, useShowsMarkings } from "@/ui/toolPanel/ToolRowMarksLegend";
 import { ROW_KEY_ATTRIBUTE, useTreeMotion } from "@/ui/toolPanel/treeMotion";
 
@@ -1247,7 +1264,11 @@ function MeToolView({ context }: { readonly context: ToolContext }) {
           <SummaryView blocks={blocks} scrollRef={summaryRef} />
         ) : tab === "configuration" ? (
           configurationBlocks.length > 0 ? (
-            <ConfigurationView blocks={configurationBlocks} />
+            <ConfigurationView
+              blocks={configurationBlocks}
+              isOEMMissing={analysis.isOEMConfigurationMissing === true}
+              isIntelForeign={analysis.isIntelConfigurationForeign === true}
+            />
           ) : pending.fileTable ? (
             // While the reading that names the files is still on, an empty tab is no answer yet.
             <Placeholder
@@ -1639,7 +1660,7 @@ export function SummaryView({
  * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAToolViewController.showConfiguration
  * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAToolViewController.renderConfiguration
  * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAToolViewController.configurationColumns
- * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAToolViewController.configurationHeadingRow
+ * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAToolViewController.placeConfigurationTop
  * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAToolViewController.configurationFileHeading
  * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAToolViewController.configurationCell
  * @upstream-differs the shared name column is the longest name in characters, the browser
@@ -1647,8 +1668,14 @@ export function SummaryView({
  */
 export function ConfigurationView({
   blocks,
+  isOEMMissing = false,
+  isIntelForeign = false,
 }: {
   readonly blocks: readonly MEAConfigurationBlock[];
+  /** The first column is Intel's defaults: the image holds no OEM settings. */
+  readonly isOEMMissing?: boolean;
+  /** Intel's defaults are another build's than the ME's code. */
+  readonly isIntelForeign?: boolean;
 }) {
   const [shownHelp, setShownHelp] = useState<
     { help: FieldHelp; anchor: HTMLElement } | undefined
@@ -1658,6 +1685,14 @@ export function ConfigurationView({
   const fitc = blocks.some((block) => block.rows.some((row) => row.fitc !== undefined));
   const mfs = blocks.some((block) => block.rows.some((row) => row.mfs !== undefined));
   const compares = fitc && mfs;
+  const build = isOEMMissing
+    ? { name: configurationIntel(), detail: configurationIntelDetail() }
+    : { name: configurationFITC(), detail: configurationFITCDetail() };
+  const platform = { name: configurationMFS(), detail: configurationMFSDetail() };
+  const notices = [
+    ...(isIntelForeign ? [configurationIntelForeign()] : []),
+    ...(isOEMMissing ? [configurationOEMMissing(fitc)] : []),
+  ];
   const first = (row: MEAConfigurationRow) => (fitc ? row.fitc : row.mfs);
   const longest = Math.max(
     0,
@@ -1679,19 +1714,12 @@ export function ConfigurationView({
   const blockKeys = uniqueKeys(blocks.map((block) => block.alias));
   return (
     <div className="me-summary me-configuration">
-      <div className="me-configuration-heading">
-        <DetailFields
+      <ConfigurationTop notices={notices}>
+        <ConfigurationHeader
+          columns={compares ? [build, platform] : [fitc ? build : platform]}
           nameWidth={nameWidth}
-          fields={[
-            {
-              label: "",
-              value: fitc ? configurationFITC() : configurationMFS(),
-              tone: "standard",
-              ...(compares ? { second: { value: configurationMFS() } } : {}),
-            },
-          ]}
         />
-      </div>
+      </ConfigurationTop>
       {blocks.map((block, index) => (
         <Fragment key={blockKeys[index]}>
           <h3 className="me-summary-title me-configuration-file">
@@ -1712,14 +1740,21 @@ export function ConfigurationView({
                 setShownHelp({ help, anchor });
               }}
               fields={block.rows.map((row): ListedField => {
-                const value = cell(first(row), false, row.disabled);
+                const encrypted = row.isMFSEncrypted === true;
+                const value = cell(first(row), false, row.disabled || (!fitc && encrypted));
                 return {
                   label: row.name,
                   value: value.value,
                   tone: "standard",
                   muted: value.muted,
                   ...(compares
-                    ? { second: cell(row.mfs, configurationRowDiffers(row), row.disabled) }
+                    ? {
+                        second: cell(
+                          row.mfs,
+                          configurationRowDiffers(row),
+                          row.disabled || encrypted
+                        ),
+                      }
                     : {}),
                   // The tool's own words about the setting, where it has them — and a row with
                   // a condition and no help has the `?` too: the condition is the answer its
@@ -1748,6 +1783,100 @@ export function ConfigurationView({
           onClose={() => setShownHelp(undefined)}
         />
       )}
+    </div>
+  );
+}
+
+/**
+ * How far the top of the Configuration tab goes up under the list's edge as the rows scroll: not
+ * at all where the warnings and the column names take no more than half of what is seen, else the
+ * warnings' height, which leaves the names alone.
+ *
+ * @upstream Modules/MEATool/Sources/MEAToolUI/MEAConfigurationFloatingTop.swift#MEAConfigurationFloatingTop.fitNames
+ */
+export function configurationTopHidden(top: number, warnings: number, seen: number): number {
+  return top <= seen / 2 ? 0 : warnings;
+}
+
+/**
+ * The top of the Configuration tab, in sight while the rows scroll under it: the warnings and the
+ * column names, each at the place it has before anything is scrolled. In a panel where the two
+ * would take more than half of what is seen, the names alone.
+ *
+ * @upstream Modules/MEATool/Sources/MEAToolUI/MEAConfigurationFloatingTop.swift#MEAConfigurationFloatingTop
+ * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolViewController.swift#MEAToolViewController.updateFloatingConfigurationTop
+ * @upstream-differs one top the browser keeps in sight (`position: sticky`), where upstream lays
+ * a second one over the list; the scroller runs the list's whole height beside it
+ */
+function ConfigurationTop({
+  notices,
+  children,
+}: {
+  readonly notices: readonly string[];
+  readonly children: ReactNode;
+}) {
+  const top = useRef<HTMLDivElement>(null);
+  const names = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const whole = top.current;
+    const kept = names.current;
+    const list = whole?.parentElement;
+    if (whole === null || kept === null || list === null || list === undefined) return;
+    const settle = () => {
+      const warnings = whole.firstElementChild === kept ? 0 : kept.offsetTop - CONFIGURATION_TOP;
+      const hidden = configurationTopHidden(whole.offsetHeight, warnings, list.clientHeight);
+      whole.style.top = `${-hidden}px`;
+      // What lies over the rows is no part of a page, nor of where a row is brought to; and a row
+      // cut off at a page's end is whole on the next.
+      list.style.scrollPaddingTop = `calc(${whole.offsetHeight - hidden}px + 1.5em)`;
+    };
+    settle();
+    const watch = new ResizeObserver(settle);
+    for (const one of [whole, kept, list]) watch.observe(one);
+    return () => watch.disconnect();
+  }, []);
+  return (
+    <div ref={top} className="me-configuration-top">
+      <ToolNoticeBanner notices={notices} />
+      <div ref={names}>{children}</div>
+    </div>
+  );
+}
+
+/** Above the first row, `.me-configuration-top`'s own. */
+const CONFIGURATION_TOP = 8;
+
+/**
+ * The Configuration tab's column names: each with what the column holds under it, and a hairline
+ * under them all. They stand on the rows' own grid, so they are over the columns by construction.
+ *
+ * @upstream Modules/MEATool/Sources/MEAToolUI/MEAConfigurationHeader.swift#MEAConfigurationHeader
+ * @upstream Modules/MEATool/Sources/MEAToolUI/MEAConfigurationHeader.swift#MEAConfigurationHeader.init
+ */
+function ConfigurationHeader({
+  columns,
+  nameWidth,
+}: {
+  readonly columns: readonly { readonly name: string; readonly detail: string }[];
+  readonly nameWidth: string;
+}) {
+  return (
+    <div className="me-configuration-heading">
+      <dl
+        className="tool-detail-fields"
+        data-second={columns.length > 1 ? "" : undefined}
+        style={{ "--tool-detail-name": nameWidth } as React.CSSProperties}
+      >
+        <div className="tool-detail-row">
+          <dt>{configurationParameter()}</dt>
+          {columns.map((column) => (
+            <dd key={column.name}>
+              {column.name}
+              <span>{column.detail}</span>
+            </dd>
+          ))}
+        </div>
+      </dl>
     </div>
   );
 }

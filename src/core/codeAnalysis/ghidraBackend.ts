@@ -18,11 +18,13 @@ import { type Read, readJSON, swiftJSONString } from "@/core/codeAnalysis/json";
 import { SHA256Digest } from "@/core/codeAnalysis/models";
 import {
   ANSWER_TOO_LARGE,
+  CallNotBegun,
   dotSegment,
   escapedPath,
   isRedirect,
   REDIRECTED,
   redirectedServer,
+  ServerPatience,
   type StoreResponse,
   type StoreSignal,
   type StoreTransport,
@@ -968,8 +970,9 @@ export class GhidraRemote implements GhidraBackend {
 
   /**
    * One request to the role, and its answer's body; a refusal thrown as the server words it, with
-   * the rights it names and its code. A call is sent once: none is repeated after a broken
-   * connection or a timeout, and one that may have changed something says whether it was sent
+   * the rights it names and its code. A call is repeated only when the server says when
+   * to come back, not having begun it (`ServerPatience`), never after a broken connection or a
+   * timeout, and one that may have changed something says whether it was sent
    * and, if it was, that its outcome is not known. No redirect is followed. The server's words
    * reach the caller as text, never read as anything else.
    *
@@ -1024,16 +1027,22 @@ export class GhidraRemote implements GhidraBackend {
     const body = options.body ?? (method === "POST" ? new Uint8Array() : undefined);
     let response: StoreResponse;
     try {
-      response = await this.transport({
-        method,
-        url,
-        headers,
-        body,
-        timeout: options.timeout ?? 600,
-        signal,
-        maxBytes: options.maxBytes ?? GHIDRA_ANSWER_BYTES,
-      });
+      response = await ServerPatience.answer(
+        {
+          method,
+          url,
+          headers,
+          body,
+          timeout: options.timeout ?? 600,
+          signal,
+          maxBytes: options.maxBytes ?? GHIDRA_ANSWER_BYTES,
+        },
+        this.transport
+      );
     } catch (error) {
+      if (error instanceof CallNotBegun && aborted(signal)) {
+        throw stoppedBeforeSending(cancellation(signal), changes);
+      }
       if (wasNotSent(error)) {
         if (aborted(signal)) throw stoppedBeforeSending(cancellation(signal), changes);
         const words = `the analysis server cannot be reached: ${said(errorText(error))}`;

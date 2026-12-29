@@ -443,6 +443,13 @@
     "Packages/CodeAnalysis/Sources/CodeAnalysis/CatalogClient.swift#CatalogClient.OtherVersion.reader": "n/a — a field of the interface it is anchored as a whole, or a private decoding type's (catalogClient.ts)",
     "Packages/CodeAnalysis/Sources/CodeAnalysis/CatalogClient.swift#CatalogClient.OtherVersion.server": "n/a — a field of the interface it is anchored as a whole, or a private decoding type's (catalogClient.ts)",
     "Packages/CodeAnalysis/Sources/CodeAnalysis/CatalogClient.swift#CatalogClient.Page.*": "n/a — a field of the interface it is anchored as a whole, or a private decoding type's (catalogClient.ts)",
-    "Packages/CodeAnalysis/Sources/CodeAnalysis/LibraryRegistry.swift#LibraryIndex.held": "n/a — the library registry's publish side, the server's: the app never writes a store (Design/CODE_ANALYSIS_CLIENT.md)"
+    "Packages/CodeAnalysis/Sources/CodeAnalysis/LibraryRegistry.swift#LibraryIndex.held": "n/a — the library registry's publish side, the server's: the app never writes a store (Design/CODE_ANALYSIS_CLIENT.md)",
+    "Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+Served.swift#ContentStore.isModule": "n/a — the server's reading of its own store; the client reads a served store",
+    "Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+Served.swift#ContentStore.servedWhole": "n/a — the server's reading of its own store; the client reads a served store",
+    "Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+Served.swift#ContentStore.bytesPresent": "n/a — the server's reading of its own store; the client reads a served store",
+    "Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+Served.swift#ContentStore.namesPresent": "n/a — the server's reading of its own store; the client reads a served store",
+    "Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.uncached": "n/a — a URLSession without the system's cache; the shell's fetch asks with no-store",
+    "Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#ServerPatience.longestBlocking": "n/a — bounds a wait that holds a thread; no call here does",
+    "Packages/CodeAnalysis/Tests/CodeAnalysisTests/LibraryRegistryTests.swift#LibraryRegistryTests.testTwoShortFunctionsOfTheSameBytesJoinEachItsOwnEntry": "n/a — tests the library registry's publish, the server's"
   }
 }

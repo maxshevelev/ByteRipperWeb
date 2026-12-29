@@ -7,7 +7,8 @@ import {
 
 /**
  * The sensor hub's configuration, `/home/ish_srv/INTC_pdt`: the one file whose running copy goes
- * back into file 7 when a CSME 11–14 region is cleaned (upstream's `Design/ME_CLEANING.md` §4).
+ * back into a file 7 the dump still has (upstream's `Design/ME_CLEANING.md` §4; one that is gone is
+ * `oemSettingsFile.ts`'s).
  *
  * It is stored unencrypted, and on boards with sensors it differs from one board to the next of a
  * model. Flash Image Tool keeps the running copy too.

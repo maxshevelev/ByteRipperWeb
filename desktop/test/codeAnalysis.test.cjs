@@ -1013,6 +1013,32 @@ test("a token kept that no header can carry is worded nowhere, by fetch or by ht
   }
 });
 
+test("both ways tell when a busy server says to come back, and the mirror's tells a list's tag", async () => {
+  const server = await localServer((request, response) => {
+    if (request.headers["if-none-match"] === '"t1"') {
+      response.writeHead(304, { etag: '"t1"' });
+      response.end();
+      return;
+    }
+    response.writeHead(503, { "retry-after": "7", etag: '"t1"' });
+    response.end("busy");
+  });
+  try {
+    const asked = { method: "GET", url: `${server.url}/cas/v1/library`, headers: {}, timeout: 5 };
+    for (const transport of [fetchTransport(), httpTransport()]) {
+      const busy = await transport(asked);
+      assert.equal(busy.retryAfter, "7");
+      assert.equal(text(await busy.bytes()), "busy");
+    }
+    const held = await fetchTransport()({ ...asked, headers: { "If-None-Match": '"t1"' } });
+    assert.equal(held.status, 304);
+    assert.equal(held.etag, '"t1"');
+    assert.equal((await held.bytes()).length, 0);
+  } finally {
+    await server.close();
+  }
+});
+
 test("the Ghidra role's way follows no redirect, has no time limit but its idle one, and bounds an answer", async () => {
   const strangerSaw = [];
   const stranger = await localServer((request, response) => {

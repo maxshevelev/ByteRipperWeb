@@ -13,6 +13,7 @@ import {
 } from "@/tools/me/MeaCleaningDialog";
 import { MeaUnlockedDialog } from "@/tools/me/MeaUnlockedDialog";
 import { cleaningSteps } from "@/tools/me/meaCleaning";
+import { ConfigurationView, configurationTopHidden } from "@/tools/me/meTool";
 
 const NOTHING = () => {};
 const BYTES = descriptorBytes({ regions: [], masters: [{ read: 0xfff, write: 0xfff }] });
@@ -94,5 +95,42 @@ describe("the steps of Clear ME's dialog", () => {
     expect(shown({ kind: "working", step: "checking" })).not.toContain("<hr");
     // Unlock FD has no steps, and nothing to part from them.
     expect(shown({ kind: "refused", reason: "Why" }, true)).not.toContain("<hr");
+  });
+});
+
+describe("the Configuration tab's column names", () => {
+  const names = (row: { fitc?: string; mfs?: string }, isOEMMissing = false) => {
+    const html = renderToStaticMarkup(
+      <ConfigurationView
+        isOEMMissing={isOEMMissing}
+        blocks={[
+          {
+            alias: "A",
+            detail: "/a, 1 byte",
+            rows: [{ name: "Setting", identifier: "s", disabled: false, ...row }],
+          } as never,
+        ]}
+      />
+    );
+    const heading = html.slice(html.indexOf("me-configuration-heading"), html.indexOf("<h3"));
+    return [...heading.matchAll(/<d[td]>(.*?)<\/d[td]>/g)].map((one) => one[1]);
+  };
+
+  // @upstream ByteRipperTests/MEAToolFlowTests.swift#MEAToolFlowTests.testTheConfigurationTopStaysInSight
+  // @upstream-differs staying in sight is the stylesheet's (`position: sticky`); here, what is said
+  it("say what each column holds", () => {
+    expect(names({ fitc: "No", mfs: "Yes" })).toEqual([
+      "Parameter",
+      "FITC<span>OEM settings</span>",
+      "MFS<span>working settings</span>",
+    ]);
+    expect(names({ fitc: "No", mfs: "Yes" }, true)[1]).toBe("Intel<span>defaults</span>");
+    expect(names({ mfs: "Yes" })).toEqual(["Parameter", "MFS<span>working settings</span>"]);
+  });
+
+  // @upstream Modules/MEATool/Sources/MEAToolUI/MEAConfigurationFloatingTop.swift#MEAConfigurationFloatingTop.fitNames
+  it("stay alone where the warnings would take half of a low panel", () => {
+    expect(configurationTopHidden(150, 100, 300)).toBe(0);
+    expect(configurationTopHidden(150, 100, 299)).toBe(100);
   });
 });

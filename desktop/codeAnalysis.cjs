@@ -261,6 +261,8 @@ function fetchTransport(fetchImpl = globalThis.fetch, { maxBytes = MAX_ANSWER_BY
     return {
       status: response.status,
       redirect,
+      retryAfter: response.headers.get("retry-after") ?? undefined,
+      etag: response.headers.get("etag") ?? undefined,
       async bytes() {
         const parts = [];
         let length = 0;
@@ -485,6 +487,7 @@ function httpTransport({ maxBytes = MAX_ANSWER_BYTES } = {}) {
         }
         resolve({
           status,
+          retryAfter: response.headers["retry-after"],
           async bytes() {
             const parts = [];
             let length = 0;

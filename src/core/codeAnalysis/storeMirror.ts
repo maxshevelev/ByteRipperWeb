@@ -1,12 +1,15 @@
 import { ContentStore, StoreGate } from "@/core/codeAnalysis/contentStore";
 import { CodeAnalysisError } from "@/core/codeAnalysis/errors";
-import type { LibraryIndex } from "@/core/codeAnalysis/libraryIndex";
+import { GuidRegistry } from "@/core/codeAnalysis/guidRegistry";
+import type { Read } from "@/core/codeAnalysis/json";
+import { LibraryIndex } from "@/core/codeAnalysis/libraryIndex";
 import { SafeName, type SHA256Digest } from "@/core/codeAnalysis/models";
 import {
   type RemoteStore,
   RemoteStoreFailure,
   type StoreSignal,
 } from "@/core/codeAnalysis/remoteStore";
+import { ServedStoreProtocol } from "@/core/codeAnalysis/servedStoreProtocol";
 import { isPortableName, joinPath, type StoreFiles } from "@/core/codeAnalysis/storeFiles";
 
 /**
@@ -37,6 +40,14 @@ export class StoreMirror {
   private epoch: string | undefined;
   /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/StoreMirror.swift#StoreMirror.seq */
   private seq = 0;
+  /**
+   * The tags of the lists the mirror holds as the server gave them, so that connecting again reads
+   * only what is new. For this run: another build may keep more of a list than the one that wrote
+   * the mirror. Two builds that run on one mirror at a time are not provided for.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/StoreMirror.swift#StoreMirror.tags
+   */
+  private readonly tags = new Map<string, string>();
   /**
    * Told the server's word on what an agent may be given (`accessForWord`) as each answer brings
    * it, before anything is copied; undefined from a server that predates it.
@@ -136,15 +147,12 @@ export class StoreMirror {
       return [];
     }
     this.catalogueChanged = changes.catalogue === true || changes.modules.length > 0;
+    if (changes.modules.length > 0) this.tags.delete("analyses");
     for (const module of changes.modules) {
       await store.mirror(await this.remote.module(module, signal));
     }
-    if (changes.library === true) {
-      await store.mirrorLibrary(await this.remote.libraryIndex(signal));
-    }
-    if (changes.guids === true) {
-      await store.mirrorGuids(await this.remote.guidRegistry(signal));
-    }
+    if (changes.library === true) await this.copyLibrary(store, signal);
+    if (changes.guids === true) await this.copyGuids(store, signal);
     for (const chip of changes.registers ?? []) {
       await store.mirrorRegisters(await this.remote.registerFile(chip, signal));
     }
@@ -160,6 +168,7 @@ export class StoreMirror {
   async refresh(modules: readonly SHA256Digest[], signal?: StoreSignal): Promise<void> {
     const store = this.mirror;
     if (store === undefined) return;
+    this.tags.delete("analyses");
     const seen = new Set<string>();
     for (const module of modules) {
       if (seen.has(module.hex)) continue;
@@ -291,12 +300,18 @@ export class StoreMirror {
 
   /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/StoreMirror.swift#StoreMirror.open */
   private async open(id: string): Promise<ContentStore> {
-    if (this.mirror !== undefined && this.storeID === id) return this.mirror;
+    if (this.mirror !== undefined && this.storeID === id) {
+      const mirror = this.mirror;
+      // Deleted while the app runs: all of it is copied again.
+      if ((await this.files.kind(mirror.root)) === undefined) this.tags.clear();
+      return mirror;
+    }
     const store = await ContentStore.open(this.files, this.register(id));
     this.mirror = store;
     this.storeID = id;
     this.epoch = undefined;
     this.seq = 0;
+    this.tags.clear();
     return store;
   }
 
@@ -307,36 +322,69 @@ export class StoreMirror {
    * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/StoreMirror.swift#StoreMirror.syncAll
    */
   private async syncAll(store: ContentStore, signal?: StoreSignal): Promise<void> {
-    // Upstream's `try?`, except that a cancelled sync stops rather than reads on.
-    const optional = <T>(answer: Promise<T>): Promise<T | undefined> =>
-      answer.catch((error: unknown) => {
-        if (signal?.aborted === true) throw error;
-        return undefined;
-      });
-    const served = await this.remote.modules(signal);
-    const names = new Set(served.map((module) => module.module.hex));
-    for (const module of served) await store.mirror(module);
-    for (const module of await store.modules()) {
-      if (!names.has(module.hex)) await store.mirror({ module, manifests: [], history: undefined });
-    }
-    // A server from before the registry has no route for it: its mirror simply has no registry.
+    await this.copyList("analyses", ServedStoreProtocol.modules.decode, signal, async (served) => {
+      const names = new Set(served.modules.map((module) => module.module.hex));
+      for (const module of served.modules) await store.mirror(module);
+      for (const module of await store.modules()) {
+        if (!names.has(module.hex)) {
+          await store.mirror({ module, manifests: [], history: undefined });
+        }
+      }
+    });
+    /** A server from before a registry has no route for it: its mirror simply has none. */
+    const unlessOlder = async (copied: Promise<void>): Promise<void> => {
+      try {
+        await copied;
+      } catch (error) {
+        if (!RemoteStoreFailure.isRefused(error, 404)) throw error;
+      }
+    };
     // Any other failure is this sync's: the links would have no text, and nothing would ask for
     // the registry again.
-    let index: LibraryIndex | undefined;
-    try {
-      index = await this.remote.libraryIndex(signal);
-    } catch (error) {
-      if (!RemoteStoreFailure.isRefused(error, 404)) throw error;
-    }
-    if (index !== undefined) await store.mirrorLibrary(index);
-    // Nor one before the GUID registry.
-    const registry = await optional(this.remote.guidRegistry(signal));
-    if (registry !== undefined) await store.mirrorGuids(registry);
-    // Nor one before the register registry.
-    const chips = await optional(this.remote.registerChips(signal));
-    for (const chip of chips ?? []) {
-      const file = await optional(this.remote.registerFile(chip.chip, signal));
-      if (file !== undefined) await store.mirrorRegisters(file);
-    }
+    await unlessOlder(this.copyLibrary(store, signal));
+    await unlessOlder(this.copyGuids(store, signal));
+    await unlessOlder(
+      (async () => {
+        for (const chip of await this.remote.registerChips(signal)) {
+          await store.mirrorRegisters(await this.remote.registerFile(chip.chip, signal));
+        }
+      })()
+    );
+  }
+
+  /**
+   * Asks for a list and copies it, when it is not the one copied last. The tag is kept once all of
+   * it is copied.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/StoreMirror.swift#StoreMirror.copy
+   */
+  private async copyList<T>(
+    list: string,
+    read: Read<T>,
+    signal: StoreSignal | undefined,
+    write: (value: T) => Promise<void>
+  ): Promise<void> {
+    const asked = this.storeID;
+    const { value, tag } = await this.remote.list(list, read, this.tags.get(list), signal);
+    // Another store was opened meanwhile: the answer is not of this one.
+    if (this.storeID !== asked) throw new Error("Another store was opened meanwhile.");
+    if (value === undefined) return;
+    this.tags.delete(list);
+    await write(value);
+    if (tag !== undefined && this.storeID === asked) this.tags.set(list, tag);
+  }
+
+  /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/StoreMirror.swift#StoreMirror.copyLibrary */
+  private copyLibrary(store: ContentStore, signal?: StoreSignal): Promise<void> {
+    return this.copyList("library", LibraryIndex.decode, signal, (index) =>
+      store.mirrorLibrary(index)
+    );
+  }
+
+  /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/StoreMirror.swift#StoreMirror.copyGuids */
+  private copyGuids(store: ContentStore, signal?: StoreSignal): Promise<void> {
+    return this.copyList("guids", GuidRegistry.decode, signal, (registry) =>
+      store.mirrorGuids(registry)
+    );
   }
 }

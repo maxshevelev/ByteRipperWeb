@@ -68,6 +68,12 @@ FAMILIES = {
     ),
 }
 
+# Brought across byte for byte, without a mark: the file carries its own format
+# and digest. It is encoded so that it is not indexed; keep it as it is.
+PLAIN = [
+    "Packages/MEFirmware/Sources/MEFirmware/Resources/IntelConfigurations/IntelConfigurations.bin",
+]
+
 
 def fail(message: str) -> "NoReturn":  # type: ignore[name-defined]
     print(f"error: {message}", file=sys.stderr)
@@ -144,6 +150,17 @@ def main() -> None:
             stale.append(str(target.relative_to(REPO_ROOT)))
             if not args.check:
                 DATA_DIR.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(wanted)
+
+    for binary in PLAIN:
+        upstream_bin = source / binary
+        if not upstream_bin.exists():
+            fail(f"{upstream_bin} is missing")
+        target = DATA_DIR / upstream_bin.name
+        wanted = upstream_bin.read_bytes()
+        if not target.exists() or target.read_bytes() != wanted:
+            stale.append(str(target.relative_to(REPO_ROOT)))
+            if not args.check:
                 target.write_bytes(wanted)
 
     module = versions_module(marks)

@@ -1,11 +1,18 @@
 import { describe, expect, it } from "vitest";
+import type { MFSBuiltFile } from "@/firmware/me/cleaning/mfsBuilder";
 import { configurationPage } from "@/firmware/me/configuration/configurationDecoder";
 import { configurationMapForME } from "@/firmware/me/configuration/meConfigurationMap";
+import { sha256 } from "@/firmware/me/crypto/digest";
+import { MEADatabase } from "@/firmware/me/data/meaDatabase";
 import { analyzeMeRegion } from "@/firmware/me/engine/analyzer";
 import { readConfigurationFacts } from "@/firmware/me/engine/configurationFacts";
-import type { MFSVolumeInfo } from "@/firmware/me/fileSystem/mfs";
+import { type MFSVolumeInfo, PAGE_HEADER_SIZE } from "@/firmware/me/fileSystem/mfs";
 import { pchStrapWords } from "@/firmware/me/layout/flashDescriptor";
 import type { MFSConfigRecord, MFSVolume } from "@/firmware/me/models/fileSystemFacts";
+import { factoryRegion, file, MFS, usedRegion } from "@/firmware/me/testing/meCleaningRegions";
+import { homeFiles, MAPPED } from "@/firmware/me/testing/meSettingsFiles";
+import { csmeDatabaseText } from "@/firmware/me/testing/testDatabase";
+import { manifest } from "@/firmware/me/testing/testMe";
 
 describe("the platform family", () => {
   // Which half of its chipset generation the board is comes from the descriptor alone:
@@ -94,5 +101,57 @@ describe("the build's copy of a configuration file on CSME 11 to 14", () => {
   it("is left out where the record runs past its file, or the file is not there", () => {
     expect(built([stream(6, SIZE + 1)], { 6: 1 })).toBeUndefined();
     expect(built([stream(6)], { 7: 1 })).toBeUndefined();
+  });
+});
+
+// The Configuration tab's reading: without file 7 the build's column is Intel's defaults and is
+// said to be, and ciphertext is no value.
+// @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MERegionCleanerTests.swift#MERegionCleanerTests.testTheAnalysisTellsThatTheOEMSettingsAreMissing
+describe("the OEM settings on CSME 11 to 14", () => {
+  const running = homeFiles([
+    ["mca/eom", [1]],
+    ["pavp/lspcon_port", undefined],
+  ]);
+  const read = (
+    files: readonly MFSBuiltFile[],
+    options: { cutsFile7?: boolean; named?: Uint8Array } = {}
+  ) => {
+    const region = usedRegion(factoryRegion(12, 0), 12, 0, files);
+    region.set(manifest({ major: 12 }), 0x2100);
+    if (options.named !== undefined) region.set(sha256(options.named), 0x2400);
+    if (options.cutsFile7 === true) {
+      // File 7 is alone in the last Data page but one; its last chunk goes.
+      const table = MFS + 9 * 0x2000 + PAGE_HEADER_SIZE;
+      const last = region.subarray(table, table + 122).lastIndexOf(0);
+      expect(last).toBeGreaterThan(0);
+      region[table + last] = 0xff;
+    }
+    return analyzeMeRegion({ bytes: region, database: MEADatabase.parse(csmeDatabaseText()) });
+  };
+  const build = [file(6, MAPPED), file(7, MAPPED)];
+
+  it("are told to be missing, and a foreign file 6 to be one", () => {
+    const whole = read([...build, ...running]);
+    expect(whole.version.major).toBe(12);
+    expect(whole.isOEMConfigurationMissing).toBe(false);
+    expect(whole.isIntelConfigurationForeign).toBe(true);
+    const own = read([...build, ...running], { named: MAPPED });
+    expect(own.isIntelConfigurationForeign).toBe(false);
+    const bare = read([file(6, MAPPED), ...running]);
+    // A file 7 without a record, or cut short, is not the OEM's settings.
+    const empty = read([file(6, MAPPED), file(7, [0, 0, 0, 0]), ...running]);
+    const cut = read([...build, ...running], { cutsFile7: true });
+    for (const analysis of [bare, empty, cut]) {
+      expect(analysis.isOEMConfigurationMissing).toBe(true);
+    }
+    for (const analysis of [whole, bare, empty, cut]) {
+      const at = (path: string) => analysis.configuration?.find((one) => one.path === path);
+      const port = at("/home/pavp/lspcon_port");
+      expect(port?.mfs).toEqual({ size: 2, settings: [], isEncrypted: true });
+      expect(port?.fitc?.settings[0]?.number).toBe(0);
+      const eom = at("/home/mca/eom");
+      expect(eom?.mfs?.isEncrypted).toBeUndefined();
+      expect(eom?.mfs?.settings[0]?.number).toBe(1);
+    }
   });
 });

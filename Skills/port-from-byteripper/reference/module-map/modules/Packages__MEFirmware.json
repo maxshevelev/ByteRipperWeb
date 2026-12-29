@@ -179,7 +179,11 @@
     "Sources/MEFirmware/Cleaning/SensorConfiguration.swift": "src/firmware/me/cleaning/sensorConfiguration.ts",
     "Sources/MEFirmware/Cleaning/DescriptorUnlocker.swift": "src/firmware/me/cleaning/descriptorUnlocker.ts",
     "Sources/MEFirmware/FileSystem/EOMSetting.swift": "src/firmware/me/fileSystem/eomSetting.ts",
-    "Tests/MEFirmwareTests/DescriptorUnlockerTests.swift": "src/firmware/me/cleaning/descriptorUnlocker.test.ts"
+    "Tests/MEFirmwareTests/DescriptorUnlockerTests.swift": "src/firmware/me/cleaning/descriptorUnlocker.test.ts",
+    "Sources/MEFirmware/Cleaning/OEMSettingsFile.swift": "src/firmware/me/cleaning/oemSettingsFile.ts",
+    "Sources/MEFirmware/Data/IntelConfigurations.swift": "src/firmware/me/data/intelConfigurations.ts",
+    "Tests/MEFirmwareTests/IntelConfigurationsTests.swift": "src/firmware/me/data/intelConfigurations.test.ts",
+    "Tests/MEFirmwareTests/OEMSettingsFileTests.swift": "src/firmware/me/cleaning/oemSettingsFile.test.ts"
   },
   "unported": {
     "Packages/MEFirmware/Sources/MEFirmware/Crypto/RSA.swift#BigInt.trim": "n/a — JavaScript's bigint carries the limb arithmetic (see powerMod)",
@@ -314,6 +318,9 @@
     "Packages/MEFirmware/Sources/MEFirmware/Configuration/SphyNvarMap.swift#SphyNvarMap.init": "n/a — a TypeScript record is built as an object literal; there is no initializer to port",
     "Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.Outcome.init": "n/a — an object literal",
     "Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.pageSize": "n/a — the parser's MFS_PAGE_SIZE is used",
-    "Packages/MEFirmware/Sources/MEFirmware/Cleaning/DescriptorUnlocker.swift#DescriptorUnlocker.Outcome.init": "n/a — an object literal"
+    "Packages/MEFirmware/Sources/MEFirmware/Cleaning/DescriptorUnlocker.swift#DescriptorUnlocker.Outcome.init": "n/a — an object literal",
+    "Packages/MEFirmware/Sources/MEFirmware/Data/IntelConfigurations.swift#IntelConfigurations.encode": "n/a — the catalogue is made upstream, with its own command line; the web carries the finished file",
+    "Packages/MEFirmware/Sources/MEFirmware/Data/IntelConfigurations.swift#IntelConfigurations.ownFile": "n/a — the catalogue is made upstream, with its own command line; the web carries the finished file",
+    "Packages/MEFirmware/Tests/MEFirmwareTests/IntelConfigurationsTests.swift#IntelConfigurationsTests.testTheCatalogueReadsBackInOneOrder": "n/a — tests the writer of the catalogue, which the web does not have; reading back is in intelConfigurations.test.ts"
   }
 }

@@ -1,4 +1,5 @@
 import { installMapSource, type MapFamily } from "@/firmware/mapData/mapResources";
+import { installIntelConfigurationSource } from "@/firmware/me/data/intelConfigurations";
 
 /**
  * The app's own copy of the compiled map files, as upstream reads them out of its
@@ -24,6 +25,12 @@ const URLS: Readonly<Record<MapFamily, URL>> = {
   fileTable: new URL("../../firmware/mapData/data/FileTables.bin", import.meta.url),
 };
 
+/** Read by the ME analysis and Clear ME, so in the worker alone: the page never asks for it. */
+const INTEL_CONFIGURATIONS = new URL(
+  "../../firmware/mapData/data/IntelConfigurations.bin",
+  import.meta.url
+);
+
 const FAMILIES = Object.keys(URLS) as MapFamily[];
 
 /**
@@ -32,19 +39,22 @@ const FAMILIES = Object.keys(URLS) as MapFamily[];
  * where a page may not.
  */
 export function installBundledMapsInWorker(): void {
-  installMapSource((family) => {
-    try {
-      const request = new XMLHttpRequest();
-      request.open("GET", URLS[family].href, false);
-      request.responseType = "arraybuffer";
-      request.send();
-      // A `data:` URL — the single-file build inlines every asset — answers with status 0.
-      const ok = request.status === 200 || (request.status === 0 && request.response !== null);
-      return ok ? new Uint8Array(request.response as ArrayBuffer) : undefined;
-    } catch {
-      return undefined;
-    }
-  });
+  installMapSource((family) => readInWorker(URLS[family]));
+  installIntelConfigurationSource(() => readInWorker(INTEL_CONFIGURATIONS));
+}
+
+function readInWorker(url: URL): Uint8Array | undefined {
+  try {
+    const request = new XMLHttpRequest();
+    request.open("GET", url.href, false);
+    request.responseType = "arraybuffer";
+    request.send();
+    // A `data:` URL — the single-file build inlines every asset — answers with status 0.
+    const ok = request.status === 200 || (request.status === 0 && request.response !== null);
+    return ok ? new Uint8Array(request.response as ArrayBuffer) : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** One family's bytes, or `undefined` where they cannot be had. */

@@ -6,7 +6,7 @@ import {
   ANSWER_TOO_LARGE,
   HEARTBEAT_LINE_LIMIT,
   RemoteStore,
-  type RemoteStoreFailure,
+  RemoteStoreFailure,
   type StoreRequest,
   type StoreResponse,
   type StoreSignal,
@@ -93,6 +93,57 @@ describe("RemoteStoreBlockingTests", () => {
       kind: "objectCorrupt",
       text: digest.hex,
     });
+  });
+
+  // A server that says when to come back is asked again, three times at most; one that names no
+  // time, or a long one, has answered.
+  // @upstream Packages/CodeAnalysis/Tests/CodeAnalysisTests/RemoteStoreBlockingTests.swift#RemoteStoreBlockingTests.testABusyServerIsAskedAgain
+  // @upstream-differs one call for upstream's two, which waits as long as the asynchronous one
+  it("asks a busy server again", async () => {
+    const serve = (refusing: number, status: number, retryAfter: string | undefined) => {
+      let asked = 0;
+      return store(() => {
+        asked += 1;
+        return asked <= refusing
+          ? { ...answer(status, '{"error":"busy"}'), retryAfter }
+          : answer(200, payload);
+      });
+    };
+    const digest = SHA256Digest.of(payload);
+    for (const [refusing, status] of [
+      [1, 503],
+      [2, 429],
+    ] as const) {
+      const { remote, requests } = serve(refusing, status, "0");
+      expect(await remote.object(digest)).toEqual(payload);
+      expect(requests).toHaveLength(refusing + 1);
+    }
+    for (const [wait, asked] of [
+      ["0", 3],
+      [undefined, 1],
+      ["61", 1],
+      ["Wed, 21 Oct 2026 07:28:00 GMT", 1],
+    ] as const) {
+      const { remote, requests } = serve(9, 429, wait);
+      const error = (await failure(remote.object(digest))) as RemoteStoreFailure;
+      expect(error.reason).toEqual({ kind: "refused", status: 429, message: "busy", rights: [] });
+      expect(requests).toHaveLength(asked);
+    }
+    const { remote, requests } = serve(1, 500, "0");
+    expect(RemoteStoreFailure.isRefused(await failure(remote.object(digest)), 500)).toBe(true);
+    expect(requests).toHaveLength(1);
+  });
+
+  // @web-only a call withdrawn during the wait ends at once, and is not sent again
+  it("does not wait on for a call withdrawn", async () => {
+    const { remote, requests } = store(() => ({ ...answer(503), retryAfter: "60" }));
+    const controller = new Controller();
+    const call = failure(remote.hello(controller));
+    for (let turn = 0; turn < 50; turn++) await Promise.resolve();
+    const reason = new Error("withdrawn");
+    controller.abort(reason);
+    expect(await call).toBe(reason);
+    expect(requests).toHaveLength(1);
   });
 
   // @upstream Packages/CodeAnalysis/Tests/CodeAnalysisTests/RemoteStoreBlockingTests.swift#RemoteStoreBlockingTests.testARefusalKeepsTheServersWords

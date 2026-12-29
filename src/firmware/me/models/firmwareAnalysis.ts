@@ -636,6 +636,22 @@ export interface FirmwareAnalysis {
    */
   readonly configuration: readonly ConfigurationFile[] | undefined;
   /**
+   * On CSME 11 to 14 (ours): the image holds no readable OEM settings, neither file 7 (`fitc.cfg`)
+   * nor an OEM Configuration partition, and the build's column of `configuration` is Intel's defaults
+   * out of file 6. Undefined on every other generation, and where the volume was not read.
+   *
+   * @upstream Packages/MEFirmware/Sources/MEFirmware/Models/FirmwareAnalysis.swift#FirmwareAnalysis.isOEMConfigurationMissing
+   */
+  readonly isOEMConfigurationMissing?: boolean | undefined;
+  /**
+   * On CSME 11 to 14 (ours): Intel's defaults, file 6 (`intel.cfg`), are not the file the firmware's
+   * manifest names: an update replaced the code and left the file system. Undefined where either
+   * cannot be read.
+   *
+   * @upstream Packages/MEFirmware/Sources/MEFirmware/Models/FirmwareAnalysis.swift#FirmwareAnalysis.isIntelConfigurationForeign
+   */
+  readonly isIntelConfigurationForeign?: boolean | undefined;
+  /**
    * The feature pins the firmware drives (ours), out of `/home/gpio/csme_pins`.
    *
    * @upstream Packages/MEFirmware/Sources/MEFirmware/Models/FirmwareAnalysis.swift#FirmwareAnalysis.gpioPins

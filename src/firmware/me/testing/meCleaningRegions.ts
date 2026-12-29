@@ -77,6 +77,10 @@ const UEP_RULES: ReadonlyMap<
   ],
 ]);
 
+/** CSME 14.5 has a shorter table, whose bits are not known. */
+const uepRule = (major: number, platform: number) =>
+  major === 14 && platform === 5 ? { bits: [], end: 0x108 } : UEP_RULES.get(major);
+
 function volume(major: number, platform: number, files: readonly MFSBuiltFile[]): Uint8Array {
   const model = {
     fileRecordCount: 512,
@@ -117,7 +121,7 @@ export function factoryRegion(
   const named = options.named === undefined ? INTEL : options.named;
   if (named !== null) out.set(sha256(named), 0x2200);
   out.set(volume(major, platform, options.files ?? [file(6, INTEL), file(7, OEM)]), MFS);
-  const rule = UEP_RULES.get(major);
+  const rule = uepRule(major, platform);
   if (rule !== undefined) {
     out.set(tagBytes("$UEP"), UEP);
     out.fill(0, UEP + 6, UEP + rule.end);
@@ -147,11 +151,11 @@ export function usedRegion(
   for (const area of [FLOG, IVBP, PSVN]) {
     for (let at = area; at < area + 0x40; at++) out[at] = at & 0x7f;
   }
-  const rule = UEP_RULES.get(major);
+  const rule = uepRule(major, platform);
   if (rule !== undefined) {
     for (const [offset, mask] of rule.bits) out[UEP + offset] = (out[UEP + offset] ?? 0) | mask;
     sealUEP(out, rule.end);
-    out.fill(0x33, UEP + 0x1000, UEP + 0x1100);
+    if (rule.bits.length > 0) out.fill(0x33, UEP + 0x1000, UEP + 0x1100);
   }
   return out;
 }

@@ -21,7 +21,7 @@ import {
 } from "@/core/codeAnalysis/remoteStore";
 import { MemoryStoreFiles } from "@/core/codeAnalysis/storeFiles";
 import { StoreMirror } from "@/core/codeAnalysis/storeMirror";
-import { StandInServer, sortedJSON, writeAnalysis } from "@/core/codeAnalysis/storeTesting";
+import { answer, StandInServer, sortedJSON, writeAnalysis } from "@/core/codeAnalysis/storeTesting";
 import { L } from "@/core/localization/localization";
 import { encodeUtf8 } from "@/core/text/utf";
 
@@ -792,6 +792,26 @@ describe("CodeAnalysisLocation", () => {
     expect(heartbeats()).toBe(asked);
     clock.advance(1);
     await until("asking again", () => heartbeats() === asked + 1);
+    location.close();
+  });
+
+  // @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.listen
+  it("asks a busy server for its heartbeat again soon, and does not call it an older one", async () => {
+    const { server, clock, location } = await setUp();
+    const usual = server.override;
+    let busy = true;
+    server.override = (request) =>
+      busy && pathOf(request) === "heartbeat" ? answer(503) : usual?.(request);
+    const heartbeats = (): number =>
+      server.requests.filter((request) => pathOf(request) === "heartbeat").length;
+    await location.connect(ADDRESS, "secret");
+    await until("the connection", connected(location));
+    await until("the refusal", () => heartbeats() === 1);
+    await until("a turn", () => true);
+    expect(location.serverHasNoHeartbeat).toBe(false);
+    busy = false;
+    clock.advance(5);
+    await until("asking again", () => heartbeats() === 2);
     location.close();
   });
 

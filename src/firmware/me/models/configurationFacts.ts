@@ -67,8 +67,19 @@ export interface ConfigurationFile {
 export interface ConfigurationPage {
   /** @upstream Packages/MEFirmware/Sources/MEFirmware/Models/FirmwareAnalysis.swift#ConfigurationFile.Page.size */
   readonly size: number;
-  /** @upstream Packages/MEFirmware/Sources/MEFirmware/Models/FirmwareAnalysis.swift#ConfigurationFile.Page.settings */
+  /**
+   * Empty where the page is encrypted.
+   *
+   * @upstream Packages/MEFirmware/Sources/MEFirmware/Models/FirmwareAnalysis.swift#ConfigurationFile.Page.settings
+   */
   readonly settings: readonly ConfigurationSetting[];
+  /**
+   * The file system keeps this file encrypted with a key of the PCH: the file is there, and its
+   * settings cannot be read. Absent otherwise.
+   *
+   * @upstream Packages/MEFirmware/Sources/MEFirmware/Models/FirmwareAnalysis.swift#ConfigurationFile.Page.isEncrypted
+   */
+  readonly isEncrypted?: boolean | undefined;
 }
 
 /**

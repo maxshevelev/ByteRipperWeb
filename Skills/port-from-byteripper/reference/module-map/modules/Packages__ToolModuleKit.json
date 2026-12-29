@@ -128,7 +128,9 @@
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolValueToneStyle.swift#ToolValueTone.draw": "n/a — a browser draws a tone from the stylesheet: the colour is a CSS custom property, the weight and the monospaced digits are the rule on the value, and the tick is the detail's own element",
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolValueToneStyle.swift#ToolValueTone.font": "n/a — a browser draws a tone from the stylesheet: the colour is a CSS custom property, the weight and the monospaced digits are the rule on the value, and the tick is the detail's own element",
     "Packages/ToolModuleKit/Tests/ToolModuleKitTests/ToolRowMarksTests.swift#ToolRowMarksTests.testAReusedRowsInfoFollowsTheZoom": "n/a — the (i) is sized in `em` of the panels' type (`.tool-panel-info-button`), so the browser lays it out again; there is no reused view to repaint",
-    "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolBadgeButton.swift#ToolBadgeButton.intrinsicContentSize": "n/a — the browser's layout measures the button"
+    "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolBadgeButton.swift#ToolBadgeButton.intrinsicContentSize": "n/a — the browser's layout measures the button",
+    "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolNoticeBanner.swift#ToolNoticeBanner.wantsUpdateLayer": "n/a — AppKit view plumbing: the plate's colours are the theme's variables",
+    "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolNoticeBanner.swift#ToolNoticeBanner.updateLayer": "n/a — AppKit view plumbing: the plate's colours are the theme's variables"
   },
   "files": {
     "Packages/ToolModuleKit/Sources/ToolModuleKit/ToolModule.swift": "src/tools/toolModule.ts",
@@ -193,6 +195,7 @@
     "Sources/ToolModuleKit/ToolButtonRow.swift": [
       "src/ui/toolPanel/ToolButtonRow.tsx",
       "src/ui/toolPanel/toolButtonWidths.ts"
-    ]
+    ],
+    "Sources/ToolModuleKit/ToolNoticeBanner.swift": "src/ui/toolPanel/ToolNoticeBanner.tsx"
   }
 }

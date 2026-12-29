@@ -5,6 +5,7 @@ import { ContentStore, StoreGate } from "@/core/codeAnalysis/contentStore";
 import { ECRegisterFile } from "@/core/codeAnalysis/ecRegisterRegistry";
 import { CodeAnalysisError } from "@/core/codeAnalysis/errors";
 import { GuidRegistry } from "@/core/codeAnalysis/guidRegistry";
+import { LibraryIndex } from "@/core/codeAnalysis/libraryIndex";
 import type { AnalysisRecipe, ModuleIdentity } from "@/core/codeAnalysis/models";
 import { SHA256Digest } from "@/core/codeAnalysis/models";
 import { RemoteStore, RemoteStoreFailure } from "@/core/codeAnalysis/remoteStore";
@@ -13,6 +14,7 @@ import { StoreMirror } from "@/core/codeAnalysis/storeMirror";
 import {
   answer,
   StandInServer,
+  servedJSON,
   sortedJSON,
   writeAnalysis,
   writeCodeIndex,
@@ -403,6 +405,84 @@ describe("StoreMirror", () => {
     expect(RemoteStoreFailure.isRefused(error, 500)).toBe(true);
     server.override = library(404);
     await expect(mirror.connect()).resolves.toBeDefined();
+  });
+
+  /** The server's lists with a tag each, and which of them were read whole. */
+  function tagged(server: StandInServer): { tag: Record<string, string>; whole: string[] } {
+    const tags = { tag: { analyses: "a1", library: "l1", guids: "g1" }, whole: [] as string[] };
+    const body: Record<string, () => Promise<Uint8Array>> = {
+      analyses: async () => {
+        const modules = [];
+        for (const each of await server.store.modules()) {
+          modules.push(servedJSON(await server.store.served(each)));
+        }
+        return sortedJSON({ modules });
+      },
+      library: async () => sortedJSON(LibraryIndex.encode(LibraryIndex.make())),
+      guids: async () => sortedJSON(GuidRegistry.encode(GuidRegistry.make())),
+    };
+    server.override = (request) => {
+      const list = request.url.replace(/^.*\/cas\/v1\//u, "");
+      const bytes = body[list];
+      const etag = (tags.tag as Record<string, string>)[list];
+      if (bytes === undefined || etag === undefined) return undefined;
+      if (request.headers["If-None-Match"] === etag) return answer(304);
+      tags.whole.push(list);
+      return { status: 200, etag, bytes, chunks: async function* () {} };
+    };
+    return tags;
+  }
+
+  // @web-only upstream has no test of its own for the tags
+  it("reads a list again only when it is not the one copied", async () => {
+    const { server, files, mirror } = await setUp();
+    await writeAnalysis(server.store, module("first"), recipe, artifact(1));
+    const tags = tagged(server);
+    const store = await mirror.connect();
+    expect(tags.whole).toEqual(["analyses", "library", "guids"]);
+    tags.whole.length = 0;
+    await mirror.connect();
+    expect(tags.whole).toEqual([]);
+
+    // One list is new: it alone is read.
+    tags.tag.guids = "g2";
+    await mirror.connect();
+    expect(tags.whole).toEqual(["guids"]);
+    tags.whole.length = 0;
+
+    // A module copied by itself: the list is no longer the one the mirror holds.
+    await mirror.refresh([module("first").sha256]);
+    await mirror.connect();
+    expect(tags.whole).toEqual(["analyses"]);
+    tags.whole.length = 0;
+
+    // The mirror's folder deleted while the app runs: all of it is copied again.
+    await files.remove(store.root);
+    await mirror.connect();
+    expect(tags.whole).toEqual(["analyses", "library", "guids"]);
+    expect(hexes(await store.modules())).toEqual([module("first").sha256.hex]);
+  });
+
+  // @web-only a list half copied is not taken for the one held; a registry refused fails the sync
+  it("keeps no tag of a list it did not copy whole", async () => {
+    const { server, files, mirror } = await setUp();
+    await writeAnalysis(server.store, module("first"), recipe, artifact(1));
+    const tags = tagged(server);
+    const write = files.write.bind(files);
+    files.write = async () => {
+      throw new Error("the disk is full");
+    };
+    await expect(mirror.connect()).rejects.toThrow("the disk is full");
+    files.write = write;
+    tags.whole.length = 0;
+    await mirror.connect();
+    expect(tags.whole).toContain("analyses");
+
+    const lists = server.override;
+    server.override = (request) =>
+      request.url.endsWith("/registers") ? answer(500) : lists?.(request);
+    const error = await mirror.connect().catch((caught: unknown) => caught);
+    expect(RemoteStoreFailure.isRefused(error, 500)).toBe(true);
   });
 
   // @web-only refresh copies the modules named as the server holds them, each once

@@ -19,6 +19,7 @@ import {
 } from "@/firmware/me/configuration/meConfigurationMap";
 import { uepMapForME, uepReadings } from "@/firmware/me/configuration/uepMap";
 import type { FileTable } from "@/firmware/me/data/fileTable";
+import { isForeignIntelConfiguration } from "@/firmware/me/data/intelConfigurations";
 import { regionBytes } from "@/firmware/me/engine/benchFacts";
 import { fitcConfigPayload } from "@/firmware/me/fileSystem/efs";
 import type { MFSVolumeInfo } from "@/firmware/me/fileSystem/mfs";
@@ -53,6 +54,8 @@ import type { FirmwareFamily } from "@/firmware/me/models/firmwareFacts";
 export interface ConfigurationFacts {
   readonly platformFamily: MEPlatformFamily | undefined;
   readonly configuration: readonly ConfigurationFile[] | undefined;
+  readonly isOEMConfigurationMissing: boolean | undefined;
+  readonly isIntelConfigurationForeign: boolean | undefined;
   readonly gpioPins: GPIOPinReadings | undefined;
   readonly uepSettings: readonly UEPReading[] | undefined;
   readonly cpuStraps: CPUStrapReadings | undefined;
@@ -105,20 +108,27 @@ export function readConfigurationFacts(options: {
   const map = configurationMapForME(major, options.platformFamily);
   const imageBytes = new Map<string, Uint8Array>();
   const liveBytes = new Map<string, Uint8Array>();
+  // The length of each live file that is ciphertext: its bytes are not settings, so nothing below
+  // decodes them.
+  const encryptedSizes = new Map<string, number>();
   let gpio: GPIOPinReadings | undefined;
 
   if (map !== undefined && mfsInfo !== undefined && mfsInfo.files.length > 0) {
     // How long each file's content is, where the Integrity split said: the raw chain
     // carries the trailer and the table after it, and a setting is never read out of those.
     const contentSizes = new Map<number, number>();
+    const ownEncryption = new Map<number, boolean>();
     for (const recorded of mfsVolume?.files ?? []) {
       if (recorded.contentSize !== undefined)
         contentSizes.set(recorded.index, recorded.contentSize);
+      if (recorded.integrity !== undefined)
+        ownEncryption.set(recorded.index, recorded.integrity.encryptionProtection);
     }
     // The tool's path for each file: the image's file table where the volume is an FTBL
     // one, and otherwise the volume's own home directory — a CSME 11 or 12 volume keeps
     // its names there and carries no `FileTable.dat`.
     const pathByIndex = new Map<number, string>();
+    const encrypted = new Set<number>();
     if (mfsInfo.usesFTBL && fileTable !== undefined) {
       const resolution = fileTable.resolve(mfsInfo.ftblPlatform, mfsInfo.ftblDictionary);
       const naming = fileTable.recordsForFileIndices(
@@ -134,14 +144,23 @@ export function readConfigurationFacts(options: {
           resolution.platform,
           resolution.dictionary
         )?.path;
-        if (path !== undefined) pathByIndex.set(file.index, path);
+        if (path === undefined) continue;
+        pathByIndex.set(file.index, path);
+        // The file's own table says it of this file, the image's file table of every file of that
+        // name.
+        if (ownEncryption.get(file.index) ?? entry.encryption) encrypted.add(file.index);
       }
     } else if (mfsVolume?.homeDirectory !== undefined) {
       const walk = (records: readonly MFSHomeRecord[], prefix: string) => {
         for (const record of records) {
           const path = `${prefix}/${record.name}`;
-          if (record.isFolder) walk(record.children, path);
-          else pathByIndex.set(record.fileIndex, path);
+          if (record.isFolder) {
+            walk(record.children, path);
+            continue;
+          }
+          pathByIndex.set(record.fileIndex, path);
+          contentSizes.set(record.fileIndex, record.size);
+          if (record.encryptionProtection) encrypted.add(record.fileIndex);
         }
       };
       walk(mfsVolume.homeDirectory.entries, "/home");
@@ -149,8 +168,10 @@ export function readConfigurationFacts(options: {
     for (const file of mfsInfo.files) {
       const path = pathByIndex.get(file.index);
       if (path === undefined || configurationFileAt(map, path) === undefined) continue;
-      const size = contentSizes.get(file.index);
-      liveBytes.set(path, size === undefined ? file.content : file.content.subarray(0, size));
+      // An empty file is empty whatever its flag says: only its Integrity table is stored.
+      const size = contentSizes.get(file.index) ?? file.content.length;
+      if (encrypted.has(file.index) && size > 0) encryptedSizes.set(path, size);
+      else liveBytes.set(path, file.content.subarray(0, size));
     }
 
     // `/home/gpio/csme_pins` is the file the tool's `MeFeaturePins` settings are built
@@ -176,7 +197,12 @@ export function readConfigurationFacts(options: {
     } else {
       const pinIndex = [...pathByIndex].find(([, path]) => path === GPIO_PATH)?.[0];
       const file = mfsInfo.files.find((one) => one.index === pinIndex);
-      if (pinIndex !== undefined && file !== undefined && file.content.length > 0) {
+      if (
+        pinIndex !== undefined &&
+        !encrypted.has(pinIndex) &&
+        file !== undefined &&
+        file.content.length > 0
+      ) {
         pinBytes = file.content.subarray(0, contentSizes.get(pinIndex) ?? file.content.length);
       }
     }
@@ -199,6 +225,7 @@ export function readConfigurationFacts(options: {
       if (configurationFileAt(map, path) !== undefined) imageBytes.set(path, record);
     }
   }
+  const missing = missingConfigurations(options);
   // Where the live file system does not carry the pin file, the build's copy is read.
   const pinMap = gpioPinMapForME(major);
   const builtPins = records.find(([path]) => path === GPIO_PATH)?.[1];
@@ -216,7 +243,7 @@ export function readConfigurationFacts(options: {
       page === undefined
         ? undefined
         : {
-            size: page.size,
+            ...page,
             settings: page.settings.map((setting) => ({
               ...setting,
               condition: conditions.placed.get(setting.name),
@@ -234,7 +261,13 @@ export function readConfigurationFacts(options: {
       const image = imageBytes.get(layout.path);
       const live = liveBytes.get(layout.path);
       const fitc = image === undefined ? undefined : configurationPage(kept, image);
-      const mfs = live === undefined ? undefined : configurationPage(kept, live);
+      const encryptedSize = encryptedSizes.get(layout.path);
+      const mfs: ConfigurationPage | undefined =
+        encryptedSize !== undefined
+          ? { size: encryptedSize, settings: [], isEncrypted: true }
+          : live === undefined
+            ? undefined
+            : configurationPage(kept, live);
       if (fitc === undefined && mfs === undefined) continue;
       configuration.push({
         path: layout.path,
@@ -267,6 +300,7 @@ export function readConfigurationFacts(options: {
     platformFamily: options.platformFamily,
     configuration:
       configuration === undefined || configuration.length === 0 ? undefined : configuration,
+    ...missing,
     gpioPins: gpio,
     uepSettings,
     cpuStraps:
@@ -279,6 +313,53 @@ export function readConfigurationFacts(options: {
       payload === undefined || sphyMap === undefined
         ? undefined
         : sphyNvarReadings(payload, sphyMap),
+  };
+}
+
+/** Whether file 7 is there and every chunk of it reads. */
+const isFile7Whole = (mfsInfo: MFSVolumeInfo): boolean =>
+  mfsInfo.files.some((file) => file.index === 7 && file.intact);
+
+/**
+ * On CSME 11 to 14 a volume without a whole file 7 has lost the OEM's settings, or never had any:
+ * what was read as the build's is Intel's defaults. CSME 13.30 keeps no files 6 and 7; the one image
+ * of it upstream has at hand has the OEM Configuration partition.
+ */
+function missingConfigurations({
+  bytes,
+  identity,
+  mfsInfo,
+  mfsVolume,
+  oemConfiguration,
+}: {
+  readonly bytes: Uint8Array;
+  readonly identity: { readonly family: FirmwareFamily; readonly major: number };
+  readonly mfsInfo: MFSVolumeInfo | undefined;
+  readonly mfsVolume: MFSVolume | undefined;
+  readonly oemConfiguration: OEMConfiguration | undefined;
+}): Pick<ConfigurationFacts, "isOEMConfigurationMissing" | "isIntelConfigurationForeign"> {
+  if (
+    identity.family !== "csme" ||
+    identity.major < 11 ||
+    identity.major > 14 ||
+    mfsInfo === undefined ||
+    mfsVolume === undefined
+  ) {
+    return { isOEMConfigurationMissing: undefined, isIntelConfigurationForeign: undefined };
+  }
+  const hasRecords = (stream: { owningFile: number; records: readonly unknown[] }) =>
+    stream.owningFile === 7 && stream.records.length > 0;
+  const hasFile7 =
+    isFile7Whole(mfsInfo) &&
+    ((mfsVolume.configurations ?? []).some(hasRecords) ||
+      (mfsVolume.configurationsByID ?? []).some(hasRecords));
+  const intel = mfsInfo.files.find((file) => file.index === 6);
+  return {
+    isOEMConfigurationMissing: !hasFile7 && (oemConfiguration?.recordsByID ?? []).length === 0,
+    isIntelConfigurationForeign:
+      intel?.intact === true && intel.content.length > 0
+        ? isForeignIntelConfiguration(intel.content, bytes)
+        : undefined,
   };
 }
 
@@ -311,7 +392,8 @@ function buildRecords(
 /**
  * The files of the streams a CSME 11 to 14 build put into the volume itself: low-level files 6
  * (intel.cfg) and 7 (fitc.cfg), in the order they are read. The OEM's record of a file replaces
- * Intel's, so 7 comes after 6.
+ * Intel's, so 7 comes after 6. A file 7 whose chain is broken, or that holds no record, is not read
+ * at all: part of it would leave Intel's defaults standing for the settings that were lost.
  */
 function volumeBuildRecords(
   mfsInfo: MFSVolumeInfo | undefined,
@@ -325,16 +407,18 @@ function volumeBuildRecords(
     if (stream === undefined || size <= 0 || offset < 0 || offset + size > stream.length) return;
     found.push([path, stream.subarray(offset, offset + size)]);
   };
+  const isRead = (stream: { owningFile: number }) =>
+    stream.owningFile !== 7 || isFile7Whole(mfsInfo);
   const byOwner = (one: { owningFile: number }, two: { owningFile: number }) =>
     one.owningFile - two.owningFile;
-  for (const stream of [...(mfsVolume?.configurations ?? [])].sort(byOwner)) {
+  for (const stream of (mfsVolume?.configurations ?? []).filter(isRead).sort(byOwner)) {
     for (const { path, record } of configurationStreamFiles(stream)) {
       keep(path, stream.owningFile, record.offset, record.size);
     }
   }
   if (mfsVolume?.configurationsByID === undefined || table === undefined) return found;
   const resolution = table.resolve(mfsInfo.ftblPlatform, mfsInfo.ftblDictionary);
-  for (const stream of [...mfsVolume.configurationsByID].sort(byOwner)) {
+  for (const stream of mfsVolume.configurationsByID.filter(isRead).sort(byOwner)) {
     for (const record of stream.records) {
       const path = table.recordForFileID(
         record.fileID,

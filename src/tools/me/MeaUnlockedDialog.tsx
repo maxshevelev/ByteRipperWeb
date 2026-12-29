@@ -5,6 +5,7 @@ import { type UnlockSummary, unlockChanges } from "@/tools/me/meaDescriptorUnloc
 import type { DetailTable } from "@/tools/toolDetail";
 import { SeverityIcon } from "@/ui/dialogs/AlertDialog";
 import { Dialog } from "@/ui/dialogs/Dialog";
+import { TintedSymbol } from "@/ui/theme/TintedSymbol";
 import { DetailTableHeading, DetailTableView } from "@/ui/toolPanel/ToolDetail";
 
 /**
@@ -46,9 +47,20 @@ export function MeaUnlockedDialog({
           <SeverityIcon severity="success" />
           <div className="me-unlocked">
             <DetailTableHeading title={L("ME configuration")} symbol="gearshape" />
-            {unlockChanges(outcome).map(({ text }) => (
-              <p key={text}>{text}</p>
-            ))}
+            {unlockChanges(outcome).map(({ text, isWarning }) =>
+              isWarning ? (
+                <p key={text} className="me-unlocked-warning">
+                  <TintedSymbol
+                    name="exclamationmark.triangle.fill"
+                    color="var(--semantic-caution)"
+                    label={L("Warning")}
+                  />
+                  <span>{text}</span>
+                </p>
+              ) : (
+                <p key={text}>{text}</p>
+              )
+            )}
             {tables.length === 0 ? null : (
               <div className="me-unlocked-tables">
                 {tables.map((table) => (

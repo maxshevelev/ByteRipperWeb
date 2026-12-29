@@ -44,7 +44,7 @@ export interface StoreRequest {
   readonly method: string;
   /** The whole address, the store's prefix and the query already in it. */
   readonly url: string;
-  /** `Authorization: Bearer …` when the client holds a token; nothing else. */
+  /** `Authorization: Bearer …` when the client holds a token, and the tag a list is asked by. */
   readonly headers: Readonly<Record<string, string>>;
   readonly body?: Uint8Array | undefined;
   /**
@@ -84,6 +84,10 @@ export interface StoreResponse {
    * @web-only the Ghidra role's transport follows no redirect
    */
   readonly redirect?: string | undefined;
+  /** The answer's `Retry-After`, as the server says it. */
+  readonly retryAfter?: string | undefined;
+  /** The answer's `ETag`, as the server says it. */
+  readonly etag?: string | undefined;
 }
 
 /**
@@ -160,6 +164,9 @@ export class RemoteStoreFailure extends Error {
   }
 }
 
+declare const setTimeout: (callback: () => void, ms?: number) => unknown;
+declare const clearTimeout: (timer: unknown) => void;
+
 /** Whether the call was withdrawn; a function, so that a check does not narrow the next. */
 const aborted = (signal: StoreSignal | undefined): signal is StoreSignal =>
   signal?.aborted === true;
@@ -170,6 +177,84 @@ function cancellation(signal: StoreSignal): unknown {
   const error = new Error("The call was cancelled.");
   error.name = "AbortError";
   return error;
+}
+
+/**
+ * What a call does when the server asks it to come back later: a 429 or a 503 that says when. The
+ * server sends that only for a call it has not begun, so any call may be repeated.
+ *
+ * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#ServerPatience
+ */
+export const ServerPatience = {
+  /**
+   * A longer wait, in seconds — a day's share is used up — is the person's to hear of.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#ServerPatience.longest
+   */
+  longest: 60,
+  /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#ServerPatience.tries */
+  tries: 3,
+
+  /**
+   * Seconds to wait before the call is made again; undefined when the answer stands.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#ServerPatience.pause
+   * @upstream-differs one longest wait: no call here holds a thread the heartbeat needs, so
+   * upstream's shorter one (`longestBlocking`) has nothing to guard
+   */
+  pause(response: StoreResponse, tried: number): number | undefined {
+    if (tried >= ServerPatience.tries) return undefined;
+    if (response.status !== 429 && response.status !== 503) return undefined;
+    // `Int(_:)` takes digits alone, with a sign: a date is no number of seconds.
+    if (!/^[+-]?\d+$/u.test(response.retryAfter ?? "")) return undefined;
+    const seconds = Number(response.retryAfter);
+    if (!(seconds >= 0 && seconds <= ServerPatience.longest)) return undefined;
+    // Calls refused together do not all come back together.
+    return seconds * (1 + Math.random() / 4);
+  },
+
+  /**
+   * The answer to `request`, asked again while the server says when to come back.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#ServerPatience.data
+   * @upstream-differs over the injected transport; a call withdrawn during the wait throws
+   * `CallNotBegun`, for the caller to say that nothing was done
+   */
+  async answer(request: StoreRequest, transport: StoreTransport): Promise<StoreResponse> {
+    for (let tried = 1; ; tried++) {
+      const response = await transport(request);
+      const pause = ServerPatience.pause(response, tried);
+      if (pause === undefined) return response;
+      // Read to its end, which gives the connection back.
+      await response.bytes().catch(() => undefined);
+      await waited(pause, request.signal);
+    }
+  },
+};
+
+/**
+ * Thrown for a call withdrawn while it waited to be made again: the server had not begun it.
+ *
+ * @web-only upstream's `Task.sleep` throws its `CancellationError`
+ */
+export class CallNotBegun extends Error {}
+
+function waited(seconds: number, signal: StoreSignal | undefined): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted === true) {
+      reject(new CallNotBegun());
+      return;
+    }
+    const withdrawn = (): void => {
+      clearTimeout(timer);
+      reject(new CallNotBegun());
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", withdrawn);
+      resolve();
+    }, seconds * 1000);
+    signal?.addEventListener("abort", withdrawn, { once: true });
+  });
 }
 
 /**
@@ -773,11 +858,52 @@ export class RemoteStore {
     }
   }
 
+  /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.call */
+  private async call(method: string, path: string, options: CallOptions = {}): Promise<Uint8Array> {
+    const { data, status, url, redirect } = await this.answer(method, path, options);
+    return this.checked(data, status, url, redirect);
+  }
+
   /**
-   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.call
+   * One of the lists the server gives a tag to, unless it is still the one `tag` names: then
+   * `value` is undefined. A server older than the tags gives none.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.list
+   */
+  async list<T>(
+    path: string,
+    read: Read<T>,
+    tag: string | undefined,
+    signal?: StoreSignal
+  ): Promise<{ readonly value: T | undefined; readonly tag: string | undefined }> {
+    const answer = await this.answer("GET", path, { signal, tag });
+    if (tag !== undefined && answer.status === 304) return { value: undefined, tag };
+    const data = this.checked(answer.data, answer.status, answer.url, answer.redirect);
+    try {
+      return { value: read(readJSON(data), "$"), tag: answer.etag };
+    } catch (error) {
+      throw new RemoteStoreFailure({
+        kind: "unexpected",
+        text: `GET ${path}: ${errorText(error)}`,
+      });
+    }
+  }
+
+  /**
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.answer
    * @upstream-differs a body larger than the transport takes is `unexpected`
    */
-  private async call(method: string, path: string, options: CallOptions = {}): Promise<Uint8Array> {
+  private async answer(
+    method: string,
+    path: string,
+    options: CallOptions
+  ): Promise<{
+    readonly data: Uint8Array;
+    readonly status: number;
+    readonly url: string;
+    readonly redirect: string | undefined;
+    readonly etag: string | undefined;
+  }> {
     const signal = options.signal;
     if (aborted(signal)) throw cancellation(signal);
     const request = this.request(
@@ -786,16 +912,18 @@ export class RemoteStore {
       options.query ?? {},
       options.body,
       options.timeout ?? 20,
-      signal
+      signal,
+      options.tag
     );
-    let status: number;
-    let redirect: string | undefined;
-    let data: Uint8Array;
     try {
-      const response = await this.transport(request);
-      status = response.status;
-      redirect = response.redirect;
-      data = await response.bytes();
+      const response = await ServerPatience.answer(request, this.transport);
+      return {
+        data: await response.bytes(),
+        status: response.status,
+        url: request.url,
+        redirect: response.redirect,
+        etag: response.etag,
+      };
     } catch (error) {
       if (aborted(signal)) throw cancellation(signal);
       // The server answered, with more than the client takes: not a server out of reach.
@@ -807,7 +935,6 @@ export class RemoteStore {
       }
       throw this.unreachable(error);
     }
-    return this.checked(data, status, request.url, redirect);
   }
 
   /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.request */
@@ -817,7 +944,8 @@ export class RemoteStore {
     query: Readonly<Record<string, string>>,
     body: Uint8Array | undefined,
     timeout: number,
-    signal: StoreSignal | undefined
+    signal: StoreSignal | undefined,
+    tag?: string
   ): StoreRequest {
     const cut = this.base.search(/[?#]/u);
     let base = cut < 0 ? this.base : this.base.slice(0, cut);
@@ -836,6 +964,7 @@ export class RemoteStore {
     }
     const headers: Record<string, string> = {};
     if (this.token !== undefined) headers.Authorization = `Bearer ${this.token}`;
+    if (tag !== undefined) headers["If-None-Match"] = tag;
     return { method, url, headers, body, timeout, signal };
   }
 
@@ -896,4 +1025,6 @@ interface CallOptions {
   readonly body?: Uint8Array;
   readonly timeout?: number;
   readonly signal?: StoreSignal | undefined;
+  /** The tag of the list already held. */
+  readonly tag?: string | undefined;
 }

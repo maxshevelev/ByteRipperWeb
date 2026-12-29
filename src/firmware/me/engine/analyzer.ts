@@ -1474,6 +1474,8 @@ function analyze(
     oemPublicKeyHash: bench.oemPublicKeyHash,
     platformFamily: configurationRead.platformFamily,
     configuration: configurationRead.configuration,
+    isOEMConfigurationMissing: configurationRead.isOEMConfigurationMissing,
+    isIntelConfigurationForeign: configurationRead.isIntelConfigurationForeign,
     gpioPins: configurationRead.gpioPins,
     uepSettings: configurationRead.uepSettings,
     cpuStraps: configurationRead.cpuStraps,

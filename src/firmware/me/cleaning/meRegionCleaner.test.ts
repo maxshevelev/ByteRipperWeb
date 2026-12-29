@@ -3,9 +3,11 @@ import { find, tagBytes } from "@/firmware/me/bytes";
 import {
   type CleaningOutcome,
   type CleaningStage,
+  cleanedVersion,
   cleanMeRegion,
   isMeRegionClean,
   isUnproven,
+  KEPT_CONFIGURATION,
 } from "@/firmware/me/cleaning/meRegionCleaner";
 import { buildMfsVolume, crc16, put16, put32 } from "@/firmware/me/cleaning/mfsBuilder";
 import { type CleaningRefusal, CleaningRefused } from "@/firmware/me/cleaning/refusal";
@@ -36,6 +38,7 @@ import {
   usedRegion,
 } from "@/firmware/me/testing/meCleaningRegions";
 import { oemStream, runningFiles, sensors } from "@/firmware/me/testing/meSensorFiles";
+import { homeFiles, intelStream, numbered } from "@/firmware/me/testing/meSettingsFiles";
 
 function applied(outcome: CleaningOutcome, region: Uint8Array): Uint8Array {
   const out = region.slice();
@@ -43,9 +46,13 @@ function applied(outcome: CleaningOutcome, region: Uint8Array): Uint8Array {
   return out;
 }
 
-function refusal(region: Uint8Array): CleaningRefusal | undefined {
+/** The app's catalogue left out unless a test asks for it: hashing all of it takes seconds. */
+function refusal(
+  region: Uint8Array,
+  catalogue: readonly Uint8Array[] = []
+): CleaningRefusal | undefined {
   try {
-    cleanMeRegion(region, undefined);
+    cleanMeRegion(region, undefined, undefined, catalogue);
     return undefined;
   } catch (error) {
     if (error instanceof CleaningRefused) return error.refusal;
@@ -230,6 +237,81 @@ describe("Clean ME Region", () => {
     });
     const updated = factoryRegion(14, 2, { named: null });
     expect(refusal(usedRegion(updated, 14, 2))).toEqual({ kind: "foreignIntelConfiguration" });
+    // The old file's digest in a live file does not make it the firmware's.
+    const live = [file(6, INTEL), file(7, OEM), file(9, sha256(INTEL))];
+    expect(refusal(usedRegion(updated, 14, 2, live))).toEqual({
+      kind: "foreignIntelConfiguration",
+    });
+  });
+
+  // The old file 6 a field update left: the catalogue's goes in its place, and file 7 is written
+  // for it.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MERegionCleanerTests.swift#MERegionCleanerTests.testAnotherBuildsFile6IsReplacedFromTheCatalogue
+  it("replaces another build's file 6 from the catalogue", () => {
+    const stream = (...rows: [number, number][]) =>
+      numbered(rows.map(([id, value]) => ({ id, options: 1, value: [value] })));
+    const own = stream([1, 5], [2, 6], [3, 7]);
+    const factory = factoryRegion(14, 2, {
+      files: [file(6, own), file(7, stream([1, 9], [2, 6], [3, 7]))],
+      named: own,
+    });
+    const dump = usedRegion(factory, 14, 2, [
+      file(6, stream([1, 1], [2, 2])),
+      file(7, stream([1, 9], [2, 2])),
+      file(9, [1]),
+    ]);
+    const outcome = cleanMeRegion(dump, undefined, undefined, [INTEL, own]);
+    expect(outcome.configuration).toEqual({ ...KEPT_CONFIGURATION, isIntelReplaced: true });
+    expect(same(applied(outcome, dump), factory)).toBe(true);
+  });
+
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MERegionCleanerTests.swift#MERegionCleanerTests.testAMissingFile7IsMadeFromTheRunningFiles
+  it("makes a missing file 7 from the running files", () => {
+    const intel = intelStream(1);
+    const factory = factoryRegion(12, 0, {
+      files: [file(6, intel), file(7, intelStream(5))],
+      named: intel,
+    });
+    const dump = (running: Parameters<typeof homeFiles>[0]) =>
+      usedRegion(factory, 12, 0, [file(6, intel), ...homeFiles(running)]);
+    const whole = dump([
+      ["a/x", [5]],
+      ["pavp/hdcp_ports", undefined],
+    ]);
+    const outcome = cleanMeRegion(whole, undefined);
+    expect(outcome.configuration).toEqual({
+      ...KEPT_CONFIGURATION,
+      isOEMRebuilt: true,
+      unread: ["home/pavp/hdcp_ports"],
+    });
+    expect(same(applied(outcome, whole), factory)).toBe(true);
+    expect(refusal(dump([["pavp/hdcp_ports", undefined]]))).toEqual({
+      kind: "noOEMConfiguration",
+    });
+  });
+
+  // CSME 14.5: `UEP` stays as the factory left it, and a changed one is refused.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MERegionCleanerTests.swift#MERegionCleanerTests.testCSME145IsCleanedWhileItsUEPIsTheFactorys
+  it("cleans CSME 14.5 while its UEP is the factory's", () => {
+    const factory = factoryRegion(14, 5);
+    expect(isMeRegionClean(factory)).toBe(true);
+    const used = usedRegion(factory, 14, 5);
+    const outcome = cleanMeRegion(used, undefined);
+    expect(outcome.areas).toEqual(["MFS", "FLOG", "IVBP", "PSVN"]);
+    expect(isUnproven(outcome)).toBe(true);
+    expect(cleanedVersion(outcome)).toBe("14.5");
+    expect(same(applied(outcome, used), factory)).toBe(true);
+    for (const region of [used, factory]) {
+      // Under the checksum, and behind the table.
+      for (const at of [0x40, 0x108, 0xfff, 0x1000, 0x1fff]) {
+        const changed = region.slice();
+        changed[UEP + at] = (changed[UEP + at] ?? 0) ^ 1;
+        expect(isMeRegionClean(changed), `${at}`).toBe(false);
+        expect(refusal(changed), `${at}`).toEqual({ kind: "changedUEP" });
+      }
+    }
+    const erased = used.slice().fill(0xff, UEP, UEP + 0x2000);
+    expect(refusal(erased)).toBeUndefined();
   });
 
   // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MERegionCleanerTests.swift#MERegionCleanerTests.testWhatIsNotWorkedOutIsRefused
@@ -237,8 +319,8 @@ describe("Clean ME Region", () => {
     expect(refusal(new Uint8Array(0x4000).fill(0xff))).toEqual({ kind: "noFileSystem" });
     const later = factoryRegion(20, 0x12);
     expect(refusal(usedRegion(later, 20, 0x12))).toEqual({ kind: "unsupported", major: 20 });
-    const variant = factoryRegion(14, 5);
-    expect(refusal(usedRegion(variant, 14, 5))).toEqual({ kind: "unknownVariant", major: 14 });
+    const variant = factoryRegion(14, 6);
+    expect(refusal(usedRegion(variant, 14, 6))).toEqual({ kind: "unknownVariant", major: 14 });
     // UEP laid out otherwise: its checksum does not end where the rule says.
     const region = usedRegion(factoryRegion(14, 2), 14, 2);
     region[UEP + 0x100] = (region[UEP + 0x100] ?? 0) ^ 0x10;

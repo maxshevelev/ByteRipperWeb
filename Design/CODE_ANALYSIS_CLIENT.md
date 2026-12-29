@@ -55,7 +55,7 @@ the token as well (`SERVER_HEADLESS_PLAN.md` decision 4 upstream).
 
 | Upstream | Here |
 |---|---|
-| `RemoteStore` (`URLSession`) | the main process, on Node's `fetch`: `hello`, objects checked against their SHA-256, a cut artifact's root and index, `objects/parts` gunzipped, the `changes` long poll, the `heartbeat` stream |
+| `RemoteStore` (`URLSession`) | the main process, on Node's `fetch`: `hello`, objects checked against their SHA-256, a cut artifact's root and index, `objects/parts` gunzipped, the `changes` long poll, the `heartbeat` stream; a call the server puts off (429 or 503 with `Retry-After`, up to a minute) is made again, three times at most (`ServerPatience`); the lists of modules, library entries and GUIDs are asked by their `ETag` and read only when new |
 | `StoreMirror`, a `ContentStore` in `Analysis Mirrors/<store id>/` | a read-only mirror on disk under the shell's `userData`: objects by digest, fetched when first read and kept (they never change); manifests and review histories; the GUID registry, the EC register files, the library's index and history. A module the change feed names is copied again, and everything when the store id or the epoch changes |
 | `CodeAnalysisLocation` (UserDefaults, a token file) | the main process: the address in the shell's settings, the token through `safeStorage`; the connection's states, the heartbeat's verdict (alive, doubtful, lost) and the network coming and going |
 | `CodeStoreWatcher` (FSEvents on the store's directory, the mirror's included) | the change feed, relayed to the pages over IPC: the mirror is written by the main process alone, so nothing needs to watch its directory |

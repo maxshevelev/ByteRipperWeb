@@ -14,10 +14,23 @@ export type CleaningRefusal =
         | "damagedPartitionTable"
         /** The bytes hold a BIOS and no descriptor that says where the ME region ends. */
         | "unknownBounds"
+        /**
+         * `UEP` of CSME 14.5 is not as the factory left it, and what a platform writes there is not
+         * known (§3).
+         */
+        | "changedUEP"
         | /** The region holds no state of a platform: nothing to clean. */ "alreadyClean"
         | /** A file to be carried over cannot be read whole. */ "damagedFileSystem"
-        | /** The OEM settings, file 7, are gone from the volume (§6). */ "noOEMConfiguration"
-        | /** File 6 is not the one the signed manifest names (§6). */ "foreignIntelConfiguration"
+        /**
+         * The OEM settings, file 7, are gone from the volume and cannot be made from the running ones
+         * (§6).
+         */
+        | "noOEMConfiguration"
+        /**
+         * File 6 is not the one the signed manifest names, and the catalogue does not have that one
+         * (§6).
+         */
+        | "foreignIntelConfiguration"
         /**
          * `FileTable.dat` is needed for the EFS volume and is not in hand, or has no table for it.
          */

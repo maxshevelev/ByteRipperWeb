@@ -713,8 +713,9 @@ export class CodeAnalysisLocation {
   }
 
   /**
-   * Stays on the heartbeat, connecting again whenever it ends. A refusal — a server from before
-   * the heartbeat — is asked again only now and then: that server may be updated.
+   * Stays on the heartbeat, connecting again whenever it ends. A server from before the heartbeat
+   * answers 404 and is asked again only now and then: it may be updated. So is one that refuses
+   * the token; a busy one sooner.
    *
    * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.listen
    */
@@ -727,9 +728,12 @@ export class CodeAnalysisLocation {
       } catch (error) {
         if (signal.aborted) return;
         if (error instanceof RemoteStoreFailure && error.reason.kind === "refused") {
-          this.heartbeatWatch.serverHasNoHeartbeat();
-          this.checkHeartbeat(this.clock.now());
-          await this.sleep(60, signal);
+          const status = error.reason.status;
+          if (status === 404) {
+            this.heartbeatWatch.serverHasNoHeartbeat();
+            this.checkHeartbeat(this.clock.now());
+          }
+          await this.sleep(status === 429 || status === 503 ? 5 : 60, signal);
           continue;
         }
       }

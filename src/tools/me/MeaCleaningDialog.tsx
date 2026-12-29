@@ -50,7 +50,8 @@ export const unlockWords = localized(
 /**
  * The dialog of Clear ME and of Unlock FD: the steps while the changes are worked out, where there
  * are any to show, then the question under them, or why nothing is changed. The steps stay: they
- * are often done before they can be read. Nothing is written while it is up.
+ * are often done before they can be read. Nothing is written while it is up. More text than fits
+ * scrolls, the title and the buttons staying on screen.
  *
  * The action is there from the start and cannot be pressed until there is a question.
  *
@@ -89,7 +90,8 @@ export function MeaCleaningDialog({
               state.kind === "working" ? "info" : state.kind === "asking" ? "caution" : "problem"
             }
           />
-          <div className="me-clean-body">
+          {/* Not a stop of the keyboard, which a scroller is by itself. */}
+          <div className="me-clean-body" tabIndex={-1}>
             <Steps marks={cleaningStepMarks(steps, state)} />
             {steps.length === 0 || state.kind === "working" ? null : (
               <hr className="me-clean-line" />
@@ -102,7 +104,12 @@ export function MeaCleaningDialog({
           </div>
         </div>
         <div className="dialog-actions">
-          <button type="button" className="toolbar-button" onClick={() => onAnswer(false)}>
+          <button
+            type="button"
+            className="toolbar-button"
+            ref={takesTheKeyboard}
+            onClick={() => onAnswer(false)}
+          >
             {state.kind === "refused" ? L("Close") : L("Cancel")}
           </button>
           {state.kind === "refused" ? null : (
@@ -120,6 +127,13 @@ export function MeaCleaningDialog({
     </Dialog>
   );
 }
+
+/**
+ * `showModal` gives the keyboard to the first thing that takes it, and text that scrolls does: the
+ * attribute names the button instead. Not React's `autoFocus`, which focuses before the dialog is up.
+ */
+const takesTheKeyboard = (button: HTMLButtonElement | null): void =>
+  button?.setAttribute("autofocus", "");
 
 /** How a step stands: done, running, the one the work stopped at, or still to come. */
 export type CleaningStepMark = "done" | "running" | "failed" | "later";
@@ -187,6 +201,7 @@ function Question({ lines }: { readonly lines: readonly CleaningLine[] }) {
             <TintedSymbol
               name={isWarning ? "exclamationmark.triangle.fill" : "info.circle.fill"}
               color={isWarning ? "var(--semantic-caution)" : "var(--text-muted)"}
+              label={isWarning ? L("Warning") : undefined}
             />
           </span>
           {text}

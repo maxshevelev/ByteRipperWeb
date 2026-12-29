@@ -139,7 +139,10 @@ const cancelled = (): Error => Object.assign(new Error("cancelled"), { name: "Ab
 
 /** What a long poll nobody answers does: waits until it is withdrawn. */
 const untilAborted = (signal: StoreSignal | undefined): Promise<never> =>
-  new Promise((_, reject) => signal?.addEventListener("abort", () => reject(cancelled())));
+  new Promise((_, reject) => {
+    if (signal?.aborted === true) reject(cancelled());
+    signal?.addEventListener("abort", () => reject(cancelled()));
+  });
 
 /** A refusal's two forms (`RefusalForms`); a request answered fails the test. */
 async function refusalOf(

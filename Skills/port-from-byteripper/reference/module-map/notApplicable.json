@@ -410,5 +410,9 @@
   {
     "prefix": "Packages/CodeAnalysis/Tests/CodeAnalysisTests/ModuleFormatTests.swift",
     "why": "Tests of ModuleFormat, the server's. The analysis server's alone, which stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17): no code of the app's client — the Code panel, the mirror, the agent's tools — uses it."
+  },
+  {
+    "prefix": "Packages/CodeAnalysis/Sources/CodeAnalysis/WithoutNames.swift",
+    "why": "What the analysis server leaves out of its lists for a reader from outside (names, paths). The server stays upstream (the owner's decisions, 2026-12-10 and 2026-12-17)."
   }
 ]

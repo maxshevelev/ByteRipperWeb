@@ -813,6 +813,24 @@ describe("CurrentGhidraBackend", () => {
     );
   });
 
+  // @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#ServerPatience.data
+  it("makes a call again when the server says when to come back, and says it was not begun", async () => {
+    let asked = 0;
+    const busy = current(() =>
+      asked++ === 0 ? { ...answer(503), retryAfter: "0" } : answer(200, "{}")
+    );
+    await busy.backend.publishPreview(MODULE, {});
+    expect(busy.requests).toHaveLength(2);
+
+    const { backend, requests } = current(() => ({ ...answer(429), retryAfter: "60" }));
+    const call = failure(backend.tickets({ action: "add", module: MODULE.hex }));
+    for (let turn = 0; turn < 100; turn++) await Promise.resolve();
+    backend.stopCalls("The call was stopped: the test.");
+    const stopped = (await call) as GhidraHostError;
+    expect(requests).toHaveLength(1);
+    expect(stopped.notSent).toBe(true);
+  });
+
   it("ends a read sent by POST as a read, and a change as a change", async () => {
     const { backend, requests } = current(waits);
     const calls = [
