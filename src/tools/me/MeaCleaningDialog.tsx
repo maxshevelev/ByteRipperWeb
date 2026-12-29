@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { L, localized } from "@/core/localization/localization";
 import { type CleaningLine, type CleaningStep, cleaningStepTitle } from "@/tools/me/meaCleaning";
 import { SeverityIcon } from "@/ui/dialogs/AlertDialog";
@@ -53,7 +54,8 @@ export const unlockWords = localized(
  * are often done before they can be read. Nothing is written while it is up. More text than fits
  * scrolls, the title and the buttons staying on screen.
  *
- * The action is there from the start and cannot be pressed until there is a question.
+ * The action is there from the start and cannot be pressed until there is a question. It is the
+ * default button: with the question it takes the keyboard, so Return presses it.
  *
  * @upstream Modules/MEATool/Sources/MEAToolUI/MEACleaningAlert.swift#MEACleaningAlert
  * @upstream Modules/MEATool/Sources/MEAToolUI/MEACleaningAlert.swift#MEACleaningAlert.init
@@ -62,7 +64,7 @@ export const unlockWords = localized(
  * @upstream Modules/MEATool/Sources/MEAToolUI/MEACleaningAlert.swift#MEACleaningAlert.refuse
  * @upstream Modules/MEATool/Sources/MEAToolUI/MEACleaningAlert.swift#MEACleaningAlert.fill
  * @upstream-differs the plate every question of this app is asked on, with the icon of its weight
- * and Cancel first, where upstream's is an `NSAlert` with the app's icon
+ * and Cancel on the left, where upstream's is an `NSAlert` with the app's icon
  */
 export function MeaCleaningDialog({
   words,
@@ -81,6 +83,12 @@ export function MeaCleaningDialog({
     asking: words.question,
     refused: words.refusal,
   }[state.kind];
+  const agree = useRef<HTMLButtonElement>(null);
+  const isAsking = state.kind === "asking";
+  // After the dialog's own effect, which opens it and gives the keyboard to Cancel.
+  useEffect(() => {
+    if (isAsking) agree.current?.focus();
+  }, [isAsking]);
   return (
     <Dialog open title={title} onClose={() => onAnswer(false)}>
       <div className="dialog-body">
@@ -115,8 +123,9 @@ export function MeaCleaningDialog({
           {state.kind === "refused" ? null : (
             <button
               type="button"
-              className="toolbar-button"
-              disabled={state.kind !== "asking"}
+              ref={agree}
+              className="toolbar-button is-default"
+              disabled={!isAsking}
               onClick={() => onAnswer(true)}
             >
               {words.action}

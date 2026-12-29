@@ -2424,6 +2424,13 @@ textarea,
   margin-top: 0.3rem;
 }
 
+/* The default button, the one Return presses. */
+.dialog-actions .toolbar-button.is-default {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
 /* The button that does the damage says so, as the menu's destructive items do:
    the same colour, on the one control that carries the warning's answer
    (upstream sets `hasDestructiveAction` on the alert's first button). */
