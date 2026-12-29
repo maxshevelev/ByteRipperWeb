@@ -93,6 +93,11 @@ describe("the steps of Clear ME's dialog", () => {
     expect(shown({ kind: "asking", lines: [{ text: "Why", isWarning: false }] })).toMatch(line);
     expect(shown({ kind: "refused", reason: "Why", step: "checking" })).toMatch(line);
     expect(shown({ kind: "working", step: "checking" })).not.toContain("<hr");
+    // @web-only the default button is marked by its look; an `NSAlert` marks its first by itself
+    for (const unlocks of [false, true]) {
+      const asked = shown({ kind: "asking", lines: [] }, unlocks);
+      expect(asked).toMatch(/is-default">(Clear ME|Unlock FD)</);
+    }
     // Unlock FD has no steps, and nothing to part from them.
     expect(shown({ kind: "refused", reason: "Why" }, true)).not.toContain("<hr");
   });
