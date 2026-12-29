@@ -202,6 +202,11 @@ export function setCurrentUndoLimits(limits: UndoLimits): void {
  * a journal is handed the store it writes through
  */
 export interface JournalStore {
+  /**
+   * Whether every read costs a request to elsewhere and the journal is one file there, so a block
+   * read at once is worth it. Not for a store of a file per write, which would open each of them.
+   */
+  readonly readsBlocks?: boolean;
   /** Writes `bytes` at `at`, which is the end of what was written before. */
   write(at: number, bytes: Uint8Array): Promise<void>;
   read(at: number, count: number): Promise<Uint8Array>;
@@ -254,14 +259,20 @@ export function setJournalStoreProvider(provider: () => JournalStore): void {
   storeProvider = provider;
 }
 
-/** A run of the journal that is not written yet, and what reading it has to wait for. */
+/**
+ * A run of the journal that is not written yet, and where it is read meanwhile: from the bytes held
+ * for the write, or from the journal it is copied out of.
+ */
 interface Pending {
   readonly offset: number;
   readonly count: number;
-  /** The bytes, while they are held for the write; nothing for a copy still being read. */
-  readonly bytes: Uint8Array | undefined;
-  readonly written: Promise<void>;
+  readonly from:
+    | { readonly bytes: Uint8Array }
+    | { readonly journal: UndoJournal; readonly offset: number };
 }
+
+/** Writes one record: its bytes, piece after piece. */
+type RecordTask = (write: (bytes: Uint8Array) => Promise<void>) => Promise<void>;
 
 /**
  * The file a document's undo history keeps its bytes in — and, when a workspace keeps the
@@ -276,13 +287,18 @@ interface Pending {
  *
  * Where upstream writes before it answers, this answers at once: the record is reserved at the
  * end, its bytes stay in memory until their write has landed, and a read of them meanwhile is
- * answered from memory. The records are written, and their hashes chained, in the order they were
- * reserved. A write that fails keeps the bytes in memory, so the edit stays undoable, and leaves
- * the journal unpinnable: its chain no longer holds.
+ * answered from memory — or, for a run copied out of another journal, from that one, so an undo
+ * never waits for a copy. The records are written, and their hashes chained, in the order they were
+ * reserved, the small ones together: a transaction of many short stretches is one write, not
+ * several for each. Reading goes a block at a time for the same reason. A write that fails keeps
+ * the bytes where they were, so the edit stays undoable, and leaves the journal unpinnable: its
+ * chain no longer holds.
  *
  * @upstream Packages/ByteRipperCore/Sources/ByteRipperCore/UndoJournal.swift#UndoJournal
  * @upstream-differs writes are queued rather than made before the record returns: a page writes
- * its private file system asynchronously, and the history records synchronously
+ * its private file system asynchronously, and the history records synchronously. Records are
+ * gathered and blocks read because each request here goes to another process or a worker; upstream
+ * writes an open file, measured it and keeps a write per record
  */
 export class UndoJournal {
   private readonly files: JournalStore;
@@ -290,7 +306,15 @@ export class UndoJournal {
   /** The chained hash at the end of what the queue has written so far. */
   private chain: Uint8Array;
   private broken = false;
+  /** Up to where the bytes are in the store. */
+  private landed: number;
   private queue: Promise<void> = Promise.resolve();
+  /** The records waiting at the queue's end, to be written together; nothing once they are begun. */
+  private batch: RecordTask[] | undefined;
+  /** The block read last. */
+  private block:
+    | { readonly start: number; readonly end: number; readonly bytes: Promise<Uint8Array> }
+    | undefined;
   private readonly pending = new Map<number, Pending>();
 
   /**
@@ -316,6 +340,7 @@ export class UndoJournal {
     this.place = place;
     if (place !== undefined) registerLive(place);
     this.end = pinned?.length ?? 0;
+    this.landed = this.end;
     this.chain = pinned?.hash ?? EMPTY_HASH;
     released?.register(this, { store, place });
   }
@@ -342,6 +367,8 @@ export class UndoJournal {
    */
   pin(): Promise<{ readonly length: number; readonly hash: Uint8Array } | undefined> {
     const length = this.end;
+    // What is recorded from here on is past the length, and must not be in the hash.
+    this.batch = undefined;
     const pinned = this.queue.then(() =>
       this.broken ? undefined : { length, hash: this.chain.slice() }
     );
@@ -366,19 +393,18 @@ export class UndoJournal {
     const start = this.end;
     const bodyStart = start + RECORD_HEAD;
     this.end = bodyStart + bodyLength + HASH_LENGTH;
-    this.enqueue(async () => {
-      if (this.broken) throw new Error("The journal's chain no longer holds.");
-      await this.files.write(start, concat(kind, u64(bodyLength)));
+    this.enqueue(async (write) => {
+      await write(concat(kind, u64(bodyLength)));
       const hasher = new Sha256().update(this.chain);
-      let at = bodyStart;
+      let written = 0;
       await body(async (bytes) => {
         hasher.update(bytes);
-        await this.files.write(at, bytes);
-        at += bytes.length;
+        written += bytes.length;
+        await write(bytes);
       });
-      if (at - bodyStart !== bodyLength) throw new Error("A record's body is not its length.");
+      if (written !== bodyLength) throw new Error("A record's body is not its length.");
       const digest = hasher.digest();
-      await this.files.write(at, digest);
+      await write(digest);
       this.chain = digest;
     });
     return bodyStart;
@@ -392,7 +418,7 @@ export class UndoJournal {
   appendBlob(bytes: Uint8Array): number {
     const held = bytes.slice();
     const offset = this.appendRecord(BLOB_MAGIC, held.length, (emit) => emit(held));
-    this.hold(offset, held.length, held);
+    this.pending.set(offset, { offset, count: held.length, from: { bytes: held } });
     return offset;
   }
 
@@ -406,37 +432,102 @@ export class UndoJournal {
         await emit(await source.read(from + copied, Math.min(COPY_SLICE, count - copied)));
       }
     });
-    this.hold(offset, count, undefined);
+    this.pending.set(offset, { offset, count, from: { journal: source, offset: from } });
     return offset;
   }
 
-  /** Keeps a run readable from memory, or waited for, until the queue has written it. */
-  private hold(offset: number, count: number, bytes: Uint8Array | undefined): void {
-    const written = this.queue;
-    this.pending.set(offset, { offset, count, bytes, written });
-    void written.then(() => {
-      if (!this.broken) this.pending.delete(offset);
-    });
+  private enqueue(task: RecordTask): void {
+    if (this.batch !== undefined) {
+      this.batch.push(task);
+      return;
+    }
+    const batch = [task];
+    this.batch = batch;
+    this.queue = this.queue
+      .then(() => {
+        if (this.batch === batch) this.batch = undefined;
+        return this.write(batch);
+      })
+      .catch(() => {
+        // Kept where they are: the runs pending are read from there for as long as they live.
+        this.broken = true;
+      });
   }
 
-  private enqueue(task: () => Promise<void>): void {
-    this.queue = this.queue.then(task).catch(() => {
-      // Kept in memory: the runs held for it read from there for as long as they live.
-      this.broken = true;
-    });
+  /** Writes `batch`'s records, one after another, gathered into writes of {@link COPY_SLICE}. */
+  private async write(batch: readonly RecordTask[]): Promise<void> {
+    if (this.broken) throw new Error("The journal's chain no longer holds.");
+    let pieces: Uint8Array[] = [];
+    let gathered = 0;
+    const flush = async () => {
+      if (gathered === 0) return;
+      const bytes = joined(pieces, gathered);
+      pieces = [];
+      gathered = 0;
+      await this.files.write(this.landed, bytes);
+      this.landed += bytes.length;
+      // In the order they were reserved, which is the order they land in.
+      for (const run of this.pending.values()) {
+        if (run.offset + run.count > this.landed) break;
+        this.pending.delete(run.offset);
+      }
+    };
+    for (const task of batch) {
+      await task(async (bytes) => {
+        if (bytes.length === 0) return;
+        pieces.push(bytes);
+        gathered += bytes.length;
+        if (gathered >= COPY_SLICE) await flush();
+      });
+    }
+    await flush();
   }
 
   /** @upstream Packages/ByteRipperCore/Sources/ByteRipperCore/UndoJournal.swift#UndoJournal.read */
   async read(at: number, count: number): Promise<Uint8Array> {
     if (count <= 0) return EMPTY;
-    for (const run of this.pending.values()) {
-      if (at < run.offset || at + count > run.offset + run.count) continue;
-      if (run.bytes !== undefined) return run.bytes.slice(at - run.offset, at - run.offset + count);
-      await run.written;
-      if (this.broken) throw new Error("The journal could not be written.");
-      break;
+    const reading = { journal: this };
+    inUse.add(reading);
+    try {
+      const run = this.pendingRun(at, count);
+      if (run === undefined) return await this.readLanded(at, count);
+      const skipped = at - run.offset;
+      return "bytes" in run.from
+        ? run.from.bytes.slice(skipped, skipped + count)
+        : await run.from.journal.read(run.from.offset + skipped, count);
+    } finally {
+      inUse.delete(reading);
     }
-    return this.files.read(at, count);
+  }
+
+  /**
+   * Bytes from the store. The stretches of one transaction lie beside each other, and an undo reads
+   * them one by one: where each read is a request, they are read a block at a time.
+   */
+  private async readLanded(at: number, count: number): Promise<Uint8Array> {
+    const start = Math.floor(at / READ_BLOCK) * READ_BLOCK;
+    const end = Math.min(start + READ_BLOCK, this.landed);
+    if (this.files.readsBlocks !== true || at + count > end) return this.files.read(at, count);
+    let block = this.block;
+    if (block === undefined || block.start !== start || block.end < at + count) {
+      block = { start, end, bytes: this.files.read(start, end - start) };
+      this.block = block;
+    }
+    try {
+      return (await block.bytes).slice(at - start, at - start + count);
+    } catch (error) {
+      if (this.block === block) this.block = undefined;
+      throw error;
+    }
+  }
+
+  private pendingRun(at: number, count: number): Pending | undefined {
+    const own = this.pending.get(at);
+    if (own !== undefined && count <= own.count) return own;
+    for (const run of this.pending.values()) {
+      if (at >= run.offset && at + count <= run.offset + run.count) return run;
+    }
+    return undefined;
   }
 
   /**
@@ -464,6 +555,25 @@ export class UndoJournal {
         );
     }
   }
+}
+
+/**
+ * The journals being read: a journal nothing else holds any more must not be let go, and its file
+ * removed, while a read of it is on its way.
+ */
+const inUse = new Set<{ readonly journal: UndoJournal }>();
+
+/** `pieces`, `length` bytes in all, one after another; as many as there are, so never spread. */
+function joined(pieces: readonly Uint8Array[], length: number): Uint8Array {
+  const [only] = pieces;
+  if (only !== undefined && pieces.length === 1) return only;
+  const out = new Uint8Array(length);
+  let at = 0;
+  for (const piece of pieces) {
+    out.set(piece, at);
+    at += piece.length;
+  }
+  return out;
 }
 
 /** The kind of a record, and the body's length: what comes before its body. */
@@ -562,3 +672,6 @@ export function liveJournalNames(folder: string): Set<string> {
  * @upstream Packages/ByteRipperCore/Sources/ByteRipperCore/UndoJournal.swift#UndoJournal.copySlice
  */
 export const COPY_SLICE = 1 << 20;
+
+/** How much is read at a time where less is asked for. */
+const READ_BLOCK = 256 << 10;

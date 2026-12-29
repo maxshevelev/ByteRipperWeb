@@ -78,6 +78,7 @@ export class ShellKeptFolder implements KeptFolder {
     const ask = (request: Record<string, unknown>) =>
       this.disk.ask({ folder: this.folder, name, ...request });
     return {
+      readsBlocks: true,
       write: async (at, bytes) => {
         await ask({ op: "write", at, bytes });
       },

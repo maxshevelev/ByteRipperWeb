@@ -15,6 +15,7 @@ import type { JournalWorkerRequest, JournalWorkerResponse } from "@/workers/prot
  * unlinks the file the moment it opens it
  */
 export class OpfsJournalStore implements JournalStore {
+  readonly readsBlocks = true;
   private readonly name: string;
 
   constructor() {
@@ -107,6 +108,7 @@ export class OpfsKeptFolder implements KeptFolder {
   file(name: string): KeptFile {
     const path = `${this.folder}/${name}`;
     return {
+      readsBlocks: true,
       write: (at, bytes) =>
         ask({ kind: "write", id: nextId++, name: path, at, bytes }).then(() => undefined),
       read: (at, count) =>

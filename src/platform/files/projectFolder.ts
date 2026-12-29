@@ -102,6 +102,7 @@ export class ProjectFolder {
  * @upstream-differs the shell's main process holds the file; the page names it
  */
 export class ProjectKeptFile implements KeptFile {
+  readonly readsBlocks = true;
   private readonly bridge: ProjectBridge;
   private readonly name: string;
   /** The project's folder the file is under, which the shell writes only while it is open. */

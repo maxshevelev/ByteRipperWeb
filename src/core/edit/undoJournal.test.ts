@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BinaryDocument, FILL_CHUNK_SIZE } from "@/core/document/binaryDocument";
 import { UndoHistory, type UndoOperation } from "@/core/edit/undoHistory";
-import { UndoBytes } from "@/core/edit/undoJournal";
+import { MemoryJournalStore, UndoBytes, UndoJournal } from "@/core/edit/undoJournal";
 import { EditOverlayStorage } from "@/core/storage/editOverlayStorage";
 import { asArray, readAll, storageOver } from "@/core/testing/support";
 
@@ -236,5 +236,126 @@ describe("compaction", () => {
     expect(history.heldBytes).toBe(0);
     record(history, overwrite(0, [0], [1]));
     expect(firstOverwrite(history).before.journal, "a new journal after").not.toBe(journal);
+  });
+});
+
+/**
+ * What a document's journal costs a disk that is slow to answer: the shell's, reached through the
+ * main process, where a cleaned ME region leaves hundreds of short stretches.
+ *
+ * @web-only upstream writes and reads its own file in the call
+ */
+describe("a slow store", () => {
+  class CountingStore extends MemoryJournalStore {
+    readsBlocks = true;
+    writes = 0;
+    reads = 0;
+    /** Until it is let go, no write lands. */
+    gate: Promise<void> = Promise.resolve();
+
+    override async write(at: number, bytes: Uint8Array): Promise<void> {
+      this.writes++;
+      await this.gate;
+      return super.write(at, bytes);
+    }
+
+    override async read(at: number, count: number): Promise<Uint8Array> {
+      this.reads++;
+      return super.read(at, count);
+    }
+  }
+
+  const ORIGINAL = Uint8Array.from({ length: 1 << 17 }, (_, at) => (at * 7) & 0xff);
+
+  const cleaned = async () => {
+    const doc = documentOf(ORIGINAL.slice());
+    const writes = Array.from({ length: 500 }, (_, index) => ({
+      at: index * 256,
+      bytes: new Uint8Array(64).fill(0xff),
+    }));
+    await doc.overwriteAll(writes, "Clear ME");
+    return doc;
+  };
+
+  it("does not keep an undo waiting for a journal being moved into it", async () => {
+    const doc = await cleaned();
+    const store = new CountingStore();
+    let open = () => {};
+    store.gate = new Promise((resolve) => {
+      open = resolve;
+    });
+    const journal = new UndoJournal(store, undefined, { folder: "kept", file: "a.log" });
+    doc.undoHistory.moveJournal(journal);
+
+    await doc.undo();
+    expect(await content(doc)).toEqual(asArray(ORIGINAL));
+
+    open();
+    await journal.settled();
+    await doc.redo();
+    await doc.undo();
+    expect(await content(doc)).toEqual(asArray(ORIGINAL));
+  });
+
+  it("is asked for many short stretches a few times, not for each", async () => {
+    const doc = await cleaned();
+    const store = new CountingStore();
+    const journal = new UndoJournal(store);
+    doc.undoHistory.moveJournal(journal);
+    await journal.settled();
+    expect(store.writes).toBe(1);
+
+    await doc.undo();
+    expect(await content(doc)).toEqual(asArray(ORIGINAL));
+    expect(store.reads).toBeLessThan(5);
+  });
+
+  it("is read stretch by stretch where a block would open a file for each write", async () => {
+    const store = new CountingStore();
+    store.readsBlocks = false;
+    const asked: number[] = [];
+    const read = store.read.bind(store);
+    store.read = (at, count) => {
+      asked.push(count);
+      return read(at, count);
+    };
+    const journal = new UndoJournal(store);
+    const offsets = [1, 2, 3].map((byte) => journal.appendBlob(new Uint8Array([byte])));
+    await journal.settled();
+    expect(asArray(await journal.read(offsets[1] as number, 1))).toEqual([2]);
+    expect(asked).toEqual([1]);
+  });
+
+  // A shared worker's stack ends sooner than node's: spreading the pieces broke there, not here.
+  it("takes an edit of very many stretches", async () => {
+    const journal = new UndoJournal(new MemoryJournalStore());
+    const byte = new Uint8Array(1);
+    for (let index = 0; index < 100_000; index++) journal.appendBlob(byte);
+    expect((await journal.pin())?.length).toBe(100_000 * 45);
+  });
+
+  it("pins the hash at the length it names, whatever is recorded after", async () => {
+    const alone = new UndoJournal(new MemoryJournalStore());
+    alone.appendBlob(new Uint8Array([1, 2, 3]));
+    const expected = await alone.pin();
+
+    const journal = new UndoJournal(new MemoryJournalStore());
+    journal.appendBlob(new Uint8Array([1, 2, 3]));
+    const pinned = journal.pin();
+    journal.appendBlob(new Uint8Array([4]));
+    expect(await pinned).toEqual(expected);
+  });
+
+  it("reads what a failed write left where it was", async () => {
+    const doc = await cleaned();
+    const store = new CountingStore();
+    store.gate = Promise.reject(new Error("full"));
+    store.gate.catch(() => undefined);
+    const journal = new UndoJournal(store);
+    doc.undoHistory.moveJournal(journal);
+    await journal.settled();
+    expect(await journal.pin()).toBeUndefined();
+    await doc.undo();
+    expect(await content(doc)).toEqual(asArray(ORIGINAL));
   });
 });
