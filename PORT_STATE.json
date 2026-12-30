@@ -6,6 +6,6 @@
     "  python3 Skills/port-from-byteripper/scripts/port_report.py --set-base <sha>"
   ],
   "sourceRepo": "https://github.com/maxshevelev/ByteRipper",
-  "baseCommit": "5ea6c17caaa55ebe0ec6e348b88c4d9f65a199f5",
-  "baselineNote": "EC modules: the RAM block is placed by the image's reset code, and an ITE image is told by the fixed bytes of its signature (2026-12-29)"
+  "baseCommit": "433e9958dc73d21b6935a995968c8e614ec19012",
+  "baselineNote": "Glossary: how the Lenovo barrel adapter is explained (2026-12-30)"
 }
