@@ -1,6 +1,6 @@
 # Code Analyses and the Analysis Server
 
-> A code analysis is what Ghidra found in one PEI or DXE module, or in the firmware of an EC controller — its functions, instructions and decompiled C, and the names a review gave them. The analyses are kept on an analysis server, which every PC in a network can connect to.
+> A code analysis is what Ghidra found in one PEI or DXE module, or in the firmware of an EC controller — its functions, instructions and decompiled C, and the names a review gave them. The analyses are kept on an analysis server, shared by every PC connected to it.
 
 @covers settings.code-analysis
 @covers settings.code-analysis.server
@@ -39,7 +39,12 @@ The panel shows the module's bytes, and its header and its pill in the dock carr
 
 ## Where the analyses are kept
 
-The analyses are made and kept on an analysis server: `byteripper-server`, a program running on a machine in the network. Every PC connected to the same server reads the same analyses, so a module reviewed once is available to all of them. The server's address and this PC's token are entered in **Settings ▸ Code Analysis**, as described below.
+The analyses are made and kept on an analysis server. Every PC connected to the same server reads the same analyses, so a module reviewed once is available to all of them. The server is chosen in **Settings ▸ Code Analysis**:
+
+- **ByteRipper server** — the server ByteRipper comes with. It needs only a token, which is made on the server's site, in your account there.
+- **Your own server** — `byteripper-server`, a program running on a machine in your network. It needs its address and a token.
+
+What is shown depends on the token:
 
 - **With a token** — ByteRipper connects to the server and shows its analyses.
 - **Without a token** — only the analyses already read from the server and copied to this PC are shown. A PC that has never been connected to a server has none.
@@ -53,6 +58,16 @@ Two switches at the bottom of **Settings ▸ Code Analysis** change how analyses
 
 ## Connecting to a server
 
+To connect to the ByteRipper server, in **Settings ▸ Code Analysis**:
+
+1. Select **ByteRipper server**.
+2. Click **Get Token…**. The server's site opens in the browser. Sign in, make a token and copy it.
+3. Enter the token and click **Connect**.
+
+Each server keeps its own token on this PC, and the address of your own server is kept too, so switching between the two servers requires nothing to be entered again. An address and a token entered in an earlier version of ByteRipper stay in use as **Your own server**.
+
+## Setting up your own server
+
 The server is set up once, on the machine that runs it, in a terminal:
 
 1. `byteripper-server token add --name admin --rights admin` makes the server's admin token and prints it once. The server keeps only its hash, and it does not start without one.
@@ -63,10 +78,10 @@ Every address the server listens on, its own loopback included, requires a token
 
 On each PC, in **Settings ▸ Code Analysis**:
 
-1. Enter the address as `http://host:port` and the token made for this PC. A name with a dot, such as `server.example.com`, needs `https://`. The token is kept for this address only: after the address is changed, enter a token again.
+1. Select **Your own server** and enter the address as `http://host:port` and the token made for this PC. A name with a dot, such as `server.example.com`, needs `https://`. The token is kept for this address only: after the address is changed, enter a token again.
 2. Click **Connect**.
 
-While a token is kept, the tab shows **Kept on this PC** in place of the token field. **Remove Token…** deletes the token and disconnects from the server; the address and the analyses already copied to this PC stay. To replace a token, remove it and enter the new one.
+While a token is kept, the tab shows **Kept on this PC** in place of the token field. **Remove Token…** deletes the token of the selected server and disconnects from it; the address and the analyses already copied to this PC stay. To replace a token, remove it and enter the new one.
 
 The line below the fields says whether the server is reached. A token the server refuses is reported as that, not as an unreachable server; a refusal names the rights the token lacks. The token is kept on this PC encrypted by the operating system, for the current user only, and is not shown again; where the system offers no encryption, no token can be kept, and the tab says so. When the server cannot be reached, the line says so, and the connection is retried by itself.
 
@@ -76,7 +91,7 @@ While a server is connected, the toolbar shows the state of the server after the
 
 ## The Analysis Server tab
 
-**Window ▸ Analysis Server**, or a click on the server's cloud in the toolbar, opens a tab with the server's catalogue: which boards and firmware the server has reviewed modules of. The top line shows the server's address and whether it is reachable; **Settings…** opens **Settings ▸ Code Analysis**. While the server cannot be reached, the tab shows the reason in place of the catalogue.
+**Window ▸ Analysis Server**, or a click on the server's cloud in the toolbar, opens a tab with the server's catalogue: which boards and firmware the server has reviewed modules of. The top line shows the server and whether it is reachable; **Settings…** opens **Settings ▸ Code Analysis**. While the server cannot be reached, the tab shows the reason in place of the catalogue.
 
 The catalogue is a tree. The top level is the board: by its name, or by the board and the model where firmware for one board differs between models. Under a board are its firmware, named by the version; a firmware whose version is not known is named **BIOS dump** or **EC dump**. The number after a firmware is the number of its modules. **Unknown**, the last node, holds the published modules not yet tied to any board, and is there only while it holds one.
 

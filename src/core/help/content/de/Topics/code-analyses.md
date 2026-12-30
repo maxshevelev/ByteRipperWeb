@@ -1,7 +1,7 @@
-@source-sha b8311ce97b8ebdf00f9b993ca40090c79fd35749e5cfd98899cff56c38e35049
+@source-sha 06d4e2097d294d0f8bf29546dfb6a6881f6137a144590a4f50d93282d4fd8b13
 # Codeanalysen und der Analyseserver
 
-> Eine Codeanalyse ist das, was Ghidra in einem PEI- oder DXE-Modul oder in der Firmware eines EC-Controllers gefunden hat: seine Funktionen, Befehle und den dekompilierten C-Code sowie die Namen, die eine Durchsicht ihnen gegeben hat. Die Analysen liegen auf einem Analyseserver, mit dem sich jeder PC eines Netzwerks verbinden kann.
+> Eine Codeanalyse ist das, was Ghidra in einem PEI- oder DXE-Modul oder in der Firmware eines EC-Controllers gefunden hat: seine Funktionen, Befehle und den dekompilierten C-Code sowie die Namen, die eine Durchsicht ihnen gegeben hat. Die Analysen liegen auf einem Analyseserver, den alle mit ihm verbundenen PCs gemeinsam nutzen.
 
 @covers settings.code-analysis
 @covers settings.code-analysis.server
@@ -39,7 +39,12 @@ Der Bereich zeigt die Bytes des Moduls; Kopfzeile und Reiter im Dock tragen die 
 
 ## Wo die Analysen liegen
 
-Die Analysen entstehen und liegen auf einem Analyseserver: `byteripper-server`, einem Programm auf einem Rechner im Netzwerk. Alle PCs, die mit demselben Server verbunden sind, lesen dieselben Analysen; ein einmal durchgesehenes Modul steht damit allen zur Verfügung. Die Adresse des Servers und das Token dieses PCs werden unter **Einstellungen ▸ Codeanalyse** eingegeben, wie unten beschrieben.
+Die Analysen entstehen und liegen auf einem Analyseserver. Alle PCs, die mit demselben Server verbunden sind, lesen dieselben Analysen; ein einmal durchgesehenes Modul steht damit allen zur Verfügung. Der Server wird unter **Einstellungen ▸ Codeanalyse** gewählt:
+
+- **ByteRipper-Server** — der Server, der in ByteRipper voreingestellt ist. Er benötigt nur ein Token; es wird auf der Website des Servers in Ihrem Konto erstellt.
+- **Eigener Server** — `byteripper-server`, ein Programm auf einem Rechner in Ihrem Netzwerk. Er benötigt seine Adresse und ein Token.
+
+Was gezeigt wird, hängt vom Token ab:
 
 - **Mit Token** — ByteRipper verbindet sich mit dem Server und zeigt dessen Analysen.
 - **Ohne Token** — gezeigt werden nur die bereits vom Server gelesenen und auf diesen PC kopierten Analysen. Ein PC, der noch nie mit einem Server verbunden war, hat keine.
@@ -53,6 +58,16 @@ Zwei Optionen am Ende von **Einstellungen ▸ Codeanalyse** legen fest, wie Anal
 
 ## Verbindung mit einem Server
 
+Verbindung mit dem ByteRipper-Server unter **Einstellungen ▸ Codeanalyse**:
+
+1. **ByteRipper-Server** wählen.
+2. Auf **Token erstellen …** klicken. Die Website des Servers öffnet sich im Browser. Dort anmelden, ein Token erstellen und kopieren.
+3. Das Token eingeben und auf **Verbinden** klicken.
+
+Jeder Server behält auf diesem PC sein eigenes Token, und auch die Adresse des eigenen Servers bleibt gespeichert; beim Wechsel zwischen den beiden Servern ist daher nichts erneut einzugeben. Adresse und Token aus einer früheren Version von ByteRipper werden weiter als **Eigener Server** verwendet.
+
+## Einen eigenen Server einrichten
+
 Der Server wird einmal eingerichtet, in einem Terminal des Rechners, auf dem er läuft:
 
 1. `byteripper-server token add --name admin --rights admin` erzeugt das Admin-Token des Servers und gibt es einmal aus. Der Server speichert nur dessen Hash und startet ohne ein solches Token nicht.
@@ -63,10 +78,10 @@ Jede Adresse, auf der der Server lauscht, verlangt ein Token, die Loopback-Adres
 
 Auf jedem PC unter **Einstellungen ▸ Codeanalyse**:
 
-1. Die Adresse in der Form `http://host:port` und das für diesen PC erstellte Token eingeben. Ein Name mit Punkt, etwa `server.example.com`, erfordert `https://`. Das Token gilt nur für diese Adresse: Nach einer Änderung der Adresse ist es erneut einzugeben.
+1. **Eigener Server** wählen und die Adresse in der Form `http://host:port` und das für diesen PC erstellte Token eingeben. Ein Name mit Punkt, etwa `server.example.com`, erfordert `https://`. Das Token gilt nur für diese Adresse: Nach einer Änderung der Adresse ist es erneut einzugeben.
 2. Auf **Verbinden** klicken.
 
-Solange ein Token gespeichert ist, steht anstelle des Tokenfelds **Auf diesem PC gespeichert**. **Token entfernen …** löscht das Token und trennt die Verbindung zum Server; die Adresse und die bereits auf diesen PC kopierten Analysen bleiben erhalten. Um ein Token zu ersetzen, wird es entfernt und das neue eingegeben.
+Solange ein Token gespeichert ist, steht anstelle des Tokenfelds **Auf diesem PC gespeichert**. **Token entfernen …** löscht das Token des gewählten Servers und trennt die Verbindung zu ihm; die Adresse und die bereits auf diesen PC kopierten Analysen bleiben erhalten. Um ein Token zu ersetzen, wird es entfernt und das neue eingegeben.
 
 Die Zeile unter den Feldern zeigt, ob der Server erreichbar ist. Weist der Server das Token zurück, meldet die Zeile genau das und nicht, der Server sei nicht erreichbar; dabei nennt sie die Rechte, die dem Token fehlen. Das Token wird auf diesem PC vom Betriebssystem verschlüsselt gespeichert, ist nur für den angemeldeten Benutzer lesbar und wird nicht wieder angezeigt. Bietet das System keine Verschlüsselung, lässt sich kein Token speichern; der Reiter weist darauf hin. Ist der Server nicht erreichbar, meldet die Zeile dies, und die Verbindung wird selbsttätig erneut aufgebaut.
 
@@ -76,7 +91,7 @@ Solange ein Server verbunden ist, zeigt die Symbolleiste nach **?** den Zustand 
 
 ## Der Tab „Analyseserver“
 
-**Fenster ▸ Analyseserver** oder ein Klick auf die Wolke des Servers in der Symbolleiste öffnet einen Tab mit dem Katalog des Servers: zu welchen Platinen und Firmware-Images der Server analysierte Module hat. Die obere Zeile zeigt die Adresse des Servers und ob er erreichbar ist; **Einstellungen…** öffnet **Einstellungen ▸ Codeanalyse**. Solange der Server nicht erreichbar ist, zeigt der Tab anstelle des Katalogs den Grund.
+**Fenster ▸ Analyseserver** oder ein Klick auf die Wolke des Servers in der Symbolleiste öffnet einen Tab mit dem Katalog des Servers: zu welchen Platinen und Firmware-Images der Server analysierte Module hat. Die obere Zeile zeigt den Server und ob er erreichbar ist; **Einstellungen…** öffnet **Einstellungen ▸ Codeanalyse**. Solange der Server nicht erreichbar ist, zeigt der Tab anstelle des Katalogs den Grund.
 
 Der Katalog ist ein Baum. Die oberste Ebene bilden die Platinen, mit ihrem Namen oder, wo sich die Firmware einer Platine zwischen den Modellen unterscheidet, mit Platine und Modell. Unter einer Platine stehen ihre Firmware-Images, nach ihrer Version benannt; ein Firmware-Image ohne bekannte Version heißt **BIOS-Dump** oder **EC-Dump**. Die Zahl hinter einem Firmware-Image ist die Anzahl seiner Module. **Unbekannt**, der letzte Knoten, enthält die veröffentlichten Module, die noch keiner Platine zugeordnet sind, und erscheint nur, solange es solche Module gibt.
 

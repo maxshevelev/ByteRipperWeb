@@ -151,6 +151,7 @@ function shell(page = undefined) {
   const analysis = codeAnalysis.register(ipc, () => true, app, {
     safeStorage,
     network: null,
+    byteRipperServer: null,
     log: (line) => logged.push(line),
     transport: async () => {
       throw new Error("Could not connect to the server.");

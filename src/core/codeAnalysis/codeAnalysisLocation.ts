@@ -47,13 +47,13 @@ export type CodeAnalysisState =
 export type CodeAnalysisChoice = "byteripper" | "own";
 
 /**
- * The server ByteRipper comes with. The address goes in here once the public entrance's checks have
- * ended (upstream's `Design/SERVER_ACCOUNTS.md` §9). A token is bound to the address it was entered
- * for, so another address here asks everybody for a token anew.
+ * The server ByteRipper comes with: the public entrance (upstream's `Design/SERVER_ACCOUNTS.md` §9).
+ * A token is bound to the address it was entered for, so another address here asks everybody for a
+ * token anew.
  *
  * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.builtInServer
  */
-export const BUILT_IN_SERVER: string | undefined = undefined;
+export const BUILT_IN_SERVER: string | undefined = "https://bserver.taila1bfc9.ts.net";
 
 /**
  * The server's address and the store last copied, as the shell keeps them in its settings.

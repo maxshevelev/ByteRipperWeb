@@ -740,7 +740,8 @@ function builtShell() {
  * @param options.transport the way to the server; `fetch` by default
  * @param options.ghidraTransport the way to the server's Ghidra role; `options.transport` when
  *   given, else `httpTransport`
- * @param options.byteRipperServer the server ByteRipper comes with; the built client's by default
+ * @param options.byteRipperServer the server ByteRipper comes with, null for none; the built client's by
+ *   default
  * @param options.openSite opens an address in the system's browser
  * @param options.host the built client's module (`codeAnalysisShell`, `TokenNotKept`)
  * @param options.clock the time and a timer; real by default
@@ -772,7 +773,10 @@ function register(ipcMain, fromApp, app, options = {}) {
         ));
   /** Each restore's `ServerSilence`, by the restore (`windows.cjs`, `restoreEpisode`). */
   const silences = new WeakMap();
-  const byteRipperServer = options.byteRipperServer ?? host.BUILT_IN_SERVER;
+  const byteRipperServer =
+    options.byteRipperServer === null
+      ? undefined
+      : (options.byteRipperServer ?? host.BUILT_IN_SERVER);
   shell = host.codeAnalysisShell({
     settings: fileSettings(paths.settingsFile),
     token: safeTokenStore(
@@ -780,7 +784,7 @@ function register(ipcMain, fromApp, app, options = {}) {
       options.safeStorage ?? electron().safeStorage,
       host.TokenNotKept
     ),
-    // The server ByteRipper comes with, once a build has one: its token in a file of its own.
+    // The server ByteRipper comes with: its token in a file of its own.
     byteRipper:
       byteRipperServer === undefined
         ? undefined

@@ -531,6 +531,7 @@ function harness({
   log = () => undefined,
   sweep,
   before,
+  builtInServer = false,
 } = {}) {
   const ipc = new EventEmitter();
   const handlers = new Map();
@@ -548,6 +549,7 @@ function harness({
   const shell = register(ipc, fromApp, app, {
     safeStorage: storage,
     network: null,
+    ...(builtInServer ? {} : { byteRipperServer: null }),
     host,
     log,
     sweep,
@@ -569,6 +571,27 @@ function harness({
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
+
+// @web-only upstream's app has no test of its default address
+test("a new installation offers ByteRipper's server and asks it nothing without a token", async () => {
+  const asked = [];
+  const { app, page, ask } = harness({
+    builtInServer: true,
+    transport: async (request) => {
+      asked.push(request.url);
+      throw new Error("Could not connect to the server.");
+    },
+  });
+  try {
+    const settings = await ask(page("one"), { op: "settings" });
+    assert.equal(settings.offersByteRipper, true);
+    assert.equal(settings.choice, "byteripper");
+    await settle();
+    assert.deepEqual(asked, []);
+  } finally {
+    app.emit("will-quit");
+  }
+});
 
 test("a page asks, connects, and is told the changes; the token never reaches it", async () => {
   const { app, sent, userData, page, ask } = harness();

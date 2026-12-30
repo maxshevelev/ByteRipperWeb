@@ -6,6 +6,6 @@
     "  python3 Skills/port-from-byteripper/scripts/port_report.py --set-base <sha>"
   ],
   "sourceRepo": "https://github.com/maxshevelev/ByteRipper",
-  "baseCommit": "50e6b4aff44276af29ace938a82a1e1d584b5660",
-  "baselineNote": "The settings records of the ENE KB9542 in the Alienware m17 R3 are read from a chip dump (2026-12-30)"
+  "baseCommit": "6d23cb53730a2641c3fc34e39005a626e4e5b759",
+  "baselineNote": "Hosting: the internet has an entrance of its own (2026-12-30)"
 }

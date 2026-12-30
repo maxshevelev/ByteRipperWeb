@@ -195,6 +195,7 @@ function shell(
   const analysis = codeAnalysis.register(ipc, () => true, app, {
     safeStorage,
     network: null,
+    byteRipperServer: null,
     log: (line) => logged.push(line),
     // The store greets, and says nothing of the account's level, as a server before the levels:
     // with no greeting the level is not known, and no kit is offered. It serves nothing else.
