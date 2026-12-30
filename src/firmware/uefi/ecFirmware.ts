@@ -3,10 +3,12 @@ import { ecFirmwareOf, isECImage, pagedECImage } from "@/firmware/ecImage/ecFirm
 import { EC_SLOT_LIMIT } from "@/firmware/ecImage/ecPageCalls";
 import { type ECPart, ECPartKind, ecFirmwareParts, ecPartKind } from "@/firmware/ecImage/ecParts";
 import {
-  type ECRuntimeData,
-  ecAreaName,
-  readECRuntimeData,
-} from "@/firmware/ecRuntimeData/ecRuntimeData";
+  type ECChipData,
+  ecChipData,
+  ecChipDataAreas,
+  ecChipDataStart,
+} from "@/firmware/ecRuntimeData/ecChipData";
+import { ecAreaName } from "@/firmware/ecRuntimeData/ecRuntimeData";
 import type { ImageRange, ImageReader } from "@/firmware/imageReader";
 import { guidEquals } from "@/firmware/uefi/efiGuid";
 import { FlashDeviceMap } from "@/firmware/uefi/flashDeviceMapFormat";
@@ -482,8 +484,23 @@ export function ecParts(parser: Parser, range: ImageRange): UEFINode[] {
   if (firmware === undefined) return [];
   // A chip read whose run-time data this build can read starts that part at its first
   // area, and cuts it into the areas.
-  const runtime = firmware.chipRead ? readECRuntimeData(bytes, firmware.sha256) : undefined;
+  const runtime = ecChipData(bytes, firmware);
   const parts: ECPart[] = ecFirmwareParts(firmware);
+  // An erased area is told too where its place is known: the image's tail is cut there.
+  const tail = parts[parts.length - 1];
+  if (runtime !== undefined && !firmware.chipRead && tail?.kind === ECPartKind.free) {
+    const cut = ecChipDataStart(runtime);
+    const end = ecChipDataAreas(runtime).at(-1)?.end;
+    if (end !== undefined && tail.start <= cut && cut < tail.end) {
+      parts.splice(
+        -1,
+        1,
+        { kind: ECPartKind.free, start: tail.start, end: cut },
+        { kind: ECPartKind.runtimeData, start: cut, end },
+        { kind: ECPartKind.free, start: end, end: tail.end }
+      );
+    }
+  }
   const index = parts.findIndex((part) => part.kind === ECPartKind.runtimeData);
   const old = parts[index];
   if (runtime !== undefined && old !== undefined) {
@@ -491,7 +508,7 @@ export function ecParts(parser: Parser, range: ImageRange): UEFINode[] {
     // would start keeps its bytes.
     const previous = parts[index - 1];
     const floor = previous?.kind === ECPartKind.free ? previous.start : old.start;
-    const start = Math.max(runtime.start, floor);
+    const start = Math.max(ecChipDataStart(runtime), floor);
     parts[index] = { kind: ECPartKind.runtimeData, start, end: old.end };
     if (previous?.kind === ECPartKind.free) {
       parts[index - 1] = { kind: ECPartKind.free, start: previous.start, end: start };
@@ -527,7 +544,7 @@ export function ecParts(parser: Parser, range: ImageRange): UEFINode[] {
  * @upstream Packages/UEFIImage/Sources/UEFIImage/ECFirmware.swift#Parser.runtimeAreas
  */
 function runtimeAreas(
-  runtime: ECRuntimeData,
+  runtime: ECChipData,
   range: { readonly start: number; readonly end: number },
   offset: (value: number) => number
 ): UEFINode[] {
@@ -548,7 +565,7 @@ function runtimeAreas(
       })
     );
   };
-  for (const area of runtime.areas) {
+  for (const area of ecChipDataAreas(runtime)) {
     if (area.start < at) continue;
     free(area.start);
     const body = { start: offset(area.start), end: offset(area.end) };

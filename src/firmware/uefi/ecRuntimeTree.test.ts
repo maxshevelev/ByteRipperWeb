@@ -6,7 +6,7 @@ import {
   ECRuntimeLayout as Layout,
   NM_D711_LOG_PUSH,
 } from "@/firmware/ecRuntimeData/ecRuntimeData";
-import { chipRead, syntheticECImage } from "@/firmware/testing/ecImages";
+import { chipRead, eneImage, syntheticECImage } from "@/firmware/testing/ecImages";
 import { parseUefiImage, type UEFIImage } from "@/firmware/uefi/uefiImage";
 import { nodeRange, type UEFINode } from "@/firmware/uefi/uefiNode";
 
@@ -110,6 +110,49 @@ describe("an EC chip read in the UEFI tree", () => {
       "Auto power-on",
     ]);
     expectNoGap(part);
+  });
+
+  /** An ENE read's run-time part, cut into the records' ring and the host's block. */
+  const expectENEAreas = (image: UEFIImage, erased: boolean) => {
+    const part = runtimePart(image);
+    if (part === undefined) throw new Error("no run-time data in the tree");
+    expect(part.body).toEqual({ start: 0x27000, end: 0x28000 });
+    expect(part.children.map((area) => area.kind)).toEqual(["ecRuntimeArea", "ecRuntimeArea"]);
+    expect(part.children.map((area) => area.subtype)).toEqual([6, 7]);
+    expect(part.children.map(range)).toEqual([
+      [0x27000, 0x27800],
+      [0x27800, 0x28000],
+    ]);
+    expect(part.children.map((area) => area.isErased)).toEqual([erased, erased]);
+  };
+
+  // An erased read has the areas too, its place being known.
+  // @upstream Packages/UEFIImage/Tests/UEFIImageTests/ECRuntimeTreeTests.swift#ECRuntimeTreeTests.testTheRuntimeDataOfAnENEReadIsCutIntoItsAreas
+  for (const [name, erased] of [
+    ["ENE_KB9542_160KB_CRC32_0x8EE06EAC-alienwaredump.bin", false],
+    ["EC_ENE.bin", true],
+  ] as const) {
+    const bytes = chipRead(name);
+    it.skipIf(bytes === undefined)(`cuts ${name} into its areas`, () => {
+      expectENEAreas(parseUefiImage(sourceOver(bytes as Uint8Array)), erased);
+    });
+  }
+
+  // @web-only the same over made reads, which every run has
+  it("cuts a made ENE read into its areas, erased or written", () => {
+    for (const erased of [true, false]) {
+      const bytes = eneImage(0x28000, "FDQ51");
+      if (!erased) bytes.fill(0, 0x27000);
+      const image = parseUefiImage(sourceOver(bytes));
+      expectENEAreas(image, erased);
+      const parts = nodes(image, (node) => node.kind === "ecImagePart" && node.id.length === 2);
+      let at = 0;
+      for (const part of parts) {
+        expect(part.body.start).toBe(at);
+        at = part.body.end;
+      }
+      expect(at).toBe(0x28000);
+    }
   });
 
   // A BIOS copy — the same image with its run-time areas erased — has no run-time data.

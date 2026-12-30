@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ContentStore } from "@/core/codeAnalysis/contentStore";
+import { ContentStore } from "@/core/codeAnalysis/contentStore";
 import { DescriptionSections } from "@/core/codeAnalysis/descriptionSections";
 import { DescriptionTexts } from "@/core/codeAnalysis/descriptionTexts";
 import { SHA256Digest } from "@/core/codeAnalysis/models";
@@ -132,6 +132,41 @@ describe("a copy's translations", () => {
       const copy = await mirror.connect();
       expect((await copy.confirmedTranslations(MODULE)).has("ru")).toBe(has);
     }
+  });
+
+  // An answer that was on its way while its translation was taken from the readers, or another
+  // confirmed, is not shown; one newer than the list is.
+  // @upstream Packages/CodeAnalysis/Tests/CodeAnalysisTests/StoredTranslationsTests.swift#StoredTranslationsTests.testALateAnswerIsNotShown
+  it("does not show a late answer", async () => {
+    const [before, after] = [served("# Fan\n\nСтарый.\n"), served("# Fan\n\nНовый.\n")];
+    const none: ServedTranslations = { module: MODULE, languages: new Map() };
+    const files = new MemoryStoreFiles();
+    for (const [index, now] of [none, after, before].entries()) {
+      const copy = await ContentStore.open(files, `/late${index}`, { create: true });
+      await copy.mirrorTranslations({ modules: [before] });
+      let asked = 0;
+      copy.partSource = {
+        root: async () => undefined,
+        files: async () => new Map(),
+        translations: async () => {
+          if (asked++ > 0) return now;
+          await copy.mirrorTranslations({ modules: now === none ? [] : [now] });
+          return before;
+        },
+      };
+      expect((await copy.confirmedTranslations(MODULE)).get("ru")?.textDigest.hex).toBe(
+        now.languages.get("ru")?.textDigest.hex
+      );
+    }
+    // The list is the one behind.
+    const copy = await ContentStore.open(files, "/behind", { create: true });
+    await copy.mirrorTranslations({ modules: [before] });
+    copy.partSource = {
+      root: async () => undefined,
+      files: async () => new Map(),
+      translations: async () => after,
+    };
+    expect(await copy.confirmedTranslations(MODULE)).toEqual(after.languages);
   });
 
   // @web-only what upstream's `confirmedTranslations` refuses, tried on it

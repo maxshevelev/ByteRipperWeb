@@ -16,7 +16,7 @@ import type { AnalysisManifest, SHA256Digest } from "@/core/codeAnalysis/models"
 import { ModuleRecords } from "@/core/codeAnalysis/moduleRecords";
 import { L } from "@/core/localization/localization";
 import type { CodeScreenState } from "@/core/workspace/workspace";
-import { ECRuntimeLayout } from "@/firmware/ecRuntimeData/ecRuntimeData";
+import { EC_LONGEST_READ } from "@/firmware/ecRuntimeData/ecChipData";
 import { allAnnotations } from "@/state/agent/agentAnnotationStore";
 import { revealAnnotationCards } from "@/state/agent/annotationWindows";
 import {
@@ -714,7 +714,7 @@ export async function chipReadAfterModule(
   if (origin === undefined || parent === undefined) return undefined;
   const start = origin.sourceRange[0];
   if (start >= parent.size) return undefined;
-  const length = Math.min(ECRuntimeLayout.chipSize, parent.size - start);
+  const length = Math.min(EC_LONGEST_READ, parent.size - start);
   try {
     return await parent.read(start, length);
   } catch {

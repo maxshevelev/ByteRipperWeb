@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ecFirmwareOf } from "@/firmware/ecImage/ecFirmware";
+import { readECChipData } from "@/firmware/ecRuntimeData/ecChipData";
 import { LEGION_NM_D562, LEGION_NM_D711 } from "@/firmware/ecRuntimeData/ecEventTable";
 import {
   ECAreaKind,
@@ -17,7 +18,6 @@ import {
   ECRuntimeLayout as Layout,
   NM_D711_LOG_PUSH,
   readECRuntimeData,
-  readECRuntimeDataSlice,
 } from "@/firmware/ecRuntimeData/ecRuntimeData";
 import { ecRuntimeReport } from "@/firmware/ecRuntimeData/ecRuntimeReport";
 import { chipRead } from "@/firmware/testing/ecImages";
@@ -461,8 +461,8 @@ describe("the chip reads at hand", () => {
   it.skipIf(d562 === undefined)("reads a slice only as a chip read of its module", () => {
     const data = d562 as Uint8Array;
     const retries = (slice: Uint8Array, module: string) => {
-      const found = readECRuntimeDataSlice(slice, module);
-      return found === undefined ? undefined : ecBootRetries(found);
+      const found = readECChipData(slice, module);
+      return found?.kind === "ite" ? ecBootRetries(found.runtime) : undefined;
     };
     expect(retries(data, LEGION_NM_D562)).toBe(3);
     // A dump going on.
@@ -470,15 +470,15 @@ describe("the chip reads at hand", () => {
     longer.set(data);
     expect(retries(longer, LEGION_NM_D562)).toBe(3);
     // Another module.
-    expect(readECRuntimeDataSlice(data, "0".repeat(64))).toBeUndefined();
+    expect(readECChipData(data, "0".repeat(64))).toBeUndefined();
     // A BIOS copy.
     const copy = data.slice();
     copy.fill(0xff, 0x2a000, 0x30000);
-    expect(readECRuntimeDataSlice(copy, LEGION_NM_D562)).toBeUndefined();
+    expect(readECChipData(copy, LEGION_NM_D562)).toBeUndefined();
     // A copy inside a whole SPI dump: past its erased areas lies what follows it in the SPI,
     // not FF.
     copy.fill(0x5a, 0x2c000, 0x30000);
-    expect(readECRuntimeDataSlice(copy, LEGION_NM_D562)).toBeUndefined();
+    expect(readECChipData(copy, LEGION_NM_D562)).toBeUndefined();
   });
 
   // Both NM-D711 builds are known, and both hold the log routine that tells an unknown build;

@@ -8,7 +8,6 @@ import { CodeAddress } from "@/core/codeAnalysis/codeArtifact";
 import type { ECRegisterPin } from "@/core/codeAnalysis/ecRegisterRegistry";
 import { ModuleRecords, type RecordRow, RecordValue } from "@/core/codeAnalysis/moduleRecords";
 import { currentLanguage, L } from "@/core/localization/localization";
-import { ECRuntimeLayout } from "@/firmware/ecRuntimeData/ecRuntimeData";
 import type { ECRuntimeReport, ECRuntimeValue } from "@/firmware/ecRuntimeData/ecRuntimeReport";
 import type { DetailTable, DetailTableLink } from "@/tools/toolDetail";
 import { ecRuntimeLogTable } from "@/tools/uefi/uefiECRuntimeTables";
@@ -360,7 +359,7 @@ export class CodeRecordSectionState {
     if (this.record?.id !== "eflash_area" || runtime === undefined || address === undefined) {
       return undefined;
     }
-    if (address === ECRuntimeLayout.eventLog) {
+    if (address === runtime.eventLog) {
       return {
         contents: L(
           "%1$@ of %2$@ records written",
@@ -370,7 +369,7 @@ export class CodeRecordSectionState {
         value: undefined,
       };
     }
-    const value = runtime.values.find((each) => each.address === address);
+    const value = runtime.values.find((each) => each.row === address);
     return value === undefined ? undefined : { contents: value.contents, value };
   }
 

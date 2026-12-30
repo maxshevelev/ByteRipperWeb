@@ -37,6 +37,13 @@ export interface ECRuntimeValue {
   readonly meaning: string;
   /** @upstream Packages/ECRuntimeData/Sources/ECRuntimeData/ECRuntimeReport.swift#ECRuntimeReport.Value.explanation */
   readonly explanation: readonly string[];
+  /**
+   * The address a review's flash area row has for it: not `address` for a firmware whose code
+   * sees the flash through a window.
+   *
+   * @upstream Packages/ECRuntimeData/Sources/ECRuntimeData/ECRuntimeReport.swift#ECRuntimeReport.Value.row
+   */
+  readonly row: number;
 }
 
 /** @upstream Packages/ECRuntimeData/Sources/ECRuntimeData/ECRuntimeReport.swift#ECRuntimeReport.Event */
@@ -75,6 +82,18 @@ export interface ECRuntimeReport {
   /** @upstream Packages/ECRuntimeData/Sources/ECRuntimeData/ECRuntimeReport.swift#ECRuntimeReport.events */
   readonly events: readonly ECRuntimeReportEvent[];
   /**
+   * What the values as a whole say, under their table.
+   *
+   * @upstream Packages/ECRuntimeData/Sources/ECRuntimeData/ECRuntimeReport.swift#ECRuntimeReport.note
+   */
+  readonly note: string | undefined;
+  /**
+   * The flash address of the event log; undefined for a firmware that keeps none.
+   *
+   * @upstream Packages/ECRuntimeData/Sources/ECRuntimeData/ECRuntimeReport.swift#ECRuntimeReport.eventLog
+   */
+  readonly eventLog: number | undefined;
+  /**
    * What the log as a whole says: how full it is, and what is wrong.
    *
    * @upstream Packages/ECRuntimeData/Sources/ECRuntimeData/ECRuntimeReport.swift#ECRuntimeReport.eventLogNote
@@ -109,7 +128,7 @@ export function ecRuntimeReport(
   language: AppLanguage
 ): ECRuntimeReport {
   const Layout = ECRuntimeLayout;
-  const values: ECRuntimeValue[] = [];
+  const values: Omit<ECRuntimeValue, "row">[] = [];
   const erased = (value: number) => (value === 0xff ? ` ${LIn("(erased)", language)}` : "");
   const address = (value: number) => `${LIn("Address", language)}: ${hexText(value)}`;
 
@@ -347,5 +366,13 @@ export function ecRuntimeReport(
       )
     );
   }
-  return { values, events, eventLogNote: notes.join(". "), recordsWritten, logRecords };
+  return {
+    values: values.map((value) => ({ ...value, row: value.address })),
+    note: undefined,
+    eventLog: Layout.eventLog,
+    events,
+    eventLogNote: notes.join(". "),
+    recordsWritten,
+    logRecords,
+  };
 }

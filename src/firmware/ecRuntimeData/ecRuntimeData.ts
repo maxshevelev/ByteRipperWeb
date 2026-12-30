@@ -1,6 +1,5 @@
 import { LocalizedText } from "@/core/localization/localization";
 import { ITE_NDS32 } from "@/firmware/ecImage/ecChipFamily";
-import { ecFirmwareOf } from "@/firmware/ecImage/ecFirmware";
 import {
   type ECEventMeaning,
   ecEventTable,
@@ -69,6 +68,10 @@ export const ECAreaKind = {
   eventLog: 3,
   autoPowerOn: 4,
   bootWatchdog: 5,
+  /** ENE: the ring of settings records (`ENESettings`). */
+  settingsRecords: 6,
+  /** ENE: the computer's own data, never decoded. */
+  hostData: 7,
   /** Written bytes outside every known area. */
   unknown: 0xff,
 } as const;
@@ -92,6 +95,10 @@ export function ecAreaName(kind: ECAreaKind): LocalizedText {
       return LocalizedText.of("Auto power-on");
     case ECAreaKind.bootWatchdog:
       return LocalizedText.of("Boot watchdog");
+    case ECAreaKind.settingsRecords:
+      return LocalizedText.of("Settings records");
+    case ECAreaKind.hostData:
+      return LocalizedText.of("Host data block");
     case ECAreaKind.unknown:
       return LocalizedText.of("Unknown data");
   }
@@ -402,30 +409,6 @@ function containsBytes(bytes: Uint8Array, pattern: readonly number[]): boolean {
     if (pattern.every((byte, index) => bytes[at + index] === byte)) return true;
   }
   return false;
-}
-
-/**
- * The run-time data of `slice` when it is an EC image read off its chip — the image,
- * then its run-time data — and of firmware `module` (its SHA-256); nothing for anything
- * else: a BIOS copy, another module, another firmware, bytes past the chip that are not
- * this layout.
- *
- * @upstream Packages/ECRuntimeData/Sources/ECRuntimeData/ECRuntimeData.swift#ECRuntimeData.read
- */
-export function readECRuntimeDataSlice(
-  slice: Uint8Array,
-  module: string
-): ECRuntimeData | undefined {
-  const chip = slice.subarray(0, ECRuntimeLayout.chipSize);
-  const firmware = ecFirmwareOf(chip);
-  if (
-    firmware === undefined ||
-    !firmware.chipRead ||
-    firmware.sha256.toLowerCase() !== module.toLowerCase()
-  ) {
-    return undefined;
-  }
-  return readECRuntimeData(chip, firmware.sha256);
 }
 
 const recordAt = (bytes: Uint8Array, at: number): number[] =>

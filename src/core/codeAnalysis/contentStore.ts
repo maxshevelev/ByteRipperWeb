@@ -819,9 +819,14 @@ export class ContentStore {
     ) {
       throw new CodeAnalysisError({ kind: "objectCorrupt", text: module.hex });
     }
-    // The list may have moved on while the text was asked for: only what it names now is kept.
-    if (ServedTranslations.sameTexts(await this.listedTranslations(module), fetched.languages)) {
+    // The list may have moved on while the text was asked for: only what it names now is kept, and
+    // an answer from before is not shown: what it holds may have been taken from the readers since.
+    // Where the list stands as it was, the answer is the newer of the two.
+    const now = (await this.listedTranslations(module)) ?? new Map();
+    if (ServedTranslations.sameTexts(now, fetched.languages)) {
       await this.atomicWrite(ContentStore.encode(ServedTranslations.encode(fetched)), path);
+    } else if (!ServedTranslations.sameTexts(now, listed)) {
+      return this.confirmedTranslations(module, asking);
     }
     return fetched.languages;
   }

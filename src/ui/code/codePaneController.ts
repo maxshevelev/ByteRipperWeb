@@ -56,11 +56,10 @@ import type { AppLanguage } from "@/core/localization/appLanguage";
 import { currentLanguage, L } from "@/core/localization/localization";
 import type { CodeScreenSearch, CodeScreenState } from "@/core/workspace/workspace";
 import {
-  type ECRuntimeData,
-  ecHasStarted,
-  readECRuntimeDataSlice,
-} from "@/firmware/ecRuntimeData/ecRuntimeData";
-import { ecRuntimeReport } from "@/firmware/ecRuntimeData/ecRuntimeReport";
+  type ECChipData,
+  ecChipDataReport,
+  readECChipData,
+} from "@/firmware/ecRuntimeData/ecChipData";
 import { mostRecentCodeQuery, recordCodeQuery } from "@/state/codeFindHistory";
 import type { CodeIndexSource } from "@/tools/codeAnalysisSource";
 import { CodeReadinessDisplay } from "@/tools/codeReadinessDisplay";
@@ -1940,24 +1939,22 @@ export class CodePaneController {
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.chipReadRuntime
    */
-  chipReadRuntime: ECRuntimeData | undefined;
+  chipReadRuntime: ECChipData | undefined;
 
   /**
    * Takes the bytes the module stands at the start of in the dump it was opened from: when they
    * are a chip read of this module whose run-time data this build can read, the Data tab shows
    * the values after the rows' keys, and in the details what they mean, as the UEFI tree does.
-   * Anything else — another firmware, a BIOS copy — shows nothing more.
+   * Anything else, another firmware or a copy without the data area, shows nothing more.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView+Records.swift#CodePaneView.setChipRead
    */
   // help: panel.uefi.ec-runtime-data
   setChipRead(bytes: Uint8Array): void {
-    const runtime = readECRuntimeDataSlice(bytes, this.manifest.module.sha256.hex);
+    const runtime = readECChipData(bytes, this.manifest.module.sha256.hex);
     this.chipReadRuntime = runtime;
     this.recordPanel.setRuntime(
-      runtime === undefined
-        ? undefined
-        : ecRuntimeReport(runtime, ecHasStarted(bytes), currentLanguage())
+      runtime === undefined ? undefined : ecChipDataReport(runtime, bytes, currentLanguage())
     );
   }
 

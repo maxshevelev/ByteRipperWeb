@@ -2,35 +2,27 @@ import type { AppLanguage } from "@/core/localization/appLanguage";
 import { currentLanguage, LIn } from "@/core/localization/localization";
 import { ecFirmwareOf } from "@/firmware/ecImage/ecFirmware";
 import { ECPartKind } from "@/firmware/ecImage/ecParts";
-import {
-  ECAreaKind,
-  type ECRuntimeData,
-  ECRuntimeLayout,
-  ecAreaKind,
-  ecAreaName,
-  ecHasStarted,
-  readECRuntimeData,
-} from "@/firmware/ecRuntimeData/ecRuntimeData";
-import { type ECRuntimeReport, ecRuntimeReport } from "@/firmware/ecRuntimeData/ecRuntimeReport";
+import { ecChipData, ecChipDataReport } from "@/firmware/ecRuntimeData/ecChipData";
+import { ECAreaKind, ecAreaKind, ecAreaName } from "@/firmware/ecRuntimeData/ecRuntimeData";
+import type { ECRuntimeReport } from "@/firmware/ecRuntimeData/ecRuntimeReport";
 import type { ImageReader } from "@/firmware/imageReader";
 import type { UEFIImage } from "@/firmware/uefi/uefiImage";
 import type { UEFINode } from "@/firmware/uefi/uefiNode";
 import type { DetailTable, DetailTableLink } from "@/tools/toolDetail";
 
 /**
- * An EC chip read's run-time data as the detail shows it, read by the built-in parser
- * (`ECRuntimeData`) with no analysis: a table of the values — whether the EC has
- * started, the board, the boot-retry counter, the host flag, the auto power-on — and
- * the event log as a table of its own, a row per written record, oldest first. Each
+ * An EC chip read's run-time data as the detail shows it, read by the built-in parsers
+ * (`ecChipData`) with no analysis: a table of the values and, for a firmware that keeps
+ * one, the event log as a table of its own, a row per written record, oldest first. Each
  * row's (i) says what the value means in full.
  *
  * The tables for the run-time data, or for one area of it when `only` names it — the
  * stretch of unknown data at `at` (its offset in the chip read), when there are
- * several; `started` is what the image's own byte says.
+ * several.
  *
  * @upstream Packages/ECRuntimeTables/Sources/ECRuntimeTables/ECRuntimeTables.swift#ECRuntimeTables
  * With a published review of the module, each row's (i) also lists the code that writes and
- * reads the area (`links`, by the area's address). Every row says which area it is
+ * reads the area (`links`, by the address of the review's row). Every row says which area it is
  * (`linkAddresses`), so that links read later can be put on the tables the worker laid out
  * (`withECRuntimeLinks`).
  *
@@ -38,14 +30,12 @@ import type { DetailTable, DetailTableLink } from "@/tools/toolDetail";
  */
 // help: panel.uefi.ec-runtime-data
 export function ecRuntimeTables(
-  runtime: ECRuntimeData,
-  started: boolean | undefined,
+  report: ECRuntimeReport,
   language: AppLanguage,
   only?: ECAreaKind | undefined,
   at?: number | undefined,
   links: ReadonlyMap<number, readonly DetailTableLink[]> = new Map()
 ): DetailTable[] {
-  const report = ecRuntimeReport(runtime, only === undefined ? started : undefined, language);
   const values = report.values.filter(
     (value) =>
       only === undefined ||
@@ -64,22 +54,26 @@ export function ecRuntimeTables(
         { text: value.meaning, tone: "quiet" },
       ]),
       linkColumn: -1,
+      ...(report.note !== undefined && (only === undefined || only === ECAreaKind.settingsRecords)
+        ? { note: report.note }
+        : {}),
       rowInfo: values.map((value) => ({
         identifier: value.name,
         text: value.explanation.join("\n\n"),
         buttonName: LIn("What the value means", language),
-        links: value.kind === ECAreaKind.unknown ? [] : (links.get(value.address) ?? []),
+        links: value.kind === ECAreaKind.unknown ? [] : (links.get(value.row) ?? []),
       })),
       infoColumn: 0,
       wrapColumn: 2,
       linkAddresses: values.map((value) =>
-        value.kind === ECAreaKind.unknown ? undefined : value.address
+        value.kind === ECAreaKind.unknown ? undefined : value.row
       ),
     });
   }
-  if (only === undefined || only === ECAreaKind.eventLog) {
-    const log = ecRuntimeLogTable(report, links.get(ECRuntimeLayout.eventLog) ?? [], language);
-    tables.push({ ...log, linkAddresses: log.rows.map(() => ECRuntimeLayout.eventLog) });
+  const eventLog = report.eventLog;
+  if (eventLog !== undefined && (only === undefined || only === ECAreaKind.eventLog)) {
+    const log = ecRuntimeLogTable(report, links.get(eventLog) ?? [], language);
+    tables.push({ ...log, linkAddresses: log.rows.map(() => eventLog) });
   }
   return tables;
 }
@@ -123,7 +117,7 @@ export function ecRuntimeLogTable(
   language: AppLanguage
 ): DetailTable {
   // @upstream Packages/ECRuntimeTables/Sources/ECRuntimeTables/ECRuntimeTables.swift#ECRuntimeTables.hex
-  const eventLog = `0x${ECRuntimeLayout.eventLog.toString(16).toUpperCase()}`;
+  const eventLog = `0x${(report.eventLog ?? 0).toString(16).toUpperCase()}`;
   return {
     title: `${ecAreaName(ECAreaKind.eventLog).textIn(language)} · ${eventLog}`,
     symbol: "list.number",
@@ -151,8 +145,8 @@ export function ecRuntimeLogTable(
 
 /**
  * The run-time data tables for the run-time data part of an EC chip read, or for one of
- * its areas, read by the built-in parser (`ECRuntimeData`) for the boards whose layout
- * it knows. Nothing for any other node, and nothing for a chip read the parser does not
+ * its areas, read by the built-in parsers (`ecChipData`) for the boards whose layout
+ * they know. Nothing for any other node, and nothing for a chip read they do not
  * know.
  *
  * @upstream Modules/UEFITool/Sources/UEFIToolUI/UEFIToolModule.swift#UEFIToolSession.ecRuntimeTables
@@ -176,9 +170,14 @@ export function ecRuntimeTablesFor(
   if (bytes === undefined) return [];
   const firmware = ecFirmwareOf(bytes);
   if (firmware === undefined) return [];
-  const runtime = readECRuntimeData(bytes, firmware.sha256);
+  const runtime = ecChipData(bytes, firmware);
   if (runtime === undefined) return [];
   const only = isPart ? undefined : ecAreaKind(node.subtype);
   const at = isPart ? undefined : node.body.start - block.body.start;
-  return ecRuntimeTables(runtime, ecHasStarted(bytes), currentLanguage(), only, at);
+  return ecRuntimeTables(
+    ecChipDataReport(runtime, bytes, currentLanguage()),
+    currentLanguage(),
+    only,
+    at
+  );
 }

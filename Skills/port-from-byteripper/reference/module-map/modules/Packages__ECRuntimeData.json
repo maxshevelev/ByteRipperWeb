@@ -6,7 +6,8 @@
   ],
   "status": "ported",
   "note": [
-    "What an EC wrote in its own flash, read from a chip read with no analysis (upstream 03870f1b): the run-time data of the Lenovo Legion NM-D562, NM-D563 and NM-D711 firmwares, the board told by the module's SHA-256 or, for a build no review has seen, by NM-D711's event-log routine in its code; the event codes' meanings per board; and the report the UEFI detail draws. The report takes the language as upstream's does and says its words through LIn, so a test asks for English whatever the app speaks. Every one of upstream's tests; the real chip reads come from the folder EC_CHIP_READS names and skip without it."
+    "What an EC wrote in its own flash, read from a chip read with no analysis (upstream 03870f1b): the run-time data of the Lenovo Legion NM-D562, NM-D563 and NM-D711 firmwares, the board told by the module's SHA-256 or, for a build no review has seen, by NM-D711's event-log routine in its code; the event codes' meanings per board; and the report the UEFI detail draws. The report takes the language as upstream's does and says its words through LIn, so a test asks for English whatever the app speaks. Every one of upstream's tests; the real chip reads come from the folder EC_CHIP_READS names and skip without it.",
+    "The settings ring of the ENE KB9542 firmware FDQ51 (upstream 50e6b4af), through one way in for both makers (ecChipData.ts). Its host data block holds the computer's identifiers and is never decoded. The three real reads upstream tests on are not at hand here: made images stand in."
   ],
   "files": {
     "Packages/ECRuntimeData/Sources/ECRuntimeData/ECEventTable.swift": "src/firmware/ecRuntimeData/ecEventTable.ts",
@@ -15,10 +16,16 @@
     "Packages/ECRuntimeData/Tests/ECRuntimeDataTests/ECRuntimeDataTests.swift": [
       "src/firmware/ecRuntimeData/ecRuntimeData.test.ts",
       "src/firmware/testing/ecImages.ts"
-    ]
+    ],
+    "Sources/ECRuntimeData/ECChipData.swift": "src/firmware/ecRuntimeData/ecChipData.ts",
+    "Sources/ECRuntimeData/ENESettings.swift": "src/firmware/ecRuntimeData/eneSettings.ts",
+    "Sources/ECRuntimeData/ENESettingsReport.swift": "src/firmware/ecRuntimeData/eneSettingsReport.ts",
+    "Tests/ECRuntimeDataTests/ENESettingsTests.swift": "src/firmware/ecRuntimeData/eneSettings.test.ts"
   },
   "unported": {
     "Packages/ECRuntimeData/Tests/ECRuntimeDataTests/ECRuntimeDataTests.swift#ECRuntimeDataTests.Layout": "n/a — test scaffolding: an import alias here",
-    "Packages/ECRuntimeData/Tests/ECRuntimeDataTests/ECRuntimeDataTests.swift#ECRuntimeDataTests.d562": "n/a — test scaffolding: the constant is imported"
+    "Packages/ECRuntimeData/Tests/ECRuntimeDataTests/ECRuntimeDataTests.swift#ECRuntimeDataTests.d562": "n/a — test scaffolding: the constant is imported",
+    "Packages/ECRuntimeData/Sources/ECRuntimeData/ECRuntimeReport.swift#ECRuntimeReport.Value.init": "n/a — an object literal here; the row is the address where the report is returned",
+    "Packages/ECRuntimeData/Tests/ECRuntimeDataTests/ENESettingsTests.swift#ENESettingsTests.Layout": "n/a — test scaffolding: an import alias here"
   }
 }
