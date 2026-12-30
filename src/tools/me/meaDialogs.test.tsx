@@ -2,17 +2,16 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { sourceOver } from "@/firmware/byteSource";
 import { ImageReader } from "@/firmware/imageReader";
+import {
+  type CleanedConfiguration,
+  KEPT_CONFIGURATION,
+} from "@/firmware/me/cleaning/meRegionCleaner";
 import { descriptor as descriptorBytes } from "@/firmware/testing/testImage";
 import { readDescriptorInfo } from "@/firmware/uefi/descriptorInfo";
-import {
-  type CleaningDialogState,
-  cleaningStepMarks,
-  cleanWords,
-  MeaCleaningDialog,
-  unlockWords,
-} from "@/tools/me/MeaCleaningDialog";
+import { type CleaningDialogState, MeaCleaningDialog } from "@/tools/me/MeaCleaningDialog";
+import { MeaCleaningSheet } from "@/tools/me/MeaCleaningSheet";
 import { MeaUnlockedDialog } from "@/tools/me/MeaUnlockedDialog";
-import { cleaningSteps } from "@/tools/me/meaCleaning";
+import { MEACleaningWizard } from "@/tools/me/meaCleaningWizard";
 import { ConfigurationView, configurationTopHidden } from "@/tools/me/meTool";
 
 const NOTHING = () => {};
@@ -54,52 +53,71 @@ describe("the dialog after Unlock FD", () => {
   });
 });
 
-// @web-only upstream's tests leave the steps without a case of their own
-describe("the steps of Clear ME's dialog", () => {
-  const steps = cleaningSteps(14);
-  const marks = (state: CleaningDialogState) =>
-    cleaningStepMarks(steps, state).map(({ mark }) => mark);
+describe("the dialog of Unlock FD", () => {
+  const shown = (state: CleaningDialogState) =>
+    renderToStaticMarkup(<MeaCleaningDialog state={state} onAnswer={NOTHING} />);
 
-  it("stand as far as the work has come", () => {
-    expect(marks({ kind: "working", step: "checking" })).toEqual([
+  // @web-only the default button is marked by its look; an `NSAlert` marks its first by itself
+  it("asks with its action as the default button, and only closes on a refusal", () => {
+    const asked = shown({ kind: "asking", lines: [{ text: "Why", isWarning: true }] });
+    expect(asked).toMatch(/is-default">Unlock FD</);
+    expect(asked).toContain("Why");
+    const refused = shown({ kind: "refused", reason: "Why" });
+    expect(refused).toContain("The flash descriptor was not changed");
+    expect(refused).not.toContain("is-default");
+  });
+});
+
+describe("the dialog of Clear ME", () => {
+  const plan = (configuration: Partial<CleanedConfiguration>) => ({
+    plan: {
+      writes: [],
+      over: {} as never,
+      outcome: {
+        major: 12,
+        areas: ["MFS"],
+        configuration: { ...KEPT_CONFIGURATION, ...configuration },
+      },
+    },
+  });
+  const shown = (wizard: MEACleaningWizard) =>
+    renderToStaticMarkup(
+      <MeaCleaningSheet wizard={wizard} onChange={NOTHING} onChooseFile={NOTHING} onEnd={NOTHING} />
+    );
+  const buttons = (html: string) =>
+    [...html.matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map((one) => one[1]);
+  const begun = new MEACleaningWizard(12, "unknown");
+
+  // @upstream ByteRipperTests/MEAToolFlowTests.swift#MEAToolFlowTests.testTheCleaningSheetStaysOnTheScreen
+  // @upstream-differs staying on the screen is the stylesheet's; here, what each page shows
+  it("shows the steps, then the pages, each with its buttons", () => {
+    const working = shown(begun.show("checking"));
+    expect([...working.matchAll(/data-mark="(\w+)"/g)].map((one) => one[1])).toEqual([
       "done",
       "running",
-      "later",
-      "later",
-      "later",
+      "waiting",
+      "waiting",
+      "waiting",
     ]);
-    expect(marks({ kind: "asking", lines: [] })).toEqual(Array(5).fill("done"));
-    expect(marks({ kind: "refused", reason: "", step: "checking" })).toEqual([
-      "done",
-      "failed",
-      "later",
-      "later",
-      "later",
-    ]);
-    expect(marks({ kind: "refused", reason: "" })[0]).toBe("failed");
+    expect(working).toMatch(/is-default" disabled="">Clear ME</);
+
+    const ready = begun.finish(plan({ isOEMRebuilt: true, unread: ["home/a/x"] }), "12.0.39.1431");
+    expect(buttons(shown(ready))).toEqual(["Cancel", "Next"]);
+    const settings = ready.goOn();
+    const html = shown(settings);
+    expect(buttons(html)).toEqual(["Choose File…", "Cancel", "Back", "Next"]);
+    expect(html).toMatch(/disabled="">Next</);
+    expect(html.match(/type="radio"/g)).toHaveLength(2);
+    expect(html).toMatch(/aria-current="step">2\. OEM settings</);
+    const last = shown(settings.choose("asIs").goOn());
+    expect(buttons(last)).toEqual(["Cancel", "Back", "Clear ME"]);
+    expect(last).toMatch(/is-default">Clear ME</);
   });
 
-  it("stay over the question and the refusal, a line between them", () => {
-    const shown = (state: CleaningDialogState, unlocks = false) =>
-      renderToStaticMarkup(
-        <MeaCleaningDialog
-          words={unlocks ? unlockWords() : cleanWords()}
-          {...(unlocks ? {} : { steps })}
-          state={state}
-          onAnswer={NOTHING}
-        />
-      );
-    const line = /data-mark.*<hr[^>]*>.*Why/s;
-    expect(shown({ kind: "asking", lines: [{ text: "Why", isWarning: false }] })).toMatch(line);
-    expect(shown({ kind: "refused", reason: "Why", step: "checking" })).toMatch(line);
-    expect(shown({ kind: "working", step: "checking" })).not.toContain("<hr");
-    // @web-only the default button is marked by its look; an `NSAlert` marks its first by itself
-    for (const unlocks of [false, true]) {
-      const asked = shown({ kind: "asking", lines: [] }, unlocks);
-      expect(asked).toMatch(/is-default">(Clear ME|Unlock FD)</);
-    }
-    // Unlock FD has no steps, and nothing to part from them.
-    expect(shown({ kind: "refused", reason: "Why" }, true)).not.toContain("<hr");
+  it("has nothing to press but Close on a refusal", () => {
+    expect(buttons(shown(begun.finish({ refusal: { kind: "damagedEFS" } }, "")))).toEqual([
+      "Close",
+    ]);
   });
 });
 

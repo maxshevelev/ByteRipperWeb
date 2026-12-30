@@ -1,12 +1,8 @@
 import type { Json } from "@/core/agent/json";
 import { L } from "@/core/localization/localization";
-import {
-  type CleaningOutcome,
-  type CleaningStage,
-  cleanedVersion,
-  isUnproven,
-} from "@/firmware/me/cleaning/meRegionCleaner";
-import type { CleaningRefusal } from "@/firmware/me/cleaning/refusal";
+import type { CleaningOutcome, CleaningStage } from "@/firmware/me/cleaning/meRegionCleaner";
+import type { Unfit } from "@/firmware/me/cleaning/oemSettingsSource";
+import type { CleaningRefusal, RefusalCause } from "@/firmware/me/cleaning/refusal";
 import type { ManufacturingState } from "@/firmware/me/models/manufacturingFacts";
 
 /**
@@ -68,7 +64,7 @@ export const cleaningSteps = (major: number): readonly CleaningStep[] => [
 ];
 
 /**
- * One line of the question asked before anything is written.
+ * One line of the question Unlock FD asks.
  *
  * @upstream Modules/MEATool/Sources/MEATool/MEACleaning.swift#MEACleaning.Line
  * @upstream Modules/MEATool/Sources/MEATool/MEACleaning.swift#MEACleaning.Line.text
@@ -79,115 +75,250 @@ export interface CleaningLine {
   readonly isWarning: boolean;
 }
 
-/** @upstream Modules/MEATool/Sources/MEATool/MEACleaning.swift#MEACleaning.confirmation */
-export function cleaningConfirmation(
-  outcome: Omit<CleaningOutcome, "writes">,
-  manufacturing: ManufacturingState | undefined
-): readonly CleaningLine[] {
+/** What the words are made from: an outcome without its writes. */
+export type CleaningSummary = Omit<CleaningOutcome, "writes">;
+
+// MARK: - What the question says
+
+/** @upstream Modules/MEATool/Sources/MEATool/MEACleaning.swift#MEACleaning.areas */
+export const cleaningAreas = (outcome: CleaningSummary): string =>
+  L("Areas to be cleaned: %1$@.", outcome.areas.join(", "));
+
+/**
+ * `file` and `intelFile` are the names of the files the reader chose.
+ *
+ * @upstream Modules/MEATool/Sources/MEATool/MEACleaning.swift#MEACleaning.changes
+ */
+export function cleaningChanges(
+  outcome: CleaningSummary,
+  chosen: { readonly file: string; readonly intelFile: string }
+): readonly string[] {
   const { configuration } = outcome;
-  const fact = (text: string): CleaningLine => ({ text, isWarning: false });
-  const warning = (text: string): CleaningLine => ({ text, isWarning: true });
-  const lines = [
-    fact(L("Areas that change: %1$@.", outcome.areas.join(", "))),
-    fact(
-      configuration.isOEMRebuilt
-        ? L(
-            "The firmware is kept. The OEM settings (file 7, fitc.cfg) are gone from the region and are rebuilt from the ME's working files."
-          )
-        : L("The firmware and the OEM settings are kept.")
-    ),
-  ];
-  if (configuration.isIntelReplaced) {
+  const given = configuration.source;
+  const lines = [cleaningAreas(outcome)];
+  if (given?.isOEMTaken === true) {
+    lines.push(L("The OEM settings will be taken from %1$@.", chosen.file));
+  } else if (!configuration.isOEMRebuilt) {
+    lines.push(L("The OEM settings will be kept."));
+  } else if (given !== undefined && given.settings.length > 0) {
     lines.push(
-      fact(
-        L(
-          "File 6 (intel.cfg, Intel's default ME settings) is from another build of the ME and is replaced with the one for this version."
-        )
+      L(
+        "The OEM settings will be restored from the MFS working files, the missing ones taken from %1$@.",
+        chosen.file
       )
     );
-  }
-  if (configuration.dropped.length > 0) {
+  } else {
     lines.push(
-      warning(
-        L(
-          "The OEM had changed these settings, and this version of the ME no longer has them: %1$@.",
-          settingNames(configuration.dropped)
-        )
-      )
+      configuration.unread.length === 0
+        ? L("The OEM settings will be restored from the MFS working files.")
+        : L(
+            "The OEM settings will be restored from the MFS working files, the missing ones get Intel's defaults."
+          )
     );
   }
-  if (configuration.isOEMRebuilt) {
-    if (configuration.unread.length > 0) {
-      lines.push(
-        warning(
-          L(
-            "These files are encrypted or damaged and get Intel's defaults: %1$@.",
-            settingNames(configuration.unread)
-          )
-        )
-      );
-    }
+  if (given?.isIntelTaken === true) {
     lines.push(
-      warning(
-        configuration.uncertain.length === 0
-          ? L(
-              "The rebuilt settings can differ from the factory's. The vendor's BIOS image for this board is more exact if it has a clean ME region."
-            )
-          : L(
-              "The rebuilt settings can differ from the factory's, most often in %1$@. The vendor's BIOS image for this board is more exact if it has a clean ME region.",
-              settingNames(configuration.uncertain)
-            )
-      )
+      L("Intel's default settings (intel.cfg) will be taken from %1$@.", chosen.intelFile)
     );
-    if (configuration.isAMTUsed) {
-      lines.push(
-        warning(
-          L(
-            "AMT (Active Management Technology, Intel's remote management) may have been in use on this board: its settings can differ from the factory's."
-          )
-        )
-      );
-    }
-  }
-  switch (manufacturing) {
-    case "willClose":
-    case "unexpectedCombination":
-      lines.push(warning(L("The first boot closes End of Manufacturing. This cannot be undone.")));
-      break;
-    case "willNotClose":
-    case "noSwitch":
-      break;
-    case "unknown":
-    case undefined:
-      lines.push(
-        warning(L("The first boot may close End of Manufacturing. This cannot be undone."))
-      );
-      break;
-  }
-  lines.push(warning(L("The fTPM keys are lost: BitLocker will ask for its recovery key.")));
-  lines.push(
-    warning(
-      L("A cleaned region has not been tested on a board with another PCH. Keep the original dump.")
-    )
-  );
-  if (isUnproven(outcome)) {
+  } else if (configuration.isIntelReplaced) {
     lines.push(
-      warning(L("CSME %1$@: not compared with a factory image.", cleanedVersion(outcome)))
+      L(
+        "Intel's default settings (intel.cfg) are from another build of the ME and will be replaced with those for this version."
+      )
     );
   }
   return lines;
 }
 
+/** @upstream Modules/MEATool/Sources/MEATool/MEACleaning.swift#MEACleaning.warnings */
+export function cleaningWarnings(
+  outcome: CleaningSummary,
+  manufacturing: ManufacturingState | undefined
+): readonly string[] {
+  const { configuration } = outcome;
+  const lines: string[] = [];
+  if (configuration.dropped.length > 0) {
+    lines.push(
+      L(
+        "The OEM had changed these settings, and this version of the ME no longer has them: %1$@.",
+        settingNames(configuration.dropped)
+      )
+    );
+  }
+  if (configuration.isAMTUsed) {
+    lines.push(
+      L(
+        "AMT (Active Management Technology, Intel's remote management) may have been in use on this board: its settings can differ from the factory's."
+      )
+    );
+  }
+  lines.push(L("The fTPM keys are lost: BitLocker will ask for its recovery key."));
+  if (
+    configuration.source?.closesManufacturing === true ||
+    manufacturing === "willClose" ||
+    manufacturing === "unexpectedCombination"
+  ) {
+    lines.push(L("The first boot closes End of Manufacturing. This cannot be undone."));
+  } else if (manufacturing === "unknown" || manufacturing === undefined) {
+    lines.push(L("The first boot may close End of Manufacturing. This cannot be undone."));
+  }
+  lines.push(L("Keep the original dump."));
+  return lines;
+}
+
 /**
- * By the files' names, as the Configuration tab heads them, or by the number a file goes by from CSME
- * 13 on.
+ * The settings the cleaned region has otherwise than the board had them, for a reader no page has
+ * listed them to.
  *
- * @upstream Modules/MEATool/Sources/MEATool/MEACleaning.swift#MEACleaning.names
+ * @upstream Modules/MEATool/Sources/MEATool/MEACleaning.swift#MEACleaning.losses
  */
-const settingNames = (paths: readonly string[]): string =>
-  paths
-    .map((path) => (path.includes("/") ? (path.split("/").at(-1) ?? "") : `0x${path}`))
-    .join(", ");
+export function cleaningLosses(outcome: CleaningSummary): readonly string[] {
+  const { unread, uncertain } = outcome.configuration;
+  return [
+    ...(unread.length === 0
+      ? []
+      : [
+          L(
+            "These files are encrypted or damaged and get Intel's defaults: %1$@.",
+            settingNames(unread)
+          ),
+        ]),
+    ...(uncertain.length === 0
+      ? []
+      : [
+          L("These settings may differ from the original fitc.cfg: %1$@.", settingNames(uncertain)),
+        ]),
+  ];
+}
+
+/** @upstream Modules/MEATool/Sources/MEATool/MEACleaning.swift#MEACleaning.noOEMFile */
+export const noOEMFile = (isDamaged: boolean): string =>
+  isDamaged
+    ? L("The file with the OEM settings in the MFS (fitc.cfg) is damaged.")
+    : L("The MFS has no file with the OEM settings (fitc.cfg).");
+
+/** @upstream Modules/MEATool/Sources/MEATool/MEACleaning.swift#MEACleaning.foreignIntel */
+export const foreignIntel = (): string =>
+  L(
+    "The file with Intel's default settings in the MFS (intel.cfg) is from another build of the ME."
+  );
+
+/**
+ * By the file's name, as the Configuration tab heads it, or by the number a file goes by from CSME 13
+ * on.
+ *
+ * @upstream Modules/MEATool/Sources/MEATool/MEACleaning.swift#MEACleaning.name
+ */
+export const settingName = (path: string): string =>
+  path.includes("/") ? (path.split("/").filter(Boolean).at(-1) ?? "") : `0x${path}`;
+
+/** @upstream Modules/MEATool/Sources/MEATool/MEACleaning.swift#MEACleaning.names */
+export const settingNames = (paths: readonly string[]): string =>
+  [...new Set(paths.map(settingName))].join(", ");
+
+/**
+ * In the words of Flash Image Tool's own help, cut short; `arben` from CSME 13, `hdcp_ports` from
+ * CSME 11 and 16. `mphytbl` is told by its name.
+ *
+ * @upstream Modules/MEATool/Sources/MEATool/MEACleaning.swift#MEACleaning.purpose
+ */
+export function settingPurpose(name: string): string {
+  switch (name) {
+    case "hdcp_ports":
+      return L("Ports of the internal 5K display, for HDCP");
+    case "lspcon_port":
+      return L("Port with an LSPCON converter: HDMI 4K with HDCP 2.2");
+    case "arben":
+      return L("Protection of ME modules against a return to an old version");
+    case "sysintid1":
+      return L("ODM ID for Intel Services");
+    case "sysintid2":
+      return L("System Integrator ID for Intel Services");
+    case "sysintid3":
+      return L("Reserved ID, not used");
+    case "cfg_rules":
+      return L("ME features: AMT, the MEBx menu and others");
+    case "mphytbl":
+      return L("Parameters of the PCH's high-speed lanes");
+    case "eom":
+      return L("Whether the first boot closes End of Manufacturing");
+    default:
+      return L("Purpose unknown");
+  }
+}
+
+// MARK: - Why not
+
+/** @upstream Modules/MEATool/Sources/MEATool/MEACleaning.swift#MEACleaning.explanation */
+export function causeExplanation(cause: RefusalCause): string {
+  switch (cause.kind) {
+    case "generation":
+      return L(
+        "For CSME %1$@, restoring it from the MFS working files is not supported.",
+        String(cause.major)
+      );
+    case "unreadable":
+      return L("It cannot be restored from the MFS working files: they cannot be read.");
+    case "missing":
+      // More than a few say no more than that the folder is not whole.
+      return L(
+        "It cannot be restored from the MFS working files; missing: %1$@.",
+        settingNames(cause.paths.slice(0, 6)) + (cause.paths.length > 6 ? ", …" : "")
+      );
+  }
+}
+
+/** Why there is no plan: a refusal, a file of no use, or what went wrong. */
+export type CleaningFailure =
+  | { readonly refusal: CleaningRefusal }
+  | { readonly unfit: Unfit }
+  /** What reading the file threw. */
+  | { readonly problem: string }
+  /** The dump was edited while the plan was worked out. @web-only upstream works over a snapshot */
+  | { readonly isChanged: true };
+
+/** @upstream Modules/MEATool/Sources/MEATool/MEACleaning.swift#MEACleaning.explanation */
+export function failureExplanation(failure: CleaningFailure): string {
+  if ("refusal" in failure) return cleaningExplanation(failure.refusal);
+  if ("isChanged" in failure) return L("The file was changed in the meantime. Try again.");
+  return L("Could not read the file: %1$@", "problem" in failure ? failure.problem : "");
+}
+
+/**
+ * Why nothing can be taken from the file the reader chose.
+ *
+ * @upstream Modules/MEATool/Sources/MEATool/MEACleaning.swift#MEACleaning.explanation
+ */
+export function fileExplanation(failure: CleaningFailure, version: string, dump: string): string {
+  if (!("unfit" in failure)) return failureExplanation(failure);
+  const { unfit } = failure;
+  switch (unfit.kind) {
+    case "noRegion":
+      return L("No ME region with a readable MFS in this file");
+    case "unknownBounds":
+      return cleaningExplanation({ kind: "unknownBounds" });
+    case "otherVariant":
+      return L("The settings are for another variant of the ME (Corporate or Consumer)");
+    case "biosGuard":
+      return L(
+        "A BIOS update packed for BIOS Guard: ByteRipper cannot take the ME region out of it"
+      );
+    case "otherGeneration":
+      return L(
+        "ME version %1$@, the dump has %2$@: a file of the same generation is needed",
+        version,
+        dump
+      );
+    case "otherBuild":
+      return L("ME version %1$@: its intel.cfg does not suit version %2$@", version, dump);
+    case "noSettings":
+      return unfit.isStock
+        ? L("No fitc.cfg: this is Intel's universal ME region")
+        : L("No fitc.cfg: it was lost after the board had run");
+    case "damaged":
+      return L("The configuration files in its MFS are damaged");
+  }
+}
 
 /**
  * Why the region is left as it is.
@@ -229,13 +360,9 @@ export function cleaningExplanation(refusal: CleaningRefusal): string {
         "The MFS file system is damaged: the configuration files cannot be read whole. Use a clean ME region of the same version."
       );
     case "noOEMConfiguration":
-      return L(
-        "The OEM settings (file 7, fitc.cfg) are no longer in the file system and cannot be rebuilt from the ME's working files. Cleaning would lose them. Rebuild the region in Flash Image Tool from a clean ME region of the same version."
-      );
+      return noOEMFile(refusal.isDamaged);
     case "foreignIntelConfiguration":
-      return L(
-        "File 6 (intel.cfg, Intel's default ME settings) is from another build of the ME than its code. The likely cause is a BIOS or ME update: it replaces the code and leaves the file system as it was. The code may also have been replaced by hand. The board works, because the ME has already created its working files. After cleaning it would create them again, from a file that does not belong to this code. ByteRipper does not have the right file for this version. Rebuild the region in Flash Image Tool from a clean ME region of the same version."
-      );
+      return foreignIntel();
     case "noFileTable":
       return L(
         "The layout of the EFS volume is not known. The table is downloaded: check the internet connection and try again."
@@ -246,12 +373,12 @@ export function cleaningExplanation(refusal: CleaningRefusal): string {
 }
 
 /**
- * What an agent's answer adds to the writes: the dialog's lines. Asked for under `withEnglish`.
+ * What an agent's answer adds to the writes: the dialog's warnings. Asked for under `withEnglish`.
  *
  * @upstream Modules/MEATool/Sources/MEATool/MEAAgentEdits.swift#MEAAgentEdits.report
  */
 export function cleaningReport(
-  outcome: Omit<CleaningOutcome, "writes">,
+  outcome: CleaningSummary,
   manufacturing: ManufacturingState | undefined
 ): { readonly [key: string]: Json } {
   return {
@@ -261,8 +388,32 @@ export function cleaningReport(
     dropped: [...outcome.configuration.dropped],
     unread: [...outcome.configuration.unread],
     uncertain: [...outcome.configuration.uncertain],
-    warnings: cleaningConfirmation(outcome, manufacturing)
-      .filter((line) => line.isWarning)
-      .map((line) => line.text),
+    warnings: [...cleaningLosses(outcome), ...cleaningWarnings(outcome, manufacturing)],
   };
+}
+
+/**
+ * What an agent is told of a refusal: two of them a person can answer with a file. Asked for under
+ * `withEnglish`.
+ *
+ * @upstream Modules/MEATool/Sources/MEATool/MEAAgentEdits.swift#MEAAgentEdits.reason
+ */
+export function cleaningReason(refusal: CleaningRefusal): string {
+  const text = cleaningExplanation(refusal);
+  switch (refusal.kind) {
+    case "noOEMConfiguration":
+      return (
+        `${text} ${causeExplanation(refusal.cause)} The settings can be taken from the vendor's ` +
+        "BIOS or a dump of the same board with fitc.cfg in its MFS: the person chooses the file " +
+        "with Clear ME in the ME Analyzer."
+      );
+    case "foreignIntelConfiguration":
+      return (
+        `${text} ByteRipper does not have the right one. It can be taken from an ME region of ` +
+        "exactly the same version, Intel's universal one too: the person chooses the file with " +
+        "Clear ME in the ME Analyzer."
+      );
+    default:
+      return text;
+  }
 }

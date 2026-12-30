@@ -169,7 +169,8 @@
     "Sources/MEFirmware/Cleaning/EFSBuilder.swift": "src/firmware/me/cleaning/efsBuilder.ts",
     "Sources/MEFirmware/Cleaning/MERegionCleaner.swift": [
       "src/firmware/me/cleaning/meRegionCleaner.ts",
-      "src/firmware/me/cleaning/refusal.ts"
+      "src/firmware/me/cleaning/refusal.ts",
+      "src/firmware/me/cleaning/meRegionLayout.ts"
     ],
     "Sources/MEFirmware/Cleaning/MFSBuilder.swift": "src/firmware/me/cleaning/mfsBuilder.ts",
     "Tests/MEFirmwareTests/MERegionCleanerTests.swift": [
@@ -183,7 +184,8 @@
     "Sources/MEFirmware/Cleaning/OEMSettingsFile.swift": "src/firmware/me/cleaning/oemSettingsFile.ts",
     "Sources/MEFirmware/Data/IntelConfigurations.swift": "src/firmware/me/data/intelConfigurations.ts",
     "Tests/MEFirmwareTests/IntelConfigurationsTests.swift": "src/firmware/me/data/intelConfigurations.test.ts",
-    "Tests/MEFirmwareTests/OEMSettingsFileTests.swift": "src/firmware/me/cleaning/oemSettingsFile.test.ts"
+    "Tests/MEFirmwareTests/OEMSettingsFileTests.swift": "src/firmware/me/cleaning/oemSettingsFile.test.ts",
+    "Sources/MEFirmware/Cleaning/OEMSettingsSource.swift": "src/firmware/me/cleaning/oemSettingsSource.ts"
   },
   "unported": {
     "Packages/MEFirmware/Sources/MEFirmware/Crypto/RSA.swift#BigInt.trim": "n/a — JavaScript's bigint carries the limb arithmetic (see powerMod)",

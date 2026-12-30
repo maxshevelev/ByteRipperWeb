@@ -3,13 +3,17 @@ import { find, tagBytes } from "@/firmware/me/bytes";
 import {
   type CleaningOutcome,
   type CleaningStage,
-  cleanedVersion,
   cleanMeRegion,
   isMeRegionClean,
-  isUnproven,
   KEPT_CONFIGURATION,
+  NOTHING_GIVEN,
 } from "@/firmware/me/cleaning/meRegionCleaner";
 import { buildMfsVolume, crc16, put16, put32 } from "@/firmware/me/cleaning/mfsBuilder";
+import {
+  readSettingsSource,
+  SourceUnfit,
+  type Unfit,
+} from "@/firmware/me/cleaning/oemSettingsSource";
 import { type CleaningRefusal, CleaningRefused } from "@/firmware/me/cleaning/refusal";
 import { crc16_14 } from "@/firmware/me/crypto/checksum";
 import { sha256 } from "@/firmware/me/crypto/digest";
@@ -38,7 +42,12 @@ import {
   usedRegion,
 } from "@/firmware/me/testing/meCleaningRegions";
 import { oemStream, runningFiles, sensors } from "@/firmware/me/testing/meSensorFiles";
-import { homeFiles, intelStream, numbered } from "@/firmware/me/testing/meSettingsFiles";
+import {
+  homeFiles,
+  intelStream,
+  numbered,
+  OTHER_VARIANT,
+} from "@/firmware/me/testing/meSettingsFiles";
 
 function applied(outcome: CleaningOutcome, region: Uint8Array): Uint8Array {
   const out = region.slice();
@@ -52,7 +61,7 @@ function refusal(
   catalogue: readonly Uint8Array[] = []
 ): CleaningRefusal | undefined {
   try {
-    cleanMeRegion(region, undefined, undefined, catalogue);
+    cleanMeRegion(region, undefined, { catalogue });
     return undefined;
   } catch (error) {
     if (error instanceof CleaningRefused) return error.refusal;
@@ -79,7 +88,6 @@ describe("Clean ME Region", () => {
     expect(outcome.major).toBe(major);
     expect(outcome.areas).toEqual(["MFS", "FLOG", "IVBP", "PSVN", "UEP"]);
     expect(same(applied(outcome, used), factory)).toBe(true);
-    expect(isUnproven(outcome)).toBe(major === 13);
     // The bytes given are the document's: the cleaning answers with writes alone.
     expect(same(used, before)).toBe(true);
   });
@@ -151,7 +159,7 @@ describe("Clean ME Region", () => {
     const used = factoryRegion(12, 0);
     used[FLOG] = 0;
     const stages: CleaningStage[] = [];
-    cleanMeRegion(used, undefined, (stage) => stages.push(stage));
+    cleanMeRegion(used, undefined, { progress: (stage) => stages.push(stage) });
     expect(stages).toEqual(["checking", "erasing", "buildingMFS", "comparing"]);
   });
 
@@ -231,6 +239,8 @@ describe("Clean ME Region", () => {
     const factory = factoryRegion(14, 2);
     expect(refusal(usedRegion(factory, 14, 2, [file(6, INTEL), file(9, [1])]))).toEqual({
       kind: "noOEMConfiguration",
+      isDamaged: false,
+      cause: { kind: "generation", major: 14 },
     });
     expect(refusal(usedRegion(factory, 14, 2, [file(7, OEM), file(9, [1])]))).toEqual({
       kind: "damagedFileSystem",
@@ -260,7 +270,7 @@ describe("Clean ME Region", () => {
       file(7, stream([1, 9], [2, 2])),
       file(9, [1]),
     ]);
-    const outcome = cleanMeRegion(dump, undefined, undefined, [INTEL, own]);
+    const outcome = cleanMeRegion(dump, undefined, { catalogue: [INTEL, own] });
     expect(outcome.configuration).toEqual({ ...KEPT_CONFIGURATION, isIntelReplaced: true });
     expect(same(applied(outcome, dump), factory)).toBe(true);
   });
@@ -287,6 +297,13 @@ describe("Clean ME Region", () => {
     expect(same(applied(outcome, whole), factory)).toBe(true);
     expect(refusal(dump([["pavp/hdcp_ports", undefined]]))).toEqual({
       kind: "noOEMConfiguration",
+      isDamaged: false,
+      cause: { kind: "missing", paths: ["home/a/x"] },
+    });
+    expect(refusal(usedRegion(factory, 12, 0, [file(6, intel), file(9, [1])]))).toEqual({
+      kind: "noOEMConfiguration",
+      isDamaged: false,
+      cause: { kind: "unreadable" },
     });
   });
 
@@ -298,8 +315,6 @@ describe("Clean ME Region", () => {
     const used = usedRegion(factory, 14, 5);
     const outcome = cleanMeRegion(used, undefined);
     expect(outcome.areas).toEqual(["MFS", "FLOG", "IVBP", "PSVN"]);
-    expect(isUnproven(outcome)).toBe(true);
-    expect(cleanedVersion(outcome)).toBe("14.5");
     expect(same(applied(outcome, used), factory)).toBe(true);
     for (const region of [used, factory]) {
       // Under the checksum, and behind the table.
@@ -379,6 +394,167 @@ function patched(
 const used = (major: number, platform: number) =>
   usedRegion(factoryRegion(major, platform), major, platform);
 const DAMAGED: CleaningRefusal = { kind: "damagedPartitionTable" };
+
+describe("a file the reader gives", () => {
+  const unfitOf = (act: () => unknown): Unfit | undefined => {
+    try {
+      act();
+      return undefined;
+    } catch (error) {
+      if (error instanceof SourceUnfit) return error.unfit;
+      throw error;
+    }
+  };
+  /** @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MERegionCleanerTests.swift#MERegionCleanerTests.unfit */
+  const unfit = (region: Uint8Array, given: Uint8Array) =>
+    unfitOf(() => cleanMeRegion(region, undefined, { source: readSettingsSource(given) }));
+  const running = homeFiles([
+    ["a/x", [5]],
+    ["pavp/hdcp_ports", undefined],
+  ]);
+  const intel = intelStream(1);
+  /** A region of 12 with no file 7, and running files that tell one setting of two. */
+  const dumpOf = (own: Uint8Array) =>
+    usedRegion(factoryRegion(12, 0, { files: [file(6, own)], named: own }), 12, 0, [
+      file(6, own),
+      ...running,
+    ]);
+  const descriptor = (blocks: number) => {
+    const out = new Uint8Array(0x1000).fill(0xff);
+    out.set([0x5a, 0xa5, 0xf0, 0x0f, 3, 0, 4, 0], 0x10);
+    out.set([1, 0, blocks, 0], 0x48);
+    return out;
+  };
+
+  // Only what the running files do not tell comes from the file.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MERegionCleanerTests.swift#MERegionCleanerTests.testTheEncryptedSettingsComeFromTheGivenFile
+  it("gives the encrypted settings", () => {
+    const dump = dumpOf(intel);
+    const region = (oem: Uint8Array) =>
+      factoryRegion(12, 0, { files: [file(6, intel), file(7, oem)], named: intel });
+    const vendor = region(intelStream(8, 3));
+    const image = concat(descriptor(END / 0x1000), vendor);
+    for (const given of [vendor, image, concat(new Uint8Array(0x800), image)]) {
+      const source = readSettingsSource(given);
+      const outcome = cleanMeRegion(dump, undefined, { source });
+      expect(outcome.configuration).toEqual({
+        ...KEPT_CONFIGURATION,
+        isOEMRebuilt: true,
+        source: { ...NOTHING_GIVEN, settings: ["home/pavp/hdcp_ports"] },
+      });
+      expect(same(applied(outcome, dump), region(intelStream(5, 3)))).toBe(true);
+    }
+  });
+
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MERegionCleanerTests.swift#MERegionCleanerTests.testAllSettingsComeFromTheGivenFileWhereNoneCanBeRead
+  it.each([
+    [12, 0, intel, intelStream(8, 3)],
+    [14, 2, oemStream(14, [7]), oemStream(14, [8])],
+  ])("gives all of them where none can be read, CSME %i", (major, platform, own, oem) => {
+    const vendor = factoryRegion(major, platform, {
+      files: [file(6, own), file(7, oem)],
+      named: own,
+    });
+    const dump = usedRegion(vendor, major, platform, [file(6, own), file(9, [1])]);
+    const outcome = cleanMeRegion(dump, undefined, { source: readSettingsSource(vendor) });
+    expect(outcome.configuration).toEqual({
+      ...KEPT_CONFIGURATION,
+      source: { ...NOTHING_GIVEN, isOEMTaken: true },
+    });
+    expect(same(applied(outcome, dump), vendor)).toBe(true);
+  });
+
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MERegionCleanerTests.swift#MERegionCleanerTests.testAGivenFileThatIsOfNoUseIsRefused
+  it("is refused where it is of no use", () => {
+    const dump = dumpOf(intel);
+    const of = (major: number, files = [file(6, intel)]) => factoryRegion(major, 0, { files });
+    expect(unfit(dump, of(12))).toEqual({ kind: "noSettings", isStock: true });
+    expect(unfit(dump, dump)).toEqual({ kind: "noSettings", isStock: false });
+    expect(unfit(dump, of(11, [file(6, intel), file(7, intel)]))).toEqual({
+      kind: "otherGeneration",
+    });
+    expect(unfit(dump, factoryRegion(12, 0)), "files 6 and 7 are no lists").toEqual({
+      kind: "damaged",
+    });
+    expect(unfit(dump, new Uint8Array(0x4000).fill(0xff))).toEqual({ kind: "noRegion" });
+    const packed = concat(new Uint8Array(8), tagBytes("_AMIPFAT"), new Uint8Array(0x4000));
+    expect(unfit(dump, packed)).toEqual({ kind: "biosGuard" });
+  });
+
+  // The place of a descriptor is searched for, but not without end.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MERegionCleanerTests.swift#MERegionCleanerTests.testAFileOfSignaturesIsNotSearchedToItsEnd
+  it("is not searched to its end where it is all signatures", () => {
+    const repeated = (part: Uint8Array) => {
+      const out = new Uint8Array(0x80_0000);
+      for (let at = 0; at < out.length; at += part.length) out.set(part, at);
+      return out;
+    };
+    for (const given of [
+      repeated(Uint8Array.of(0x5a, 0xa5, 0xf0, 0x0f)),
+      repeated(descriptor(2)),
+    ]) {
+      expect(unfitOf(() => readSettingsSource(given))).toEqual({ kind: "noRegion" });
+    }
+  }, 30_000);
+
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MERegionCleanerTests.swift#MERegionCleanerTests.testAFileWithABIOSAndNoDescriptorIsRefused
+  it("is refused with a BIOS and no descriptor", () => {
+    const bios = new Uint8Array(0x2000).fill(0xff);
+    bios.set(tagBytes("_FVH"), 0x28);
+    const region = factoryRegion(12, 0, { files: [file(6, intel), file(7, intel)], named: intel });
+    expect(unfitOf(() => readSettingsSource(concat(region, bios)))).toEqual({
+      kind: "unknownBounds",
+    });
+  });
+
+  // Corporate has far more settings than Consumer.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MERegionCleanerTests.swift#MERegionCleanerTests.testSettingsOfAnotherVariantAreRefused
+  it("is refused with the settings of another variant", () => {
+    const files = [file(6, OTHER_VARIANT), file(7, OTHER_VARIANT)];
+    expect(unfit(dumpOf(intel), factoryRegion(12, 0, { files }))).toEqual({ kind: "otherVariant" });
+  });
+
+  // A stock region gives file 6, and only one of the same build has it.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MERegionCleanerTests.swift#MERegionCleanerTests.testFile6ComesFromAStockRegionOfTheSameBuild
+  it("gives file 6 from a stock region of the same build", () => {
+    const own = intelStream(2);
+    const stock = (one: Uint8Array) =>
+      readSettingsSource(factoryRegion(12, 0, { files: [file(6, one)], named: one }));
+    const vendor = factoryRegion(12, 0, {
+      files: [file(6, own), file(7, intelStream(9))],
+      named: own,
+    });
+    const dump = usedRegion(vendor, 12, 0, [file(6, intel), file(7, intelStream(9)), file(9, [1])]);
+    expect(refusal(dump)).toEqual({ kind: "foreignIntelConfiguration" });
+    const clean = (region: Uint8Array, given: object) =>
+      cleanMeRegion(region, undefined, { ...given, catalogue: [] });
+    expect(unfitOf(() => clean(dump, { intelSource: stock(intel) }))).toEqual({
+      kind: "otherBuild",
+    });
+    const outcome = clean(dump, { intelSource: stock(own) });
+    expect(outcome.configuration).toEqual({
+      ...KEPT_CONFIGURATION,
+      isIntelReplaced: true,
+      source: { ...NOTHING_GIVEN, isIntelTaken: true },
+    });
+    expect(same(applied(outcome, dump), vendor)).toBe(true);
+    // Another board's file 7 does not come along unasked.
+    const bare = usedRegion(vendor, 12, 0, [file(6, intel), ...running]);
+    const other = readSettingsSource(
+      factoryRegion(12, 0, { files: [file(6, own), file(7, intelStream(8, 3))], named: own })
+    );
+    const alone = clean(bare, { intelSource: other }).configuration;
+    expect(alone.source).toEqual({ ...NOTHING_GIVEN, isIntelTaken: true });
+    expect(alone.unread).toEqual(["home/pavp/hdcp_ports"]);
+    const both = clean(bare, { source: other, intelSource: other }).configuration;
+    expect(both.source).toEqual({
+      ...NOTHING_GIVEN,
+      isIntelTaken: true,
+      settings: ["home/pavp/hdcp_ports"],
+    });
+    expect(both.unread).toEqual([]);
+  });
+});
 
 describe("a damaged partition table", () => {
   // A larger MFS would lay the new volume over what follows it; one of megabytes would run a chunk's

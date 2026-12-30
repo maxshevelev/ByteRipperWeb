@@ -3,7 +3,7 @@ import {
   type CleanedConfiguration,
   KEPT_CONFIGURATION,
 } from "@/firmware/me/cleaning/meRegionCleaner";
-import { cleaningConfirmation, cleaningReport, cleaningSteps } from "@/tools/me/meaCleaning";
+import { cleaningReason, cleaningReport, cleaningSteps } from "@/tools/me/meaCleaning";
 
 /**
  * What Clear ME tells the reader, a person or an agent.
@@ -11,13 +11,8 @@ import { cleaningConfirmation, cleaningReport, cleaningSteps } from "@/tools/me/
  * @upstream Modules/MEATool/Tests/MEAToolTests/MEACleaningTests.swift#MEACleaningTests
  */
 describe("Clear ME", () => {
-  const outcome = (
-    major: number,
-    configuration: Partial<CleanedConfiguration> = {},
-    platform: number | undefined = undefined
-  ) => ({
+  const outcome = (major: number, configuration: Partial<CleanedConfiguration> = {}) => ({
     major,
-    platform,
     areas: ["MFS", "UEP"],
     configuration: { ...KEPT_CONFIGURATION, ...configuration },
   });
@@ -38,30 +33,19 @@ describe("Clear ME", () => {
   it("tells an agent every warning", () => {
     const quiet = cleaningReport(outcome(16), "willNotClose");
     expect(quiet.areas).toEqual(["MFS", "UEP"]);
-    // The fTPM keys, and no trial on another PCH.
+    // The fTPM keys, and to keep the dump.
     expect(quiet.warnings).toHaveLength(2);
-    // End of Manufacturing, the keys, no trial on another PCH, no factory image.
-    expect(cleaningReport(outcome(13), "willClose").warnings).toHaveLength(4);
-  });
-
-  // @upstream Modules/MEATool/Tests/MEAToolTests/MEACleaningTests.swift#MEACleaningTests.testCSME145IsNamedAsUnproven
-  it("names CSME 14.5 as unproven", () => {
-    const texts = (platform: number) =>
-      cleaningConfirmation(outcome(14, {}, platform), "willNotClose").map(({ text }) => text);
-    expect(texts(5)).toContain("CSME 14.5: not compared with a factory image.");
-    expect(texts(2).some((text) => text.includes("not compared"))).toBe(false);
+    // End of Manufacturing as well.
+    expect(cleaningReport(outcome(13), "willClose").warnings).toHaveLength(3);
   });
 
   // @upstream Modules/MEATool/Tests/MEAToolTests/MEACleaningTests.swift#MEACleaningTests.testWhatWasRebuiltIsSaid
   it("says what was rebuilt", () => {
     const warnings = (configuration: Partial<CleanedConfiguration>) =>
-      cleaningConfirmation(outcome(11, configuration), "willNotClose").filter(
-        ({ isWarning }) => isWarning
-      ).length - 2;
+      (cleaningReport(outcome(11, configuration), "willNotClose").warnings as unknown[]).length - 2;
     expect(warnings({ isIntelReplaced: true })).toBe(0);
     expect(warnings({ isIntelReplaced: true, dropped: ["10090100"] })).toBe(1);
-    // The vendor's image is more exact.
-    expect(warnings({ isOEMRebuilt: true })).toBe(1);
+    expect(warnings({ isOEMRebuilt: true })).toBe(0);
     const lost = {
       isIntelReplaced: true,
       isOEMRebuilt: true,
@@ -76,11 +60,19 @@ describe("Clear ME", () => {
       unread: ["home/pavp/hdcp_ports"],
       uncertain: ["home/mca/eom"],
     });
-    expect(
-      cleaningConfirmation(outcome(11, lost), undefined).some(({ text }) =>
-        text.includes("most often in eom.")
-      )
-    ).toBe(true);
     expect(cleaningReport(outcome(11), undefined)["oem_settings"]).toBe("kept");
+  });
+
+  // @upstream Modules/MEATool/Tests/MEAToolTests/MEACleaningTests.swift#MEACleaningTests.testAnAgentIsToldWhatAPersonCanDoAboutARefusal
+  it("tells an agent what a person can do about a refusal", () => {
+    const gone = cleaningReason({
+      kind: "noOEMConfiguration",
+      isDamaged: false,
+      cause: { kind: "missing", paths: ["home/icc/prof0"] },
+    });
+    expect(gone).toContain("prof0");
+    expect(gone).toContain("vendor's BIOS");
+    expect(cleaningReason({ kind: "foreignIntelConfiguration" })).toContain("same version");
+    expect(cleaningReason({ kind: "alreadyClean" })).not.toContain("Clear ME in");
   });
 });

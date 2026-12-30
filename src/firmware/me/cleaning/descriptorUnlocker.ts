@@ -3,10 +3,9 @@ import { u32 } from "@/firmware/me/bytes";
 import {
   type CleaningWrite,
   isMeRegionUsed,
-  locateMfs,
-  majorVersion,
   SUPPORTED_VERSIONS,
 } from "@/firmware/me/cleaning/meRegionCleaner";
+import { locateMfs, majorVersion } from "@/firmware/me/cleaning/meRegionLayout";
 import { put32 } from "@/firmware/me/cleaning/mfsBuilder";
 import {
   type EOMSetting,

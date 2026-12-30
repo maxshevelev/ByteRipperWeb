@@ -144,8 +144,17 @@ export function eomSettingInFileSystem(
 export function isEomOrdered(volume: MFSVolumeInfo, major: number): boolean | undefined {
   const file = volume.files.find((one) => one.index === 7);
   if (file === undefined || !file.intact) return undefined;
-  return placesIn(file.content, major >= 13)?.some(
-    ({ offset, mask }) => ((file.content[offset] ?? 0) & mask) !== 0
+  return isEomOrderedIn(file.content, major);
+}
+
+/**
+ * The same of the content of a file 7.
+ *
+ * @upstream Packages/MEFirmware/Sources/MEFirmware/FileSystem/EOMSetting.swift#EOMSetting.isOrdered
+ */
+export function isEomOrderedIn(file: Uint8Array, major: number): boolean | undefined {
+  return placesIn(file, major >= 13)?.some(
+    ({ offset, mask }) => ((file[offset] ?? 0) & mask) !== 0
   );
 }
 

@@ -58,6 +58,12 @@ export interface WrittenSettings {
    */
   readonly unread: readonly string[];
   /**
+   * Those of them that are not encrypted: lost, or damaged.
+   *
+   * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/OEMSettingsFile.swift#OEMSettingsFile.Written.lost
+   */
+  readonly lost: readonly string[];
+  /**
    * Settings known to come out other than the OEM's on some boards.
    *
    * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/OEMSettingsFile.swift#OEMSettingsFile.Written.uncertain
@@ -199,8 +205,7 @@ export function convertedSettings(
   if (set === undefined || before === undefined || after === undefined) return undefined;
   const values = valuesOf(set);
   const defaults = valuesOf(before);
-  const places = new Set(after.map((row) => row.key));
-  if (before.filter((row) => places.has(row.key)).length * 2 <= before.length) return undefined;
+  if (!isOneVariant(before, after)) return undefined;
   let isWhole = true;
   const stream = streamOf(after, major, (row) => {
     const value = values.get(row.key);
@@ -217,14 +222,44 @@ export function convertedSettings(
       { defaults, after, major, isRunning: false }
     ),
     unread: [],
+    lost: [],
     uncertain: [],
     isAMTUsed: false,
   };
 }
 
 /**
+ * Whether most settings of one file 6 have a place in another: a Corporate ME has far more of them
+ * than a Consumer one.
+ *
+ * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/OEMSettingsFile.swift#OEMSettingsFile.isOneVariant
+ */
+export function isOneVariant(
+  before: readonly SettingsRow[],
+  after: readonly SettingsRow[]
+): boolean {
+  const places = new Set(after.map((row) => row.key));
+  return before.filter((row) => places.has(row.key)).length * 2 > before.length;
+}
+
+/**
+ * Why the running files do not give a file 7; `missing` names the files that are gone, by path.
+ *
+ * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/OEMSettingsFile.swift#OEMSettingsFile.NotRebuilt
+ */
+export class SettingsNotRebuilt extends Error {
+  readonly reason: "generation" | "unreadable" | { readonly missing: readonly string[] };
+
+  constructor(reason: SettingsNotRebuilt["reason"]) {
+    super(typeof reason === "string" ? reason : "missing");
+    this.reason = reason;
+    this.name = "SettingsNotRebuilt";
+  }
+}
+
+/**
  * The file 7 a board of CSME 11 or 12 was built with, as far as its running files in `/home` tell.
- * `old` is the file 6 of the volume, `own` the firmware's. Nothing where the running files do not
+ * `old` is the file 6 of the volume, `own` the firmware's. Throws where the running files do not
  * read, or one is gone: all 59 dumps upstream has at hand have every setting that is not encrypted.
  *
  * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/OEMSettingsFile.swift#OEMSettingsFile.rebuilt
@@ -235,13 +270,15 @@ export function rebuiltSettings(options: {
   readonly own: Uint8Array;
   readonly major: number;
   readonly platform: number;
-}): WrittenSettings | undefined {
+}): WrittenSettings {
   const { files, major, platform } = options;
-  if (major !== 11 && major !== 12) return undefined;
+  if (major !== 11 && major !== 12) throw new SettingsNotRebuilt("generation");
   const home = homeDirectory({ files, variant: "CSME", major, minor: 0, platform });
   const before = settingsRows(options.old, major);
   const after = settingsRows(options.own, major);
-  if (home === undefined || before === undefined || after === undefined) return undefined;
+  if (home === undefined || before === undefined || after === undefined) {
+    throw new SettingsNotRebuilt("unreadable");
+  }
   const running = new Map<
     string,
     { readonly isEncrypted: boolean; readonly content: Uint8Array | undefined }
@@ -271,17 +308,23 @@ export function rebuiltSettings(options: {
   walk(home.entries, "home");
 
   const settings = before.filter((row) => !row.isFolder && row.isOEM && !row.isEncrypted);
-  if (settings.length === 0 || settings.some((row) => !running.has(row.key))) return undefined;
+  if (settings.length === 0) throw new SettingsNotRebuilt("unreadable");
+  const missing = settings.map((row) => row.key).filter((key) => !running.has(key));
+  if (missing.length > 0) throw new SettingsNotRebuilt({ missing });
 
   const defaults = valuesOf(before);
   const unread: string[] = [];
+  const lost: string[] = [];
   const uncertain: string[] = [];
   let isAMTUsed = false;
   const stream = streamOf(after, major, (row) => {
     const file = running.get(row.key);
     if (file === undefined) {
       // The old file 6 had it, so it was lost; otherwise it is new.
-      if (defaults.has(row.key)) unread.push(row.key);
+      if (defaults.has(row.key)) {
+        unread.push(row.key);
+        if (!row.isEncrypted) lost.push(row.key);
+      }
       return unset(row);
     }
     if (row.isEncrypted || file.isEncrypted) {
@@ -308,10 +351,13 @@ export function rebuiltSettings(options: {
     const value = isReadable
       ? mergedValue(content, defaults.get(row.key), row, major, true)
       : undefined;
-    if (value === undefined) unread.push(row.key);
+    if (value === undefined) {
+      unread.push(row.key);
+      lost.push(row.key);
+    }
     return value ?? row.value;
   });
-  if (stream === undefined) return undefined;
+  if (stream === undefined) throw new SettingsNotRebuilt("unreadable");
   const read = before.flatMap((row) => {
     const file = running.get(row.key);
     return file === undefined ||
@@ -322,7 +368,30 @@ export function rebuiltSettings(options: {
       : [{ row, value: file.content }];
   });
   const dropped = droppedSettings(read, { defaults, after, major, isRunning: true });
-  return { stream, dropped, unread, uncertain, isAMTUsed };
+  return { stream, dropped, unread, lost, uncertain, isAMTUsed };
+}
+
+/**
+ * `file` with the values of `keys` that `other` holds. Both are written for the file 6 `intel`.
+ *
+ * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/OEMSettingsFile.swift#OEMSettingsFile.replacing
+ */
+export function replacedSettings(
+  keys: ReadonlySet<string>,
+  streams: { readonly file: Uint8Array; readonly other: Uint8Array; readonly intel: Uint8Array },
+  major: number
+): Uint8Array | undefined {
+  const list = settingsRows(streams.intel, major);
+  const file = settingsRows(streams.file, major);
+  const other = settingsRows(streams.other, major);
+  if (list === undefined || file === undefined || other === undefined) return undefined;
+  const own = valuesOf(file);
+  const given = valuesOf(other);
+  return streamOf(
+    list,
+    major,
+    (row) => (keys.has(row.key) ? given.get(row.key) : undefined) ?? own.get(row.key) ?? row.value
+  );
 }
 
 // MARK: - A value

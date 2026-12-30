@@ -13,7 +13,7 @@ import {
 } from "@/tools/me/agent/meAgentAnswers";
 import { filesAnswer, ME_FILES_COMPARE, volumeArgument } from "@/tools/me/agent/meAgentFiles";
 import { areasIn, locateRanges, placeOf } from "@/tools/me/agent/meAgentLocator";
-import { cleaningExplanation, cleaningReport } from "@/tools/me/meaCleaning";
+import { cleaningReason, cleaningReport } from "@/tools/me/meaCleaning";
 import { unlockExplanation, unlockReport } from "@/tools/me/meaDescriptorUnlock";
 import { type MEANode, presentMEA } from "@/tools/meaTree";
 import { compareMEFiles, type MEFileReader } from "@/tools/meFileComparison";
@@ -168,10 +168,12 @@ export const meAgentEdits: readonly ToolAgentEdit[] = [
       "the `areas` that changed and `warnings`: tell the person every one of them before the " +
       "chip is programmed, and that the original dump has to be kept. On CSME 11 to 14 files 6 " +
       "and 7 of the MFS stay, as in a factory image: `intel_cfg` says whether another version's " +
-      "file 6 was `replaced`, `oem_settings` whether a missing file 7 was `rebuilt` from the " +
-      "running files, `unread` lists what then holds Intel's default, `uncertain` what is known " +
+      "file 6 was `replaced`, `oem_settings` whether a lost or damaged file 7 was " +
+      "`rebuilt` from the running files, `unread` lists what then holds Intel's default, `uncertain` what is known " +
       "to differ on some boards, and `dropped` what the OEM had changed and this version of the " +
-      "ME no longer has. Refused, with the reason and nothing written, when the region is " +
+      "ME no longer has. The person can take `unread` and `uncertain` settings from another file " +
+      "instead, a vendor's BIOS for example, with Clear ME in the ME Analyzer: say so before you " +
+      "clean without them. Refused, with the reason and nothing written, when the region is " +
       "already clean, when the OEM settings are gone and cannot be rebuilt, when the right " +
       "`intel.cfg` is not at hand, for other generations, and without the person's permission " +
       "to edit.",
@@ -183,7 +185,9 @@ export const meAgentEdits: readonly ToolAgentEdit[] = [
           "The firmware here is not a CSME; Clear ME is for CSME 11 to 16, 18 and 19."
         );
       }
-      const plan = await planPaneMeCleaning(host.pane, analysis.version.major, () => {}, true);
+      const plan = await planPaneMeCleaning(host.pane, analysis.version.major, () => {}, {
+        english: true,
+      });
       if (plan === undefined) {
         throw new AgentToolError(
           "The file changed while the change was being worked out. Nothing was written."
@@ -191,7 +195,7 @@ export const meAgentEdits: readonly ToolAgentEdit[] = [
       }
       const { refusal, outcome } = plan;
       if (refusal !== undefined) {
-        const reason = withEnglish(() => cleaningExplanation(refusal));
+        const reason = withEnglish(() => cleaningReason(refusal));
         throw new AgentToolError(`${reason} Nothing was written.`);
       }
       if (outcome === undefined) {

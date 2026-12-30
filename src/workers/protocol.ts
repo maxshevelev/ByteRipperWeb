@@ -28,6 +28,7 @@ import type {
   CleaningStage,
   CleaningWrite,
 } from "@/firmware/me/cleaning/meRegionCleaner";
+import type { OEMSettingsSource, Unfit } from "@/firmware/me/cleaning/oemSettingsSource";
 import type { CleaningRefusal } from "@/firmware/me/cleaning/refusal";
 import type { EFSVolume, MFSVolume } from "@/firmware/me/models/fileSystemFacts";
 import type { FirmwareAnalysis } from "@/firmware/me/models/firmwareAnalysis";
@@ -675,6 +676,13 @@ export interface MeCleanRequest {
   readonly kind: "meClean";
   readonly id: JobId;
   readonly fileTableText: string | undefined;
+  /**
+   * A file the reader chose for the OEM settings the region has lost, or for Intel's alone: read
+   * here, off the page. It goes no further than this worker.
+   */
+  readonly file?: { readonly bytes: Uint8Array; readonly isIntel: boolean } | undefined;
+  /** What a file chosen for Intel's settings before gave. */
+  readonly intelSource?: OEMSettingsSource | undefined;
 }
 
 /**
@@ -1402,6 +1410,16 @@ export interface MeCleanResponse {
   readonly id: JobId;
   readonly outcome?: CleaningOutcome;
   readonly refusal?: CleaningRefusal;
+  /** Why nothing can be taken from the file given. */
+  readonly unfit?: Unfit;
+  /** What the file given holds, where it reads. */
+  readonly source?: OEMSettingsSource;
+  /**
+   * The version of the region's own firmware, four numbers; not told where a file was given.
+   *
+   * @upstream Modules/MEATool/Sources/MEATool/MEACleaning.swift#MEACleaning.version
+   */
+  readonly version?: string | undefined;
   readonly problem?: string;
 }
 

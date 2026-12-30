@@ -53,7 +53,13 @@
       "src/tools/me/meaDescriptorUnlock.test.ts"
     ],
     "Sources/MEATool/MEADescriptorUnlock.swift": "src/tools/me/meaDescriptorUnlock.ts",
-    "Sources/MEAToolUI/MEAUnlockedAlert.swift": "src/tools/me/MeaUnlockedDialog.tsx"
+    "Sources/MEAToolUI/MEAUnlockedAlert.swift": "src/tools/me/MeaUnlockedDialog.tsx",
+    "Sources/MEATool/MEACleaningWizard.swift": "src/tools/me/meaCleaningWizard.ts",
+    "Sources/MEAToolUI/MEACleaningSheet.swift": [
+      "src/tools/me/MeaCleaningSheet.tsx",
+      "src/tools/me/MeaCleaningMark.tsx"
+    ],
+    "Tests/MEAToolTests/MEACleaningWizardTests.swift": "src/tools/me/meaCleaningWizard.test.ts"
   },
   "unported": {
     "Modules/MEATool/Sources/MEATool/MEASummary.swift#MEASummaryRow.init": "n/a — an object literal",
@@ -91,7 +97,8 @@
     "Modules/MEATool/Sources/MEAToolUI/MEAToolModule.swift#MEAParkedState.encode": "n/a — the parked state is handed back to the tool as the object itself (`ToolSessionState`), not encoded",
     "Modules/MEATool/Sources/MEAToolUI/MEASettingHelpPopover.swift#MEASettingHelpPopover.bodyHeight": "n/a — a measured height for the tests; the browser sizes the popover's words",
     "Modules/MEATool/Sources/MEAToolUI/MEASettingHelpPopover.swift#MEASettingHelpPopover.shown": "n/a — the popover shown is the panel's state (`shownHelp`), not a static",
-    "Modules/MEATool/Sources/MEAToolUI/MEACleaningAlert.swift#MEACleaningAlert.room": "n/a — the room a dialog may take is the page's own: the text's max-height in app.css",
-    "Modules/MEATool/Sources/MEAToolUI/MEACleaningAlert.swift#MEACleaningAlert.symbol": "n/a — an AppKit image view; the signs are TintedSymbol"
+    "Modules/MEATool/Sources/MEAToolUI/MEACleaningAlert.swift#MEACleaningAlert.symbol": "n/a — an AppKit image view; the signs are TintedSymbol",
+    "Modules/MEATool/Sources/MEAToolUI/MEACleaningSheet.swift#MEACleaningSheet.room": "n/a — the room a dialog may take is the page's own: the dialog's max-height in app.css",
+    "Modules/MEATool/Sources/MEAToolUI/MEACleaningSheet.swift#MEACleaningSheet.window": "n/a — an AppKit window; the page's is the <dialog> Dialog draws"
   }
 }

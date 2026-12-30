@@ -5153,7 +5153,7 @@ button.uefi-title {
   cursor: default;
 }
 
-/* The rows of Clear ME's dialog: the steps, then what the question says.
+/* What Unlock FD's question says.
 
    @upstream Modules/MEATool/Sources/MEAToolUI/MEACleaningAlert.swift#MEACleaningAlert.width */
 .me-clean-rows {
@@ -5167,9 +5167,7 @@ button.uefi-title {
 
 /* More text than the window has room for scrolls, so that the title and the buttons stay on screen,
    and the scroller is always drawn: a hidden one would not say that a warning is below. Its room is
-   the dialog's own padding. The 10rem are the title, the buttons and the room around them.
-
-   @upstream Modules/MEATool/Sources/MEAToolUI/MEACleaningAlert.swift#MEACleaningAlert.leastHeight */
+   the dialog's own padding. The 10rem are the title, the buttons and the room around them. */
 .me-clean-body {
   width: 335px;
   max-height: max(80px, calc(100vh - 10rem - max(0px, var(--moved-down, 0px))));
@@ -5191,13 +5189,6 @@ button.uefi-title {
   background: var(--text-faint) content-box;
 }
 
-/* Between the steps and what is under them. */
-.me-clean-line {
-  margin: 10px 0;
-  border: 0;
-  border-top: 1px solid var(--border);
-}
-
 .me-clean-row {
   display: flex;
   align-items: flex-start;
@@ -5205,11 +5196,12 @@ button.uefi-title {
   line-height: 16px;
 }
 
-.me-clean-row[data-mark="later"] {
+.me-clean-row[data-mark="waiting"] {
   color: var(--text-faint);
 }
 
-/* @upstream Modules/MEATool/Sources/MEAToolUI/MEACleaningAlert.swift#MEACleaningAlert.markSize */
+/* @upstream Modules/MEATool/Sources/MEAToolUI/MEACleaningAlert.swift#MEACleaningAlert.markSize
+   @upstream Modules/MEATool/Sources/MEAToolUI/MEACleaningSheet.swift#MEACleaningSheet.markSize */
 .me-clean-mark {
   flex: none;
   display: grid;
@@ -5229,6 +5221,198 @@ button.uefi-title {
   height: 12px;
   border: 1.5px dotted currentColor;
   border-radius: 50%;
+}
+
+/* Clear ME: the title with the steps under it, two columns, the buttons. From page to page only the
+   bottom edge moves; more than the window holds scrolls between the title and the buttons.
+
+   @upstream Modules/MEATool/Sources/MEAToolUI/MEACleaningSheet.swift#MEACleaningSheet.build
+   @upstream Modules/MEATool/Sources/MEAToolUI/MEACleaningSheet.swift#MEACleaningSheet.fit */
+.me-wizard {
+  --wizard-top: min(6rem, 8vh);
+  box-sizing: border-box;
+  width: min(699px, 94vw);
+  max-width: none;
+  max-height: calc(100vh - 2 * var(--wizard-top) - max(0px, var(--moved-down, 0px)));
+  margin-top: var(--wizard-top);
+  margin-bottom: auto;
+}
+
+.me-wizard[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.dialog-head.is-iconed {
+  flex: none;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 14px 20px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.dialog-head.is-iconed .dialog-title {
+  padding: 0;
+}
+
+/* @upstream Modules/MEATool/Sources/MEAToolUI/MEACleaningSheet.swift#MEACleaningSheet.trail */
+.me-wizard-trail {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-faint);
+  font-size: 11px;
+}
+
+.me-wizard-trail li:not(:last-child)::after {
+  content: "›";
+  margin: 0 9px;
+  color: var(--text-faint);
+  font-weight: normal;
+}
+
+.me-wizard-trail [aria-current] {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.me-wizard-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* @upstream Modules/MEATool/Sources/MEAToolUI/MEACleaningSheet.swift#MEACleaningSheet.leastHeight */
+.me-wizard-body {
+  min-height: 80px;
+  padding: 16px 20px;
+  overflow: hidden auto;
+  outline: none;
+  font-size: 13px;
+  line-height: 16px;
+}
+
+/* Always drawn where there is more to read: a hidden one would not say that a warning is below. */
+.me-wizard-body::-webkit-scrollbar {
+  width: 11px;
+}
+
+.me-wizard-body::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background: var(--text-faint) content-box;
+}
+
+.me-wizard-body :is(p, h3) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.me-wizard-body .me-wizard-intro {
+  margin-bottom: 16px;
+}
+
+/* @upstream Modules/MEATool/Sources/MEAToolUI/MEACleaningSheet.swift#MEACleaningSheet.leftWidth
+   @upstream Modules/MEATool/Sources/MEAToolUI/MEACleaningSheet.swift#MEACleaningSheet.rightWidth
+   @upstream Modules/MEATool/Sources/MEAToolUI/MEACleaningSheet.swift#MEACleaningSheet.gutter */
+.me-wizard-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 370fr) minmax(0, 273fr);
+}
+
+.me-wizard-column {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  padding-right: 16px;
+}
+
+.me-wizard-column + .me-wizard-column {
+  padding: 0 0 0 16px;
+  border-left: 1px solid var(--border);
+}
+
+/* A heading that is not the first opens a group. */
+.me-wizard-column > h3:not(:first-child) {
+  margin-top: 7px;
+}
+
+.me-wizard-heading {
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.me-wizard-title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.me-wizard-note {
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.me-wizard-file {
+  font-weight: 500;
+}
+
+.me-wizard-setting {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 8px;
+  font-size: 12px;
+}
+
+.me-wizard-setting > :first-child {
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-weight: 500;
+}
+
+.me-wizard-setting > :last-child {
+  color: var(--text-muted);
+}
+
+.me-wizard-choice {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.me-wizard-choice input {
+  flex: none;
+  width: 14px;
+  margin: 0;
+}
+
+/* @upstream Modules/MEATool/Sources/MEAToolUI/MEACleaningSheet.swift#MEACleaningSheet.indent */
+.me-wizard-under {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  padding-left: 20px;
+}
+
+.me-wizard .dialog-actions {
+  flex: none;
+  padding: 11px 20px 12px;
+  border-top: 1px solid var(--border);
+}
+
+.me-wizard .dialog-actions .toolbar-button {
+  min-width: 90px;
+}
+
+.me-wizard-cancel {
+  margin-right: auto;
 }
 
 /* What Unlock FD has done: the ME configuration, then the two tables of the rights side by side,

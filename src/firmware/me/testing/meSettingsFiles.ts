@@ -121,11 +121,20 @@ export function homeFiles(files: readonly RunningFile[]): MFSBuiltFile[] {
 }
 
 /** @upstream Packages/MEFirmware/Tests/MEFirmwareTests/OEMSettingsFileTests.swift#OEMSettingsFileTests.intel */
-export const intelStream = (value: number): Uint8Array =>
+export const intelStream = (value: number, port = 1): Uint8Array =>
   named([
     ["a/x", 1, 0, [value]],
-    ["pavp/hdcp_ports", 1, 0x400, [1]],
+    ["pavp/hdcp_ports", 1, 0x400, [port]],
   ]);
+
+/**
+ * A file 6 with none of the settings of `intelStream`.
+ *
+ * @upstream Packages/MEFirmware/Tests/MEFirmwareTests/OEMSettingsFileTests.swift#OEMSettingsFileTests.otherVariant
+ */
+export const OTHER_VARIANT = named(
+  Array.from({ length: 9 }, (_, at): NamedSetting => [`a/${at}`, 1, 0, [1]])
+);
 
 /**
  * Two files the configuration map of CSME 12 has.

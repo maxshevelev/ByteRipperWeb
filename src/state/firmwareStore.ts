@@ -2054,9 +2054,11 @@ async function askAboutCleaning(
 
 /**
  * The pane's ME region in its factory state, as the writes that bring it there: nothing is written.
- * `major` is the analysis's version of the firmware. Nothing when the file changed meanwhile — the
- * writes would be of other bytes — or the panel closed; `english` is an agent's call, which is told
- * of the close.
+ * `major` is the analysis's version of the firmware; `file` gives the OEM settings the region has
+ * lost, or Intel's, and `intelSource` what an earlier file gave of Intel's. Nothing when the file
+ * changed meanwhile — the writes would be of other bytes — or the panel closed; `english` is an
+ * agent's call, which is told of the close. `from` is the content a dialog was opened over: a plan
+ * of any other is not what its reader was told of.
  *
  * @upstream Modules/MEATool/Sources/MEATool/MEACleaning.swift#MEACleaning.plan
  * @upstream-differs worked out in the ME worker, which reads the region as it begins: the table is
@@ -2066,17 +2068,22 @@ export async function planPaneMeCleaning(
   pane: PaneId,
   major: number,
   progress: (step: CleaningStep) => void,
-  english = false
+  options: Pick<MeCleanRequest, "file" | "intelSource"> & {
+    readonly english?: boolean;
+    readonly from?: ContentStamp | undefined;
+  } = {}
 ): Promise<(MeCleanResponse & { readonly over: ContentStamp }) | undefined> {
-  const over = contentStamp(pane);
-  if (over === undefined) return undefined;
+  const { english = false, file, intelSource, from } = options;
+  const over = from ?? contentStamp(pane);
+  if (over === undefined || !contentIsStill(pane, over)) return undefined;
   progress("reading");
   let fileTableText: string | undefined;
   if (needsLayoutTable(major)) {
     progress("layoutTable");
     fileTableText = (await settled(fileTableStore, () => loadFileTable())).body?.text;
   }
-  const response = await askAboutCleaning(pane, { kind: "meClean", fileTableText }, progress);
+  const request = { kind: "meClean", fileTableText, file, intelSource } as const;
+  const response = await askAboutCleaning(pane, request, progress);
   const problem = problemOfEnd(response, english);
   if (problem !== undefined) return { kind: "meClean", id: 0 as JobId, problem, over };
   if (response.kind !== "meClean" || !contentIsStill(pane, over)) return undefined;

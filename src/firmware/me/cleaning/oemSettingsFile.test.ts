@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   convertedSettings,
   rebuiltSettings,
+  SettingsNotRebuilt,
   settingsRows,
 } from "@/firmware/me/cleaning/oemSettingsFile";
 import { bundledIntelConfigurations } from "@/firmware/me/data/intelConfigurations";
@@ -38,6 +39,16 @@ const rules = (list: readonly (readonly [number, number])[], access = 0x0c) =>
   list.flatMap(([number, value]) => [...le(number, 4), ...le(access, 3), 4, ...le(value, 4)]);
 
 const RULES = 0x1009_0100;
+
+/** What is made, or nothing where the running files do not give it. */
+function unlessNotRebuilt<T>(make: () => T): T | undefined {
+  try {
+    return make();
+  } catch (error) {
+    if (error instanceof SettingsNotRebuilt) return undefined;
+    throw error;
+  }
+}
 
 describe("file 7 for another file 6", () => {
   // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/OEMSettingsFileTests.swift#OEMSettingsFileTests.testAnOEMsSettingWithoutAPlaceIsNamed
@@ -217,7 +228,7 @@ describe("file 7 from the running files", () => {
   const running = (...files: RunningFile[]): MFSLowLevelFile[] =>
     homeFiles(files).map(({ index, content }) => ({ index, content, extents: [], intact: true }));
   const rebuilt = (files: MFSLowLevelFile[], old: Uint8Array, own = old, major = 12) =>
-    rebuiltSettings({ files, old, own, major, platform: 0 });
+    unlessNotRebuilt(() => rebuiltSettings({ files, old, own, major, platform: 0 }));
 
   // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/OEMSettingsFileTests.swift#OEMSettingsFileTests.testARunningSettingWithoutAPlaceIsNamed
   it("names a running setting without a place", () => {

@@ -8,6 +8,8 @@ import {
   unlockDescriptor,
 } from "@/firmware/me/cleaning/descriptorUnlocker";
 import { cleanMeRegion, isMeRegionClean } from "@/firmware/me/cleaning/meRegionCleaner";
+import { regionVersion } from "@/firmware/me/cleaning/meRegionLayout";
+import { readSettingsSource, SourceUnfit } from "@/firmware/me/cleaning/oemSettingsSource";
 import { CleaningRefused } from "@/firmware/me/cleaning/refusal";
 import { FileTable } from "@/firmware/me/data/fileTable";
 import { MEADatabase } from "@/firmware/me/data/meaDatabase";
@@ -22,7 +24,7 @@ import { ConfigRecordPaths } from "@/tools/configRecordPaths";
 import { EFSFileNames } from "@/tools/efsFileNames";
 import { MFSFileNames } from "@/tools/mfsFileNames";
 import { BlobByteSource } from "@/workers/blobByteSource";
-import type { MeWorkerRequest, MeWorkerResponse } from "@/workers/protocol";
+import type { MeCleanResponse, MeWorkerRequest, MeWorkerResponse } from "@/workers/protocol";
 
 /**
  * A pane's ME region read, digested and its files named — beside the worker that holds the UEFI
@@ -224,21 +226,27 @@ function answer(request: MeWorkerRequest): void {
       }
       const table =
         request.fileTableText === undefined ? undefined : parsedFileTable(request.fileTableText);
+      const { file, intelSource } = request;
+      // Told with whatever comes of it: the version of the dump, or of the file given.
+      let told: Pick<MeCleanResponse, "source" | "version"> = {};
       try {
-        const outcome = cleanMeRegion(region.bytes, table, (stage) =>
-          post({ kind: "meCleanStage", id: request.id, stage })
-        );
+        if (file === undefined) told = { version: regionVersion(region.bytes) };
+        else told = { source: readSettingsSource(file.bytes) };
+        const outcome = cleanMeRegion(region.bytes, table, {
+          source: file?.isIntel === true ? undefined : told.source,
+          intelSource: file?.isIntel === true ? told.source : intelSource,
+          progress: (stage) => post({ kind: "meCleanStage", id: request.id, stage }),
+        });
         const writes = outcome.writes.map(({ offset, bytes }) => ({
           offset: region.regionOffset + offset,
           bytes,
         }));
-        post({ kind: "meClean", id: request.id, outcome: { ...outcome, writes } });
+        post({ kind: "meClean", id: request.id, ...told, outcome: { ...outcome, writes } });
       } catch (error) {
-        post(
-          error instanceof CleaningRefused
-            ? { kind: "meClean", id: request.id, refusal: error.refusal }
-            : { kind: "meClean", id: request.id, problem: String(error) }
-        );
+        const answered = { kind: "meClean", id: request.id, ...told } as const;
+        if (error instanceof CleaningRefused) post({ ...answered, refusal: error.refusal });
+        else if (error instanceof SourceUnfit) post({ ...answered, unfit: error.unfit });
+        else post({ ...answered, problem: String(error) });
       }
       return;
     }

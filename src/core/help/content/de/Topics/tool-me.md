@@ -1,4 +1,4 @@
-@source-sha 80a173853a2b7c22253cc84200a2b8ef224186bb2ea8a1692b49b5a5d2433895
+@source-sha 04eff9e1717e37a85cd22f2f1ea53ee871aaccdefbf500676c158bd43479fb7c
 # ME Analyzer
 
 > Welche Intel-Management-Engine-Firmware das Image enthält und aus welchen Strukturen sie besteht.
@@ -35,9 +35,9 @@ Die Auswahl einer Zeile scrollt den Dump zu diesen Bytes und umrandet sie. Eine 
 
 Die Schaltfläche **Clear ME** in der Registerkartenzeile setzt die ME-Region in den Werkszustand zurück. Die Region einer benutzten Platine enthält Daten, die für genau einen PCH geschrieben wurden; auf einem anderen PCH sind sie ungültig. Das Bereinigen entfernt diese Daten und behält die Firmware und die OEM-Einstellungen; beim ersten Start legt die Engine ihre Daten neu an. Die Funktion ist für CSME 11 bis 16, 18 und 19 verfügbar und lässt sich in einem Schritt widerrufen. Vor der Änderung werden die Bereiche aufgeführt, die neu geschrieben werden. Die Schaltfläche ist nicht verfügbar, wenn die Region sich bereits im Werkszustand befindet oder die Datei schreibgeschützt ist.
 
-Bei CSME 11 bis 14 liegen die OEM-Einstellungen im Dateisystem selbst, in der Datei `fitc.cfg`. Ist nach einem Firmware-Update eine frühere `intel.cfg` in der Region verblieben, wird sie durch die Datei für diese Version ersetzt, sofern ByteRipper sie enthält. Fehlt `fitc.cfg`, wird sie bei CSME 11 und 12 aus den Arbeitsdateien der ME wiederhergestellt. Verschlüsselte Einstellungen, etwa der HDCP-Port, sind dort nicht lesbar und erhalten die Standardwerte von Intel; die Rückfrage vor der Änderung nennt sie. Enthält das BIOS-Image des Herstellers für die Platine eine saubere ME-Region, sind deren Einstellungen genauer. Lässt sich eine Datei weder ersetzen noch wiederherstellen, bleibt die Region unverändert, und die Meldung nennt den Grund.
+Bei CSME 11 bis 14 liegen die OEM-Einstellungen im Dateisystem selbst, in der Datei `fitc.cfg`. Ist nach einem Firmware-Update eine frühere `intel.cfg` in der Region verblieben, wird sie durch die Datei für diese Version ersetzt, sofern ByteRipper sie enthält. Fehlt `fitc.cfg`, wird sie bei CSME 11 und 12 aus den Arbeitsdateien der ME wiederhergestellt. Verschlüsselte Einstellungen, etwa der HDCP-Port, sind dort nicht lesbar. **Clear ME** führt diese Einstellungen auf und bietet an, sie aus einer anderen Datei zu übernehmen: aus dem BIOS des Herstellers oder einem Dump der gleichen Platine mit `fitc.cfg` im MFS. Ohne Datei erhalten die verschlüsselten Einstellungen die Standardwerte von Intel. Geprüft wird nur die ME-Version: Ob die Datei zur gleichen Platine gehört, müssen Sie selbst sicherstellen. Lässt sich eine Datei weder ersetzen noch wiederherstellen, ist zum Bereinigen eine Datei erforderlich, die sie enthält.
 
-! Das Bereinigen ändert weder die Fuses des PCH noch die Einstellungen für End of Manufacturing oder den Flash-Descriptor. Prüfen Sie vor dem Schreiben des Flash-Chips die Zeile **EOM on First Boot**: Auf einem neuen PCH ist das Schließen von Manufacturing unumkehrbar. Die bereinigten Regionen wurden mit Werksimages verglichen; ein Start auf einer Platine mit anderem PCH wurde nicht erprobt. Bewahren Sie den ursprünglichen Dump auf.
+! Das Bereinigen ändert weder die Fuses des PCH noch die Einstellungen für End of Manufacturing oder den Flash-Descriptor. Prüfen Sie vor dem Schreiben des Flash-Chips die Zeile **EOM on First Boot**: Auf einem neuen PCH ist das Schließen von Manufacturing unumkehrbar. Bewahren Sie den ursprünglichen Dump auf.
 
 ## Flash-Descriptor entsperren
 

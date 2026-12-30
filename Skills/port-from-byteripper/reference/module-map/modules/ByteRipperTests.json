@@ -2349,7 +2349,6 @@
     "ByteRipperTests/AppTabDropZoneTests.swift#AppTabDropZoneTests.testAFileOpenInAnotherTabIsShownThereOrMoved": "n/a — the tab made of the files going again is the shell's (desktop/windows.cjs `closeEmptyNewTab`), outside src/, which the anchor check reads; tested in desktop/test/windows.test.cjs",
     "ByteRipperTests/AppTabDropZoneTests.swift#AppTabDropZoneTests.testAFileThatIsGoneLeavesNoEmptyTab": "n/a — the tab made of the files going again is the shell's (desktop/windows.cjs `closeEmptyNewTab`), outside src/, which the anchor check reads; tested in desktop/test/windows.test.cjs",
     "ByteRipperTests/AppTabDropZoneTests.swift#AppTabDropZoneTests.testAnEmptyNewWindowStaysOnlyWhenItIsTheLast": "n/a — the tab made of the files going again is the shell's (desktop/windows.cjs `closeEmptyNewTab`), outside src/, which the anchor check reads; tested in desktop/test/windows.test.cjs",
-    "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testTheRestoreWindowKeepsItsMarginAtTheBottom": "n/a — the browser lays the window's page out, and the tests here lay nothing out: the window's height is what its page comes to (desktop/restoreProgress.cjs), measured in the shell",
-    "ByteRipperTests/MEAToolFlowTests.swift#MEAToolFlowTests.testTheCleaningDialogStaysOnTheScreen": "n/a — measures an AppKit sheet on the screen; the page's rule is a max-height in app.css"
+    "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testTheRestoreWindowKeepsItsMarginAtTheBottom": "n/a — the browser lays the window's page out, and the tests here lay nothing out: the window's height is what its page comes to (desktop/restoreProgress.cjs), measured in the shell"
   }
 }

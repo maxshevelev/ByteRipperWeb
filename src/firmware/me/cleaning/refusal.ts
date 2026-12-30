@@ -22,11 +22,6 @@ export type CleaningRefusal =
         | /** The region holds no state of a platform: nothing to clean. */ "alreadyClean"
         | /** A file to be carried over cannot be read whole. */ "damagedFileSystem"
         /**
-         * The OEM settings, file 7, are gone from the volume and cannot be made from the running ones
-         * (§6).
-         */
-        | "noOEMConfiguration"
-        /**
          * File 6 is not the one the signed manifest names, and the catalogue does not have that one
          * (§6).
          */
@@ -42,8 +37,30 @@ export type CleaningRefusal =
    * could not be read.
    */
   | { readonly kind: "unsupported"; readonly major: number | undefined }
+  /**
+   * The OEM settings, file 7, are gone from the volume or damaged, and cannot be made from the
+   * running ones (§6).
+   */
+  | {
+      readonly kind: "noOEMConfiguration";
+      readonly isDamaged: boolean;
+      readonly cause: RefusalCause;
+    }
   /** A generation that is worked out, in a variant that is not. */
   | { readonly kind: "unknownVariant"; readonly major: number };
+
+/**
+ * Why the running files do not give the OEM settings.
+ *
+ * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.Refusal.Cause
+ */
+export type RefusalCause =
+  | /** It is worked out for CSME 11 and 12 alone. */ {
+      readonly kind: "generation";
+      readonly major: number;
+    }
+  | { readonly kind: "unreadable" }
+  | /** These are gone, by path. */ { readonly kind: "missing"; readonly paths: readonly string[] };
 
 /** A refusal thrown: plain data inside, as it crosses from a worker. */
 export class CleaningRefused extends Error {
@@ -56,5 +73,6 @@ export class CleaningRefused extends Error {
   }
 }
 
-export const refused = (kind: Exclude<CleaningRefusal["kind"], "unsupported" | "unknownVariant">) =>
-  new CleaningRefused({ kind });
+export const refused = (
+  kind: Exclude<CleaningRefusal["kind"], "unsupported" | "unknownVariant" | "noOEMConfiguration">
+) => new CleaningRefused({ kind });

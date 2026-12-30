@@ -2,6 +2,7 @@ import type { ImageRange } from "@/firmware/imageReader";
 import { filledWith, find, tagBytes, u16 } from "@/firmware/me/bytes";
 import { holdsBIOS } from "@/firmware/me/cleaning/biosSignature";
 import { emptiedEfs } from "@/firmware/me/cleaning/efsBuilder";
+import { locateMfs, majorVersion } from "@/firmware/me/cleaning/meRegionLayout";
 import {
   buildMfsVolume,
   crc16,
@@ -9,8 +10,25 @@ import {
   mfsVolumeSize,
   put16,
 } from "@/firmware/me/cleaning/mfsBuilder";
-import { convertedSettings, rebuiltSettings } from "@/firmware/me/cleaning/oemSettingsFile";
-import { type CleaningRefusal, CleaningRefused, refused } from "@/firmware/me/cleaning/refusal";
+import {
+  convertedSettings,
+  rebuiltSettings,
+  replacedSettings,
+  SettingsNotRebuilt,
+  type WrittenSettings,
+} from "@/firmware/me/cleaning/oemSettingsFile";
+import {
+  intelFrom,
+  type OEMSettingsSource,
+  SourceUnfit,
+  settingsFrom,
+} from "@/firmware/me/cleaning/oemSettingsSource";
+import {
+  type CleaningRefusal,
+  CleaningRefused,
+  type RefusalCause,
+  refused,
+} from "@/firmware/me/cleaning/refusal";
 import { carriedSensorConfiguration } from "@/firmware/me/cleaning/sensorConfiguration";
 import type { FileTable } from "@/firmware/me/data/fileTable";
 import {
@@ -19,9 +37,9 @@ import {
   namedIntelConfiguration,
 } from "@/firmware/me/data/intelConfigurations";
 import { parseEfs } from "@/firmware/me/fileSystem/efs";
-import { MFS_PAGE_SIZE, type MFSVolumeInfo, parseMfs } from "@/firmware/me/fileSystem/mfs";
-import { meRegion } from "@/firmware/me/layout/flashDescriptor";
-import { decodeFpt, type FPTPartition, findFptAnchor } from "@/firmware/me/layout/fpt";
+import { isEomOrderedIn } from "@/firmware/me/fileSystem/eomSetting";
+import { MFS_PAGE_SIZE, type MFSVolumeInfo } from "@/firmware/me/fileSystem/mfs";
+import type { FPTPartition } from "@/firmware/me/layout/fpt";
 
 /**
  * Returns an initialized CSME 11–16, 18 or 19 region to the state the factory flashed, from nothing
@@ -76,12 +94,6 @@ export interface CleaningOutcome {
    * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.Outcome.configuration
    */
   readonly configuration: CleanedConfiguration;
-  /**
-   * The platform the MFS volume names.
-   *
-   * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.Outcome.platform
-   */
-  readonly platform: number | undefined;
 }
 
 /** @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.Configuration */
@@ -124,7 +136,65 @@ export interface CleanedConfiguration {
    * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.Configuration.isAMTUsed
    */
   readonly isAMTUsed: boolean;
+  /**
+   * Those of `unread` that are not encrypted: lost, or damaged.
+   *
+   * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.Configuration.lost
+   */
+  readonly lost: readonly string[];
+  /**
+   * File 7 is there and does not read whole.
+   *
+   * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.Configuration.isOEMDamaged
+   */
+  readonly isOEMDamaged: boolean;
+  /**
+   * What the reader's file gave. Settings it gave are in neither `unread` nor `uncertain`.
+   *
+   * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.Configuration.source
+   */
+  readonly source: GivenSettings | undefined;
 }
+
+/**
+ * What came out of the reader's file (`OEMSettingsSource`).
+ *
+ * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.Source
+ */
+export interface GivenSettings {
+  /**
+   * File 6.
+   *
+   * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.Source.isIntelTaken
+   */
+  readonly isIntelTaken: boolean;
+  /**
+   * The whole of file 7.
+   *
+   * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.Source.isOEMTaken
+   */
+  readonly isOEMTaken: boolean;
+  /**
+   * Single settings, by path.
+   *
+   * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.Source.settings
+   */
+  readonly settings: readonly string[];
+  /**
+   * The first boot is ordered to close End of Manufacturing by it.
+   *
+   * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.Source.closesManufacturing
+   */
+  readonly closesManufacturing: boolean;
+}
+
+/** @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.Source.init */
+export const NOTHING_GIVEN: GivenSettings = {
+  isIntelTaken: false,
+  isOEMTaken: false,
+  settings: [],
+  closesManufacturing: false,
+};
 
 /** @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.Configuration.init */
 export const KEPT_CONFIGURATION: CleanedConfiguration = {
@@ -134,27 +204,10 @@ export const KEPT_CONFIGURATION: CleanedConfiguration = {
   unread: [],
   uncertain: [],
   isAMTUsed: false,
+  lost: [],
+  isOEMDamaged: false,
+  source: undefined,
 };
-
-/** @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.Outcome.isShortTable */
-const isShortTable = (outcome: Pick<CleaningOutcome, "major" | "platform">): boolean =>
-  outcome.major === 14 && outcome.platform === 5;
-
-/**
- * The version as a reader knows it: 14.5 is a variant of its own.
- *
- * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.Outcome.version
- */
-export const cleanedVersion = (outcome: Pick<CleaningOutcome, "major" | "platform">): string =>
-  isShortTable(outcome) ? "14.5" : String(outcome.major);
-
-/**
- * No clean image of the same build was at hand to compare with (§1).
- *
- * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.Outcome.isUnproven
- */
-export const isUnproven = (outcome: Pick<CleaningOutcome, "major" | "platform">): boolean =>
-  outcome.major === 13 || outcome.major === 19 || isShortTable(outcome);
 
 /**
  * What `cleanMeRegion` is doing, in this order. A volume without an EFS partition has no
@@ -167,17 +220,24 @@ export type CleaningStage = "checking" | "erasing" | "buildingMFS" | "buildingEF
 /**
  * The bytes to write over `region`, which starts at the ME region's start (or is a whole image).
  * `fileTable` is needed for CSME 15 and 16 alone: the tables of 18 and later ship with the engine.
- * `progress` is called as each stage begins. `catalogue` stands in for the files the app carries.
- * Throws `CleaningRefused`; `region` is not changed.
+ * `source` gives the OEM settings the region has lost, and nothing else; `intelSource` gives file 6
+ * alone, as it need not be from the same board. `progress` is called as each stage begins.
+ * `catalogue` stands in for the files the app carries. Throws `CleaningRefused`, or `SourceUnfit`
+ * where nothing can be had from a source; `region` is not changed.
  *
  * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.clean
  */
 export function cleanMeRegion(
   region: Uint8Array,
   fileTable: FileTable | undefined,
-  progress: (stage: CleaningStage) => void = () => {},
-  catalogue?: readonly Uint8Array[]
+  options: {
+    readonly source?: OEMSettingsSource | undefined;
+    readonly intelSource?: OEMSettingsSource | undefined;
+    readonly progress?: (stage: CleaningStage) => void;
+    readonly catalogue?: readonly Uint8Array[];
+  } = {}
 ): CleaningOutcome {
+  const { source, intelSource, progress = () => {}, catalogue } = options;
   progress("checking");
   const { bounds, areas: changing, marks, live, mfs, volume, major, isNewVolume } = examine(region);
 
@@ -196,15 +256,20 @@ export function cleanMeRegion(
         bounds,
         catalogue ?? bundledIntelConfigurations()
       );
-      if (named === undefined) throw refused("foreignIntelConfiguration");
-      own = named;
+      if (named !== undefined) {
+        own = named;
+      } else if (intelSource !== undefined) {
+        own = intelFrom(intelSource, region, bounds, major);
+        configuration = { ...configuration, source: { ...NOTHING_GIVEN, isIntelTaken: true } };
+      } else {
+        throw refused("foreignIntelConfiguration");
+      }
       configuration = { ...configuration, isIntelReplaced: true };
     }
-    let oem = volume.files.find((file) => file.index === 7)?.content;
-    if (oem !== undefined && oem.length > 0) {
-      if (volume.files.find((file) => file.index === 7)?.intact !== true) {
-        throw refused("damagedFileSystem");
-      }
+    const stored = volume.files.find((file) => file.index === 7 && file.content.length > 0);
+    let oem: Uint8Array;
+    if (stored?.intact === true) {
+      oem = stored.content;
       if (configuration.isIntelReplaced) {
         const converted = convertedSettings(oem, present, own, major);
         if (converted === undefined) throw refused("damagedFileSystem");
@@ -213,17 +278,10 @@ export function cleanMeRegion(
       }
       oem = carriedSensorConfiguration(oem, volume.files, major, volume.ftblPlatform);
     } else {
-      const rebuilt = rebuiltSettings({
-        files: volume.files,
-        old: present,
-        own,
-        major,
-        platform: volume.ftblPlatform,
-      });
-      if (rebuilt === undefined) throw refused("noOEMConfiguration");
-      const { stream, ...findings } = rebuilt;
-      oem = stream;
-      configuration = { ...configuration, ...findings, isOEMRebuilt: true };
+      const found = { ...configuration, isOEMDamaged: stored !== undefined };
+      const made = oemSettings(volume, { old: present, own, major, source, configuration: found });
+      oem = made.stream;
+      configuration = made.configuration;
     }
     kept = [
       { index: 6, content: own },
@@ -276,7 +334,79 @@ export function cleanMeRegion(
       )
     )
     .map((partition) => partition.name);
-  return { major, platform: volume.ftblPlatform, areas, writes, configuration };
+  return { major, areas, writes, configuration };
+}
+
+/**
+ * File 7 where the volume has none that reads: from the running files, with what they do not tell
+ * from `source`, or the whole of it from there. With it, `configuration` and what became of it.
+ *
+ * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.oemSettings
+ */
+function oemSettings(
+  volume: MFSVolumeInfo,
+  options: {
+    readonly old: Uint8Array;
+    readonly own: Uint8Array;
+    readonly major: number;
+    readonly source: OEMSettingsSource | undefined;
+    readonly configuration: CleanedConfiguration;
+  }
+): { readonly stream: Uint8Array; readonly configuration: CleanedConfiguration } {
+  const { old, own, major, source, configuration } = options;
+  const { files, ftblPlatform: platform } = volume;
+  const wanted = { intel: own, major, platform };
+  const given = configuration.source ?? NOTHING_GIVEN;
+  let rebuilt: WrittenSettings;
+  try {
+    rebuilt = rebuiltSettings({ files, old, own, major, platform });
+  } catch (error) {
+    if (!(error instanceof SettingsNotRebuilt)) throw error;
+    if (source === undefined) {
+      const { reason } = error;
+      const cause: RefusalCause =
+        reason === "generation"
+          ? { kind: "generation", major }
+          : reason === "unreadable"
+            ? { kind: "unreadable" }
+            : { kind: "missing", paths: reason.missing };
+      const { isOEMDamaged: isDamaged } = configuration;
+      throw new CleaningRefused({ kind: "noOEMConfiguration", isDamaged, cause });
+    }
+    const { file } = settingsFrom(source, wanted);
+    const closesManufacturing = isEomOrderedIn(file.stream, major) ?? false;
+    return {
+      stream: carriedSensorConfiguration(file.stream, files, major, platform),
+      configuration: {
+        ...configuration,
+        source: { ...given, isOEMTaken: true, closesManufacturing },
+        dropped: file.dropped,
+      },
+    };
+  }
+  const { stream, ...findings } = rebuilt;
+  const made = { ...configuration, ...findings, isOEMRebuilt: true };
+  if (source === undefined) return { stream, configuration: made };
+  const { file, absent } = settingsFrom(source, wanted);
+  const settings = [...rebuilt.unread, ...rebuilt.uncertain].filter((key) => !absent.has(key));
+  const taken = new Set(settings);
+  const joined = replacedSettings(taken, { file: stream, other: file.stream, intel: own }, major);
+  if (joined === undefined) throw new SourceUnfit({ kind: "damaged" });
+  const isLeft = (key: string) => !taken.has(key);
+  return {
+    stream: joined,
+    configuration: {
+      ...made,
+      source: {
+        ...given,
+        settings,
+        closesManufacturing: isEomOrderedIn(joined, major) ?? false,
+      },
+      unread: rebuilt.unread.filter(isLeft),
+      lost: rebuilt.lost.filter(isLeft),
+      uncertain: rebuilt.uncertain.filter(isLeft),
+    },
+  };
 }
 
 /**
@@ -453,77 +583,6 @@ const PLATFORMS: ReadonlyMap<number, readonly number[]> = new Map([
 
 /** @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.supportedVersions */
 export const SUPPORTED_VERSIONS: ReadonlySet<number> = new Set(PLATFORMS.keys());
-
-/**
- * The partitions, the MFS volume among them, the table's own bytes, and the ME region where a
- * descriptor says it.
- *
- * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.locate
- */
-export function locateMfs(region: Uint8Array):
-  | {
-      readonly all: readonly FPTPartition[];
-      readonly mfs: FPTPartition;
-      readonly volume: MFSVolumeInfo;
-      readonly table: ImageRange;
-      readonly bounds: ImageRange | undefined;
-    }
-  | undefined {
-  const described = meRegion(region);
-  const bounds =
-    described === undefined
-      ? undefined
-      : { start: described.base, end: Math.min(described.base + described.size, region.length) };
-  let from = bounds?.start ?? 0;
-  const end = bounds?.end ?? region.length;
-  while (from < end) {
-    const anchor = findFptAnchor(region, { start: from, end });
-    if (anchor === undefined) return undefined;
-    const table = decodeFpt(region, anchor);
-    const mfs = table?.partitions.find((one) => one.name === "MFS");
-    if (
-      table !== undefined &&
-      mfs !== undefined &&
-      mfs.offset > 0 &&
-      mfs.size >= MFS_PAGE_SIZE &&
-      mfs.offset + mfs.size <= region.length
-    ) {
-      const volume = parseMfs(region, mfs.offset, mfs.size);
-      if (volume !== undefined) {
-        const rows = { start: anchor, end: anchor + 0x20 * (1 + table.partitions.length) };
-        return { all: table.partitions, mfs, volume, table: rows, bounds };
-      }
-    }
-    from = anchor + 4;
-  }
-  return undefined;
-}
-
-/**
- * The major version in the manifest of the `FTPR` code partition; CSME 18 and later have none, and
- * carry the version in `RBEP`.
- *
- * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.majorVersion
- */
-export function majorVersion(bytes: Uint8Array): number | undefined {
-  return majorVersionOf("FTPR", bytes) ?? majorVersionOf("RBEP", bytes);
-}
-
-function majorVersionOf(name: string, bytes: Uint8Array): number | undefined {
-  const directory = tagBytes("$CPD");
-  const manifest = tagBytes("$MN2");
-  const wanted = tagBytes(name);
-  for (
-    let found = find(bytes, directory, 0, bytes.length);
-    found >= 0;
-    found = find(bytes, directory, found + 4, bytes.length)
-  ) {
-    if (find(bytes, wanted, found + 12, found + 16) < 0) continue;
-    const tag = find(bytes, manifest, found, Math.min(found + 0x3000, bytes.length));
-    if (tag >= 0 && tag + 10 <= bytes.length) return u16(bytes, tag + 8);
-  }
-  return undefined;
-}
 
 /** @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.isInitialized */
 function isInitialized(

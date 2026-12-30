@@ -48,6 +48,7 @@ import {
   meDatabaseStore,
 } from "@/state/meDatabaseStore";
 import type { ToolSessionState } from "@/state/parkedToolState";
+import { contentStamp } from "@/state/toolEdits";
 import { useStore } from "@/state/useStore";
 import { clearZones, publishZones } from "@/state/zoneStore";
 import { ConfigRecordPaths } from "@/tools/configRecordPaths";
@@ -58,14 +59,11 @@ import {
   meAgentLocator,
   meAgentQueries,
 } from "@/tools/me/agent/meAgentModule";
-import {
-  type CleaningDialogState,
-  cleanWords,
-  MeaCleaningDialog,
-  unlockWords,
-} from "@/tools/me/MeaCleaningDialog";
+import { type CleaningDialogState, MeaCleaningDialog } from "@/tools/me/MeaCleaningDialog";
+import { MeaCleaningSheet } from "@/tools/me/MeaCleaningSheet";
 import { MeaUnlockedDialog } from "@/tools/me/MeaUnlockedDialog";
-import { cleaningConfirmation, cleaningExplanation, cleaningSteps } from "@/tools/me/meaCleaning";
+import type { CleaningStep } from "@/tools/me/meaCleaning";
+import { cleaningResult, MEACleaningWizard } from "@/tools/me/meaCleaningWizard";
 import {
   buildConfiguration,
   configurationRowDiffers,
@@ -937,9 +935,9 @@ function MeToolView({ context }: { readonly context: ToolContext }) {
    * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolModule.swift#MEAToolSession.cleaningTask
    */
   const [cleaning, setCleaning] = useState<
+    | { readonly change: "clean"; readonly wizard: MEACleaningWizard }
     | {
-        readonly change: "clean" | "unlock";
-        readonly major: number;
+        readonly change: "unlock";
         readonly dialog?: CleaningDialogState;
         readonly plan?: MeCleaningPlan;
         /** What an unlocking that was agreed to will have done. */
@@ -974,30 +972,61 @@ function MeToolView({ context }: { readonly context: ToolContext }) {
   const cleanRegion = async () => {
     analytics.recordTool(ME_TOOL_ID, "clean");
     if (cleaning !== undefined || context.isReadOnly || analysis === undefined) return;
-    const major = analysis.version.major;
+    const { major } = analysis.version;
     const job = ++cleaningJob.current;
-    const show = (dialog: CleaningDialogState, plan?: MeCleaningPlan) => {
-      if (job !== cleaningJob.current) return;
-      setCleaning({ change: "clean", major, dialog, ...(plan === undefined ? {} : { plan }) });
+    wizard.current = new MEACleaningWizard(major, analysis.manufacturingState);
+    const from = contentStamp(pane);
+    cleanedContent.current = from;
+    updateWizard((now) => now);
+    const update = (change: (now: MEACleaningWizard) => MEACleaningWizard) => {
+      if (job === cleaningJob.current) updateWizard(change);
     };
-    // Where the work stands: what a refusal marks.
-    let step = cleaningSteps(major)[0];
-    const refuse = (reason: string) => show({ kind: "refused", reason, step });
-    const plan = await planPaneMeCleaning(pane, major, (running) => {
-      step = running;
-      show({ kind: "working", step: running });
-    });
-    if (plan === undefined) {
-      refuse(L("The file was changed in the meantime. Try again."));
-    } else if (plan.refusal !== undefined) {
-      refuse(cleaningExplanation(plan.refusal));
-    } else if (plan.outcome === undefined) {
-      refuse(L("Could not read the file: %1$@", plan.problem ?? ""));
-    } else {
-      const { outcome, over } = plan;
-      const lines = cleaningConfirmation(outcome, analysis.manufacturingState);
-      show({ kind: "asking", lines }, { writes: outcome.writes, over });
-    }
+    const show = (step: CleaningStep) => update((now) => now.show(step));
+    const answer = await planPaneMeCleaning(pane, major, show, { from });
+    update((now) => now.finish(cleaningResult(answer), answer?.version));
+  };
+
+  /** The wizard of the dialog that is up, for what lands in it later; none while there is none. */
+  const wizard = useRef<MEACleaningWizard | undefined>(undefined);
+  /** The content that dialog was opened over. */
+  const cleanedContent = useRef<ReturnType<typeof contentStamp>>(undefined);
+  const updateWizard = (change: (now: MEACleaningWizard) => MEACleaningWizard) => {
+    if (wizard.current === undefined) return;
+    wizard.current = change(wizard.current);
+    setCleaning({ change: "clean", wizard: wizard.current });
+  };
+
+  /**
+   * Takes a file that may have the settings the region lost, and works the cleaning out with it. The
+   * file is only read.
+   *
+   * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolModule.swift#MEAToolSession.chooseSettingsFile
+   */
+  const chooseSettingsFile = async () => {
+    if (wizard.current === undefined || analysis === undefined) return;
+    const asked = cleaningJob.current;
+    const { major } = analysis.version;
+    // Any name: dumps and vendors' images end in anything.
+    const file = await context.requestFile([]);
+    // Closed meanwhile, or closed and opened again: the file was picked for another dialog.
+    if (file === undefined || wizard.current === undefined || asked !== cleaningJob.current) return;
+    const job = ++cleaningJob.current;
+    const isIntel = wizard.current.page === "intel";
+    const intelSource = isIntel ? undefined : wizard.current.intelFile?.source;
+    const chosen = { name: file.name, isIntel };
+    updateWizard((now) => now.chooseFile(chosen));
+    const given = {
+      file: { bytes: file.bytes, isIntel },
+      intelSource,
+      from: cleanedContent.current,
+    };
+    const answer = await planPaneMeCleaning(pane, major, () => {}, given);
+    // Another file was chosen meanwhile, or the dialog closed.
+    if (job !== cleaningJob.current) return;
+    const source = answer?.source;
+    const read = { ...chosen, source, version: source?.version, result: cleaningResult(answer) };
+    // The reader may have settled for the other way meanwhile.
+    updateWizard((now) => now.finishReading(read));
   };
 
   /**
@@ -1012,7 +1041,7 @@ function MeToolView({ context }: { readonly context: ToolContext }) {
   const unlockDescriptor = async () => {
     analytics.recordTool(ME_TOOL_ID, "unlock");
     if (cleaning !== undefined || context.isReadOnly || analysis === undefined) return;
-    const unlocking = { change: "unlock", major: analysis.version.major } as const;
+    const unlocking = { change: "unlock" } as const;
     const job = ++cleaningJob.current;
     setCleaning(unlocking);
     const show = (
@@ -1063,15 +1092,19 @@ function MeToolView({ context }: { readonly context: ToolContext }) {
    * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolModule.swift#MEAToolSession.finishUnlocking
    */
   const finishCleaning = async (agreed: boolean) => {
-    const plan = agreed ? cleaning?.plan : undefined;
     const unlocks = cleaning?.change === "unlock";
-    const outcome = cleaning?.unlocks;
+    const plan = !agreed ? undefined : unlocks ? cleaning.plan : cleaning?.wizard.plan;
+    const outcome = unlocks ? cleaning.unlocks : undefined;
     cleaningJob.current += 1;
+    wizard.current = undefined;
     setCleaning(undefined);
     if (plan === undefined) return;
     const problem = await (unlocks ? applyPaneDescriptorUnlock : applyPaneMeCleaning)(pane, plan);
     if (problem !== undefined) {
-      context.reportResult((unlocks ? unlockWords() : cleanWords()).refusal, problem, true);
+      const refusal = unlocks
+        ? L("The flash descriptor was not changed")
+        : L("The ME region was not changed");
+      context.reportResult(refusal, problem, true);
     } else if (outcome !== undefined) {
       await showUnlocked(outcome, plan);
     } else showNotice("cleaned", [L("ME Region Cleaned"), L("The change can be undone.")]);
@@ -1206,10 +1239,15 @@ function MeToolView({ context }: { readonly context: ToolContext }) {
           ]}
         />
       </div>
-      {cleaning?.dialog === undefined ? null : (
+      {cleaning?.change === "clean" ? (
+        <MeaCleaningSheet
+          wizard={cleaning.wizard}
+          onChange={updateWizard}
+          onChooseFile={() => void chooseSettingsFile()}
+          onEnd={(agreed) => void finishCleaning(agreed)}
+        />
+      ) : cleaning?.dialog === undefined ? null : (
         <MeaCleaningDialog
-          words={cleaning.change === "unlock" ? unlockWords() : cleanWords()}
-          {...(cleaning.change === "clean" ? { steps: cleaningSteps(cleaning.major) } : {})}
           state={cleaning.dialog}
           onAnswer={(agreed) => void finishCleaning(agreed)}
         />

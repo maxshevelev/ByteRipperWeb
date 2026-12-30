@@ -15,6 +15,7 @@ import {
 } from "@/state/firmwareStore";
 import type { PaneId } from "@/state/paneId";
 import { setUpFirmwareAgent } from "@/state/testing/firmwareAgent";
+import { contentStamp } from "@/state/toolEdits";
 import { paneState } from "@/state/workspaceStore";
 
 /**
@@ -70,9 +71,9 @@ describe("me_clear", () => {
     expect(same(await bytesNow(), factory)).toBe(true);
     expect(member(json, "areas")).toEqual(["MFS", "FLOG", "IVBP", "PSVN", "UEP"]);
     expect(member(json, "warnings")).toEqual([
-      "The first boot closes End of Manufacturing. This cannot be undone.",
       "The fTPM keys are lost: BitLocker will ask for its recovery key.",
-      "A cleaned region has not been tested on a board with another PCH. Keep the original dump.",
+      "The first boot closes End of Manufacturing. This cannot be undone.",
+      "Keep the original dump.",
     ]);
     expect(member(json, "saved")).toBe(false);
     expect(await isPaneMeClean("a")).toBe(true);
@@ -95,7 +96,8 @@ describe("me_clear", () => {
     agent.service.setEditsAllowed(true);
     const refused = await agent.call("me_clear");
     expect(refused.isError).toBe(true);
-    expect(refused.text).toContain("The OEM settings (file 7, fitc.cfg) are no longer in");
+    expect(refused.text).toContain("The MFS has no file with the OEM settings (fitc.cfg).");
+    expect(refused.text).toContain("they cannot be read. The settings can be taken from the");
     expect(refused.text.endsWith("Nothing was written.")).toBe(true);
     expect(same(await bytesNow(), lost)).toBe(true);
   });
@@ -212,6 +214,17 @@ describe("the plan of a cleaning", () => {
     const isClean = isPaneMeClean("a");
     setTimeout(() => closeFirmware("a"), 0);
     expect(await isClean).toBeUndefined();
+  });
+
+  // @web-only upstream's sheet works over the one snapshot it was opened with
+  it("is none over other content than the dialog was opened over", async () => {
+    agent.open(used);
+    await readyFirmware("a");
+    const from = contentStamp("a");
+    expect((await planPaneMeCleaning("a", 12, () => {}, { from }))?.outcome).toBeDefined();
+    await paneState("a")?.document.overwrite(0x3000, Uint8Array.of(1, 2, 3));
+    expect(await planPaneMeCleaning("a", 12, () => {}, { from })).toBeUndefined();
+    expect((await planPaneMeCleaning("a", 12, () => {}))?.outcome).toBeDefined();
   });
 
   it("tells its steps in order, and is of the bytes as they are now", async () => {

@@ -38,6 +38,9 @@ export interface DialogProps {
    * there is nothing to cancel — every change it makes is already applied.
    */
   readonly closeButton?: boolean | undefined;
+  /** An icon before the title, and a line under it — a wizard's steps. For a dialog without a cross. */
+  readonly icon?: React.ReactNode;
+  readonly subtitle?: React.ReactNode;
   /**
    * A `?` at the trailing end of the title row, beside the cross, leading to
    * the page about the whole dialog. Settings has one for every tab rather than
@@ -160,6 +163,22 @@ export function keyboardBackAfterDialog(
   give();
 }
 
+/**
+ * Drops a Return that is held down: a button that has the keyboard is pressed again at every repeat,
+ * and the one the next page or question brings under it would be answered before it was read.
+ *
+ * @web-only a default button of AppKit takes no key that repeats
+ */
+export function dropHeldReturn(event: {
+  readonly key: string;
+  readonly repeat: boolean;
+  preventDefault(): void;
+}): boolean {
+  if (event.key !== "Enter" || !event.repeat) return false;
+  event.preventDefault();
+  return true;
+}
+
 /** Whether a dialog's pointer event is on its backdrop: its own, and outside its box. */
 export function isOnBackdrop(event: {
   readonly target: unknown;
@@ -184,6 +203,8 @@ export function Dialog({
   children,
   className,
   closeButton,
+  icon,
+  subtitle,
   helpLink,
   onCancelRequest,
 }: DialogProps) {
@@ -265,6 +286,14 @@ export function Dialog({
             {helpLink === undefined ? null : <HelpButton link={helpLink} shape="inline" />}
             <CloseButton label={`Close ${title}`} onClick={onClose} />
           </span>
+        </div>
+      ) : icon !== undefined ? (
+        <div className="dialog-head is-iconed" onPointerDown={moveBy}>
+          {icon}
+          <div>
+            <h2 className="dialog-title">{title}</h2>
+            {subtitle}
+          </div>
         </div>
       ) : (
         <h2 className="dialog-title" onPointerDown={moveBy}>
