@@ -1,5 +1,5 @@
 import { L } from "@/core/localization/localization";
-import type { CodeAnalysisSnapshot } from "@/state/codeAnalysisStore";
+import { type CodeAnalysisSnapshot, codeAnalysisServerName } from "@/state/codeAnalysisStore";
 import type { ToolbarState } from "@/ui/shell/toolbarState";
 
 /**
@@ -24,7 +24,7 @@ export function codeServerToolbarState(
   if (!snapshot.available || status === undefined) return undefined;
   // The address once the settings have said it: the state may come first, and a tooltip ending in
   // a colon with nothing after it says less than the same words without one.
-  const address = snapshot.settings?.serverAddress ?? "";
+  const address = codeAnalysisServerName(snapshot.settings);
   const state = status.state;
   switch (state.kind) {
     case "local":

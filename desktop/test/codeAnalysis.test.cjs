@@ -390,7 +390,7 @@ test("an answer larger than the client takes fails, and is not read on", async (
   }
 });
 
-test("the mirror's way follows a redirect within the server's origin alone", async () => {
+test("the mirror's way follows no redirect, the server's own neither", async () => {
   const strangerSaw = [];
   const stranger = await localServer((request, response) => {
     strangerSaw.push(request.url);
@@ -413,18 +413,11 @@ test("the mirror's way follows a redirect within the server's origin alone", asy
         body,
         auth: request.headers.authorization,
       });
-      const to = (status, location) => {
-        response.writeHead(status, { location });
-        response.end("moved");
-      };
-      if (request.url === "/a") to(302, "/b");
-      else if (request.url === "/kept") to(307, `${server.url}/b`);
-      else if (request.url === "/seen") to(303, "/b");
-      else if (request.url === "/loop") to(302, "/loop");
-      else if (request.url === "/port") to(307, `${stranger.url}/taken`);
-      else if (request.url === "/scheme") to(308, `https://127.0.0.1:${stranger.port}/taken`);
-      else if (request.url === "/host") to(301, `http://ann:pw@localhost:${server.port}/b`);
-      else response.end(`at ${request.url}`);
+      if (request.url === "/own") response.writeHead(307, { location: "/b" });
+      else if (request.url === "/port") {
+        response.writeHead(307, { location: `${stranger.url}/taken` });
+      }
+      response.end("moved");
     });
   });
   const ask = (url, method = "GET", body) =>
@@ -436,34 +429,17 @@ test("the mirror's way follows a redirect within the server's origin alone", asy
       timeout: 5,
     });
   try {
-    // Within the origin: followed, as fetch follows, the token kept.
-    assert.equal(text(await (await ask("/a")).bytes()), "at /b");
-    assert.equal(text(await (await ask("/kept", "POST", "carried")).bytes()), "at /b");
-    assert.deepEqual(seen.at(-1), {
-      method: "POST",
-      url: "/b",
-      body: "carried",
-      auth: `Bearer ${SECRET}`,
-    });
-    assert.equal(text(await (await ask("/seen", "POST", "dropped")).bytes()), "at /b");
-    assert.deepEqual(seen.at(-1), { method: "GET", url: "/b", body: "", auth: `Bearer ${SECRET}` });
-    // A loop ends, after a bounded number of steps.
-    seen.length = 0;
-    await assert.rejects(ask("/loop"), /redirect/);
-    assert.ok(seen.length > 1 && seen.length <= 21, `${seen.length}`);
-    // To another port, scheme or host: not followed, its target told.
-    for (const [from, status, target] of [
-      ["/port", 307, `${stranger.url}/taken`],
-      ["/scheme", 308, `https://127.0.0.1:${stranger.port}/taken`],
-      ["/host", 301, `http://ann:pw@localhost:${server.port}/b`],
-    ]) {
+    for (const from of ["/own", "/port"]) {
       const moved = await ask(from, "POST", "secret body");
-      assert.equal(moved.status, status);
-      assert.equal(moved.redirect, target);
+      assert.equal(moved.status, 307);
     }
+    assert.deepEqual(
+      seen.map((one) => one.url),
+      ["/own", "/port"],
+      "asked once each"
+    );
     assert.deepEqual(strangerSaw, []);
     assert.equal(strangerConnections, 0, "the stranger is not even connected to");
-    assert.ok(!seen.some((one) => one.url === "/b" && one.body === "secret body"));
   } finally {
     await server.close();
     await stranger.close();
@@ -513,12 +489,17 @@ test("the settings are kept between launches", () => {
   assert.equal(first.serverAddress(), "");
   assert.equal(first.storeID(), undefined);
   first.setServerAddress("http://bench:8080");
-  first.setStoreID("store-one");
+  assert.equal(first.serverChoice(), undefined);
+  first.setServerChoice("byteripper");
+  first.setStoreID("store-one", "own");
+  first.setStoreID("store-two", "byteripper");
   assert.equal(first.agentTools(), undefined);
   first.setAgentTools({ owner: "a hash", word: "reading" });
   const next = fileSettings(file);
   assert.equal(next.serverAddress(), "http://bench:8080");
-  assert.equal(next.storeID(), "store-one");
+  assert.equal(next.serverChoice(), "byteripper");
+  assert.equal(next.storeID("own"), "store-one");
+  assert.equal(next.storeID("byteripper"), "store-two");
   assert.deepEqual(next.agentTools(), { owner: "a hash", word: "reading" });
   next.setAgentTools(undefined);
   assert.equal(fileSettings(file).agentTools(), undefined);
@@ -618,7 +599,11 @@ test("a page asks, connects, and is told the changes; the token never reaches it
       );
       assert.deepEqual(settings.at(-1)?.value, {
         serverAddress: "http://127.0.0.1:9",
+        choice: "own",
+        offersByteRipper: false,
+        byteRipperTokenKept: false,
         tokenKept: true,
+        tokenAddress: "http://127.0.0.1:9",
         tokenCanBeKept: true,
       });
       const states = sent.filter(
@@ -650,7 +635,11 @@ test("a page asks, connects, and is told the changes; the token never reaches it
     assert.equal(fs.existsSync(tokenFile), false);
     assert.deepEqual(await ask(other, { op: "settings" }), {
       serverAddress: "http://127.0.0.1:9",
+      choice: "own",
+      offersByteRipper: false,
+      byteRipperTokenKept: false,
       tokenKept: false,
+      tokenAddress: undefined,
       tokenCanBeKept: true,
     });
     assert.equal((await ask(other, { op: "status" })).state.kind, "local");
@@ -715,7 +704,11 @@ test("without the system's encryption the token is refused, and the page is told
     assert.equal(answer.message, "The system offers no encryption to keep the token with.");
     assert.deepEqual(await ask(page("one"), { op: "settings" }), {
       serverAddress: "",
+      choice: "own",
+      offersByteRipper: false,
+      byteRipperTokenKept: false,
       tokenKept: false,
+      tokenAddress: undefined,
       tokenCanBeKept: false,
     });
     assert.equal(fs.existsSync(path.join(userData, "Analysis Server")), false);
@@ -891,11 +884,8 @@ test("the server's Ghidra is asked with the token in its header alone; nothing e
       assert.ok(!each.url.includes(CANARY));
       assert.ok(!each.body.includes(CANARY));
     }
-    // No redirect is followed, a read's or a write's: it is refused, naming the server's address
-    // it points to.
-    const redirects = new RegExp(
-      `redirects this call to another address: if that address is your server's, enter it in Settings ▸ Code Analysis\\. It points to ${stranger.url.replaceAll(".", "\\.")}\\.$`
-    );
+    // No redirect is followed, a read's or a write's.
+    const redirects = /the server redirects to another address, and the token is not sent there/;
     await assert.rejects(asked(one, { op: "ghidraLive", module: moved }), redirects);
     await assert.rejects(shell.ghidra.takeModule({ hex: moved }), (error) => {
       told.push(error.message);
@@ -1078,7 +1068,6 @@ test("the Ghidra role's way follows no redirect, has no time limit but its idle 
       transport({ method: "POST", url: `${server.url}${at}`, headers: {}, timeout: 1, ...extra });
     const moved = await ask("/moved", { body: new TextEncoder().encode("{}") });
     assert.equal(moved.status, 301);
-    assert.equal(moved.redirect, `${stranger.url}/taken`);
     assert.deepEqual(await moved.bytes(), new Uint8Array());
     assert.deepEqual(strangerSaw, []);
     assert.equal(text(await (await ask("/slow")).bytes()), "ab");
@@ -1193,11 +1182,9 @@ test("a server that redirects the mirror to another origin is refused in Setting
       await settle();
     const { state } = await ask(one, { op: "status" });
     assert.equal(state.kind, "refused");
-    assert.match(
+    assert.equal(
       state.reason,
-      new RegExp(
-        `^The analysis server redirects this call to another address: if that address is your server's, enter it in Settings ▸ Code Analysis\\. It points to http://127\\.0\\.0\\.1:${stranger.port}\\.$`
-      )
+      "The server redirects to another address, and the token is not sent there. Enter the server's own address."
     );
     assert.equal(strangerConnections, 0);
   } finally {

@@ -10,6 +10,7 @@ import {
   type StoreSignal,
 } from "@/core/codeAnalysis/remoteStore";
 import { ServedStoreProtocol } from "@/core/codeAnalysis/servedStoreProtocol";
+import { TranslationList } from "@/core/codeAnalysis/servedTranslations";
 import { isPortableName, joinPath, type StoreFiles } from "@/core/codeAnalysis/storeFiles";
 
 /**
@@ -87,6 +88,9 @@ export class StoreMirror {
   async connect(signal?: StoreSignal): Promise<ContentStore> {
     const hello = await this.remote.hello(signal);
     this.agentTools(hello.agentTools);
+    // Given up meanwhile for another server: its store may be the same one, and must go on asking
+    // that other.
+    if (signal?.aborted === true) throw signal.reason ?? new Error("The connection was given up.");
     const store = await this.open(hello.store);
     await this.syncAll(store, signal);
     this.epoch = hello.epoch;
@@ -117,6 +121,18 @@ export class StoreMirror {
   private catalogueChanged = false;
 
   /**
+   * Whether the last `follow` copied the translations' list, or copied everything again: a
+   * description on screen may have another text now.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/StoreMirror.swift#StoreMirror.translationsMayHaveChanged
+   */
+  get translationsMayHaveChanged(): boolean {
+    return this.translationsChanged;
+  }
+
+  private translationsChanged = false;
+
+  /**
    * Waits up to `wait` seconds for the server to change, and copies what changed. Returns the
    * modules copied.
    *
@@ -124,11 +140,13 @@ export class StoreMirror {
    */
   async follow(wait = 25, signal?: StoreSignal): Promise<SHA256Digest[]> {
     this.catalogueChanged = false;
+    this.translationsChanged = false;
     const store = this.mirror;
     const epoch = this.epoch;
     if (store === undefined || epoch === undefined) {
       await this.connect(signal);
       this.catalogueChanged = true;
+      this.translationsChanged = true;
       return [];
     }
     const changes = await this.remote.changes(this.seq, epoch, wait, signal);
@@ -137,6 +155,7 @@ export class StoreMirror {
       // The server now serves another store: start over in its mirror.
       await this.connect(signal);
       this.catalogueChanged = true;
+      this.translationsChanged = true;
       return [];
     }
     if (changes.resync || changes.epoch !== epoch) {
@@ -144,6 +163,7 @@ export class StoreMirror {
       this.epoch = changes.epoch;
       this.seq = changes.seq;
       this.catalogueChanged = true;
+      this.translationsChanged = true;
       return [];
     }
     this.catalogueChanged = changes.catalogue === true || changes.modules.length > 0;
@@ -153,6 +173,10 @@ export class StoreMirror {
     }
     if (changes.library === true) await this.copyLibrary(store, signal);
     if (changes.guids === true) await this.copyGuids(store, signal);
+    if (changes.translations === true) {
+      await this.copyTranslations(store, signal);
+      this.translationsChanged = true;
+    }
     for (const chip of changes.registers ?? []) {
       await store.mirrorRegisters(await this.remote.registerFile(chip, signal));
     }
@@ -236,6 +260,7 @@ export class StoreMirror {
         root: (digest) => remote.objectRoot(digest),
         files: (names) => remote.gzippedObjects(names),
         index: (artifact, module) => remote.codeIndexData(artifact, module),
+        translations: (module) => remote.translations(module),
       },
       root
     );
@@ -343,6 +368,15 @@ export class StoreMirror {
     // the registry again.
     await unlessOlder(this.copyLibrary(store, signal));
     await unlessOlder(this.copyGuids(store, signal));
+    // Nor one before the translations: a copy of a newer one keeps none.
+    try {
+      await this.copyTranslations(store, signal);
+    } catch (error) {
+      if (!RemoteStoreFailure.isRefused(error, 404)) throw error;
+      // The same list from a newer build later is one to read again.
+      this.tags.delete("translations");
+      await store.mirrorTranslations({ modules: [] });
+    }
     await unlessOlder(
       (async () => {
         for (const chip of await this.remote.registerChips(signal)) {
@@ -385,6 +419,13 @@ export class StoreMirror {
   private copyGuids(store: ContentStore, signal?: StoreSignal): Promise<void> {
     return this.copyList("guids", GuidRegistry.decode, signal, (registry) =>
       store.mirrorGuids(registry)
+    );
+  }
+
+  /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/StoreMirror.swift#StoreMirror.copyTranslations */
+  private copyTranslations(store: ContentStore, signal?: StoreSignal): Promise<void> {
+    return this.copyList("translations", TranslationList.decode, signal, (list) =>
+      store.mirrorTranslations(list)
     );
   }
 }

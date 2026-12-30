@@ -142,7 +142,7 @@ export const GhidraNodeOpen = {
       inputSchema: AgentSchema.object({
         document: AgentSchema.string(document),
         node: AgentSchema.string(
-          'The PE32 or TE image node, e.g. "0.6.4.0.0.199.3" — or a node holding an ITE EC firmware image, made a module of kind EC.'
+          'The PE32 or TE image node, e.g. "0.6.4.0.0.199.3" — or a node holding an ITE or ENE EC firmware image, made a module of kind EC.'
         ),
         name: AgentSchema.string("What to call the module. Default: the file it is in."),
         module: AgentSchema.string("Or a module already opened, by its SHA-256."),

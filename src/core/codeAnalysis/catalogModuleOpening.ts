@@ -1,5 +1,6 @@
 import { CodeAnalysisIndex } from "@/core/codeAnalysis/codeAnalysisIndex";
 import type { ContentStore } from "@/core/codeAnalysis/contentStore";
+import { DescriptionTexts } from "@/core/codeAnalysis/descriptionTexts";
 import { type AnalysisManifest, SHA256Digest } from "@/core/codeAnalysis/models";
 import type { StoreSignal } from "@/core/codeAnalysis/remoteStore";
 
@@ -18,8 +19,8 @@ export type CatalogModuleOpens = "ready" | "noAnalysis" | "noBytes";
 /** What the card of a module says beyond the catalogue's row. */
 export interface CatalogModuleState {
   readonly opens: CatalogModuleOpens;
-  /** The module's description, Markdown; undefined when it has none. */
-  readonly description?: string | undefined;
+  /** The module's description with the translations at hand; empty when it has none. */
+  readonly description?: DescriptionTexts | undefined;
 }
 
 /**
@@ -89,10 +90,30 @@ export async function catalogModuleState(
   if (store === undefined || manifest === undefined) return { opens: "noAnalysis" };
   const [opens, description] = await Promise.all([
     moduleOpens(store, module, remote, signal),
-    // @upstream ByteRipperApp/AnalysisServer/CatalogModuleOpening.swift#CatalogModuleOpening.description
-    store.moduleDescription(manifest).catch(() => undefined),
+    descriptionOf(store, manifest, false),
   ]);
   return { opens, description };
+}
+
+const descriptionOf = (store: ContentStore, manifest: AnalysisManifest, asking: boolean) =>
+  store
+    .descriptionTexts(manifest.module.sha256, manifest.reading?.description, asking)
+    .catch(() => DescriptionTexts.make(undefined));
+
+/**
+ * The module's description, the newest analysis's; empty when it has none. The server is asked for
+ * a translation not read before.
+ *
+ * @upstream ByteRipperApp/AnalysisServer/CatalogModuleOpening.swift#CatalogModuleOpening.description
+ */
+export async function catalogModuleDescription(
+  store: ContentStore | undefined,
+  module: SHA256Digest
+): Promise<DescriptionTexts> {
+  const manifest = (await CodeAnalysisIndex.load(store, module)).newest(module);
+  return store === undefined || manifest === undefined
+    ? DescriptionTexts.make(undefined)
+    : descriptionOf(store, manifest, true);
 }
 
 /**

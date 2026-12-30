@@ -843,6 +843,68 @@ Initialises the CPU in PEI.
     expect(view.comparisonResetIsEnabled).toBe(false);
   });
 
+  /** What the pane keeps to itself of a New mark's comparison. */
+  type Marked = {
+    descriptionMark: number | undefined;
+    descriptionChoice: unknown;
+    applyDescriptionComparison(): void;
+    leaveDescriptionMark(): void;
+  };
+  const readsThree = (): CodePaneController => {
+    const view = describedPane(5);
+    view.onReadDescription = (revision) => Promise.resolve(revision === 3 ? OLDER : undefined);
+    view.showDescription(true);
+    return view;
+  };
+
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testTheEnglishOfAComparisonGoesWithIt
+  it("lets the English of a comparison go with it", async () => {
+    const view = readsThree();
+    view.chooseDescriptionRevision(3);
+    await view.descriptionRead;
+    expect(view.description.comparesOnRequest).toBe(true);
+    // The marks cleared: nothing chosen, nothing marked.
+    const inside = view as unknown as Marked;
+    inside.descriptionChoice = undefined;
+    inside.applyDescriptionComparison();
+    expect(view.description.comparesOnRequest).toBe(false);
+    view.chooseDescriptionRevision(4);
+    await view.descriptionRead;
+    expect(view.description.comparesOnRequest).toBe(false);
+  });
+
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testAnUnreadableRevisionPutsBackWhatStood
+  it("puts back what stood when the revision picked cannot be read", async () => {
+    const view = readsThree();
+    const inside = view as unknown as Marked;
+    inside.descriptionMark = 3;
+    inside.applyDescriptionComparison();
+    await view.descriptionRead;
+    expect(view.descriptionComparisonRevision).toBe(3);
+    view.chooseDescriptionRevision(4);
+    expect(view.description.comparesOnRequest).toBe(true);
+    await view.descriptionRead;
+    expect(view.description.comparesOnRequest).toBe(false);
+    expect(inside.descriptionChoice).toBeUndefined();
+    expect(view.descriptionComparisonRevision).toBe(3);
+  });
+
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testLeavingBeforeAnUnreadableRevisionKeepsTheMarksComparison
+  it("keeps the mark's comparison when left before an unreadable revision", async () => {
+    const view = readsThree();
+    const inside = view as unknown as Marked;
+    inside.descriptionMark = 3;
+    inside.applyDescriptionComparison();
+    await view.descriptionRead;
+    view.chooseDescriptionRevision(4);
+    inside.leaveDescriptionMark();
+    await view.descriptionRead;
+    inside.applyDescriptionComparison();
+    await view.descriptionRead;
+    expect(inside.descriptionMark).toBeUndefined();
+    expect(view.descriptionComparisonRevision).toBe(3);
+  });
+
   // @upstream Packages/CodeView/Tests/CodeViewTests/CodePaneViewTests.swift#CodePaneViewTests.testANewRevisionShowsItsDescriptionInsteadOfTheOldDiff
   it("keeps the reader's comparison over a new reading's description", async () => {
     const view = describedPane(5);

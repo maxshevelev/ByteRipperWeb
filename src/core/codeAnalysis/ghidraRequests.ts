@@ -328,3 +328,114 @@ export function ticketRequestBody(request: TicketRequest): Uint8Array {
     })
   );
 }
+
+/**
+ * The languages a description is translated into.
+ *
+ * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Translations.swift#GhidraHost.translationLanguages
+ */
+export const TRANSLATION_LANGUAGES = ["ru"] as const;
+
+/**
+ * Which text a read of a translation gives.
+ *
+ * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Translations.swift#GhidraHost.TranslationRequest.Place
+ */
+export const TRANSLATION_PLACES = ["draft", "confirmed"] as const;
+
+/** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Translations.swift#GhidraHost.TranslationRequest.DraftFilter */
+export const TRANSLATION_DRAFT_FILTERS = ["none", "draft", "returned"] as const;
+
+/** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ModuleTranslations.swift#DescriptionTranslation.State */
+export const TRANSLATION_STATES = ["missing", "confirmed", "stale"] as const;
+
+/** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Translations.swift#GhidraHost.TranslationRequest.Action */
+export type TranslationRequestAction =
+  | "list"
+  | "read"
+  | "write"
+  | "delete"
+  | "confirm"
+  | "return"
+  | "withdraw";
+
+/**
+ * A call on the translated module descriptions.
+ *
+ * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Translations.swift#GhidraHost.TranslationRequest
+ */
+export interface TranslationRequest {
+  /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Translations.swift#GhidraHost.TranslationRequest.action */
+  readonly action: TranslationRequestAction;
+  /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Translations.swift#GhidraHost.TranslationRequest.language */
+  readonly language: string;
+  /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Translations.swift#GhidraHost.TranslationRequest.agent */
+  readonly agent?: string | undefined;
+  /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Translations.swift#GhidraHost.TranslationRequest.module */
+  readonly module?: string | undefined;
+  /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Translations.swift#GhidraHost.TranslationRequest.section */
+  readonly section?: string | undefined;
+  /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Translations.swift#GhidraHost.TranslationRequest.place */
+  readonly place?: (typeof TRANSLATION_PLACES)[number] | undefined;
+  /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Translations.swift#GhidraHost.TranslationRequest.changes */
+  readonly changes?: boolean | undefined;
+  /**
+   * A written text.
+   *
+   * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Translations.swift#GhidraHost.TranslationRequest.body
+   */
+  readonly body?: string | undefined;
+  /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Translations.swift#GhidraHost.TranslationRequest.source */
+  readonly source?: SHA256Digest | undefined;
+  /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Translations.swift#GhidraHost.TranslationRequest.base */
+  readonly base?: SHA256Digest | undefined;
+  /**
+   * The digest of the text a confirm, a return, a withdrawal or a delete means.
+   *
+   * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Translations.swift#GhidraHost.TranslationRequest.text
+   */
+  readonly text?: SHA256Digest | undefined;
+  /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Translations.swift#GhidraHost.TranslationRequest.english */
+  readonly english?: SHA256Digest | undefined;
+  /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Translations.swift#GhidraHost.TranslationRequest.note */
+  readonly note?: string | undefined;
+  /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Translations.swift#GhidraHost.TranslationRequest.dryRun */
+  readonly dryRun?: boolean | undefined;
+  /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Translations.swift#GhidraHost.TranslationRequest.state */
+  readonly state?: (typeof TRANSLATION_STATES)[number] | undefined;
+  /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Translations.swift#GhidraHost.TranslationRequest.draft */
+  readonly draft?: (typeof TRANSLATION_DRAFT_FILTERS)[number] | undefined;
+  /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Translations.swift#GhidraHost.TranslationRequest.kind */
+  readonly kind?: string | undefined;
+  /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Translations.swift#GhidraHost.TranslationRequest.after */
+  readonly after?: string | undefined;
+  /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraHost+Translations.swift#GhidraHost.TranslationRequest.limit */
+  readonly limit?: number | undefined;
+}
+
+/** `request` as the server reads it. */
+export function translationRequestBody(request: TranslationRequest): Uint8Array {
+  return encodeUtf8(
+    swiftJSONString({
+      action: request.action,
+      language: request.language,
+      agent: request.agent,
+      module: request.module,
+      section: request.section,
+      place: request.place,
+      changes: request.changes,
+      body: request.body,
+      source: request.source?.hex,
+      base: request.base?.hex,
+      text: request.text?.hex,
+      english: request.english?.hex,
+      note: request.note,
+      dryRun: request.dryRun,
+      state: request.state,
+      draft: request.draft,
+      kind: request.kind,
+      after: request.after,
+      limit: request.limit,
+    })
+  );
+}

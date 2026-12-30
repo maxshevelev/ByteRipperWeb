@@ -25,11 +25,14 @@ import {
   askToRemoveToken,
   CodeAnalysisTab,
   checkReviewAgents,
+  chooseServerFromTab,
   codeAnalysisConnection,
+  codeAnalysisServerRows,
   codeAnalysisShowsKeptToken,
   codeAnalysisStatusText,
   codeAnalysisTabDraft,
   connectFromTab,
+  connectToByteRipperFromTab,
   REVIEW_AGENTS_EXPANDED_KEY,
   REVIEW_COMMAND,
   REVIEW_START_COMMAND,
@@ -63,7 +66,11 @@ function shellSays(
     },
     settings: {
       serverAddress: ADDRESS,
+      choice: "own",
+      offersByteRipper: false,
+      byteRipperTokenKept: false,
       tokenKept: true,
+      tokenAddress: ADDRESS,
       tokenCanBeKept: true,
       ...settings,
     },
@@ -107,6 +114,7 @@ function standIn(...answers: unknown[]): { readonly asked: unknown[] } {
     onSettings: () => () => undefined,
     onChanged: () => () => undefined,
     onCatalogue: () => () => undefined,
+    onTranslations: () => () => undefined,
   } as unknown as CodeAnalysisBridge;
   installCodeAnalysisBridgeForTesting(bridge);
   return { asked };
@@ -159,7 +167,9 @@ describe("Settings ▸ Code Analysis", () => {
   it("shows the kept token as kept, never its text, and removes it when asked", async () => {
     shellSays({ kind: "local" }, { tokenKept: false });
     let html = renderToStaticMarkup(<CodeAnalysisTab />);
-    expect(codeAnalysisShowsKeptToken(codeAnalysisStore.getSnapshot().settings)).toBe(false);
+    expect(codeAnalysisShowsKeptToken(codeAnalysisStore.getSnapshot().settings, ADDRESS)).toBe(
+      false
+    );
     expect(showsKeptToken(html)).toBe(false);
     expect(attribute(html, "settings-code-analysis-token", "value")).toBe("");
     expect(attribute(html, "settings-code-analysis-token", "title")).toBe(
@@ -167,11 +177,13 @@ describe("Settings ▸ Code Analysis", () => {
     );
     expect(html).toMatch(/<button[^>]*>Connect<\/button>/);
     expect(html).not.toContain('type="radio"');
-    expect(html).not.toContain('disabled=""');
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Connect<\/button>/);
 
     shellSays({ kind: "connected", store: "s1" });
     html = renderToStaticMarkup(<CodeAnalysisTab />);
-    expect(codeAnalysisShowsKeptToken(codeAnalysisStore.getSnapshot().settings)).toBe(true);
+    expect(codeAnalysisShowsKeptToken(codeAnalysisStore.getSnapshot().settings, ADDRESS)).toBe(
+      true
+    );
     expect(showsKeptToken(html)).toBe(true);
     expect(attribute(html, "settings-code-analysis-address", "value")).toBe(ADDRESS);
     expect(html).not.toContain("secret");
@@ -204,7 +216,16 @@ describe("Settings ▸ Code Analysis", () => {
   });
 
   it("says so where the system cannot keep a token", () => {
-    shellSays({ kind: "local" }, { tokenKept: false, tokenCanBeKept: false });
+    shellSays(
+      { kind: "local" },
+      {
+        choice: "own",
+        offersByteRipper: false,
+        byteRipperTokenKept: false,
+        tokenKept: false,
+        tokenCanBeKept: false,
+      }
+    );
     expect(renderToStaticMarkup(<CodeAnalysisTab />)).toContain(
       "The system offers no encryption to keep the token with."
     );
@@ -241,6 +262,7 @@ describe("Settings ▸ Code Analysis", () => {
       onSettings: () => () => undefined,
       onChanged: () => () => undefined,
       onCatalogue: () => () => undefined,
+      onTranslations: () => () => undefined,
     } as unknown as CodeAnalysisBridge;
     installCodeAnalysisBridgeForTesting(bridge);
 
@@ -255,6 +277,91 @@ describe("Settings ▸ Code Analysis", () => {
       { op: "connect", serverAddress: "host", token: "secret" },
     ]);
     expect(Object.hasOwn(asked[0] as object, "token")).toBe(false);
+  });
+
+  const SHOWN: CodeAnalysisShownSettings = {
+    serverAddress: ADDRESS,
+    choice: "own",
+    offersByteRipper: true,
+    tokenKept: true,
+    tokenAddress: ADDRESS,
+    byteRipperTokenKept: false,
+    tokenCanBeKept: true,
+  };
+
+  // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheTokenGoesToItsOwnServerAlone
+  it("shows the kept token for its own address alone, and asks for another server's", () => {
+    const state: CodeAnalysisState = { kind: "connected", store: "s1" };
+    expect(codeAnalysisServerRows(SHOWN, state, ADDRESS, "")).toEqual({
+      choice: true,
+      address: true,
+      keptToken: true,
+      getToken: false,
+      connect: "hidden",
+    });
+    expect(codeAnalysisServerRows(SHOWN, state, `${ADDRESS}/`, "")).toMatchObject({
+      keptToken: true,
+      connect: "enabled",
+    });
+    const elsewhere = "http://100.64.0.8:8765";
+    expect(codeAnalysisServerRows(SHOWN, state, elsewhere, "")).toMatchObject({
+      keptToken: false,
+      connect: "disabled",
+    });
+    expect(codeAnalysisServerRows(SHOWN, state, elsewhere, "its own")).toMatchObject({
+      connect: "enabled",
+    });
+    // Not an address yet: there is a token.
+    expect(codeAnalysisServerRows(SHOWN, state, "http:/", "")).toMatchObject({ keptToken: true });
+    // A server out of reach can be tried at once.
+    const away: CodeAnalysisState = { kind: "unreachable", reason: "" };
+    expect(codeAnalysisServerRows(SHOWN, away, ADDRESS, "").connect).toBe("enabled");
+  });
+
+  // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testANewInstallationHasTheByteRipperServerAndDoesNotShowItsAddress
+  // @upstream-differs the tab's half
+  it("offers the ByteRipper server, a token to get, and no address", async () => {
+    const settings: Partial<CodeAnalysisShownSettings> = {
+      ...SHOWN,
+      serverAddress: "",
+      choice: "byteripper",
+      tokenKept: false,
+      tokenAddress: undefined,
+    };
+    shellSays({ kind: "local" }, settings);
+    const html = renderToStaticMarkup(<CodeAnalysisTab />);
+    expect(html).toContain("Get Token…");
+    expect(html).toContain("Your own server");
+    expect(html).not.toContain("settings-code-analysis-address");
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Connect<\/button>/);
+
+    shellSays({ kind: "connected", store: "s1" }, { ...settings, byteRipperTokenKept: true });
+    const reached = renderToStaticMarkup(<CodeAnalysisTab />);
+    expect(showsKeptToken(reached)).toBe(true);
+    expect(reached).not.toContain("Get Token…");
+    expect(reached).not.toContain(">Connect<");
+    expect(codeServerToolbarState(codeAnalysisStore.getSnapshot())?.title).toBe(
+      "The analysis server is available: ByteRipper server"
+    );
+
+    const { asked } = standIn();
+    await chooseServerFromTab("own");
+    await connectToByteRipperFromTab("");
+    await connectToByteRipperFromTab("secret");
+    expect(asked).toEqual([
+      { op: "choose", choice: "own" },
+      { op: "connectToByteRipper" },
+      { op: "connectToByteRipper", token: "secret" },
+    ]);
+  });
+
+  // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testWithoutAByteRipperServerThereIsNoChoice
+  it("shows no choice in a build without a server of its own", () => {
+    shellSays({ kind: "connected", store: "s1" });
+    const html = renderToStaticMarkup(<CodeAnalysisTab />);
+    expect(html).not.toContain('type="radio"');
+    expect(html).not.toContain("Get Token…");
+    expect(html).toContain("settings-code-analysis-address");
   });
 
   // The browser has no code-analysis client: no tab, and nothing of it drawn.
@@ -351,6 +458,7 @@ describe("Settings ▸ Code Analysis", () => {
       onSettings: () => () => undefined,
       onChanged: () => () => undefined,
       onCatalogue: () => () => undefined,
+      onTranslations: () => () => undefined,
     } as unknown as CodeAnalysisBridge);
     installCodeAnalysisBridgeForTesting(throwing);
     shellSays({ kind: "local" });
@@ -388,7 +496,14 @@ describe("Settings ▸ Code Analysis", () => {
           hasMirror: true,
           agentAccess: { kind: "earlier" },
         },
-        settings: { serverAddress: ADDRESS, tokenKept: true, tokenCanBeKept: true },
+        settings: {
+          serverAddress: ADDRESS,
+          choice: "own",
+          offersByteRipper: false,
+          byteRipperTokenKept: false,
+          tokenKept: true,
+          tokenCanBeKept: true,
+        },
       })?.title
     ).toBe(`Сигнал сервера разборов запаздывает: ${ADDRESS}`);
   });
@@ -479,6 +594,7 @@ describe("Settings ▸ Code Analysis ▸ Review agents", () => {
       onSettings: () => () => undefined,
       onChanged: () => () => undefined,
       onCatalogue: () => () => undefined,
+      onTranslations: () => () => undefined,
     } as unknown as CodeAnalysisBridge);
     return { asked };
   }
@@ -587,6 +703,7 @@ describe("Settings ▸ Code Analysis ▸ Review agents", () => {
       onSettings: () => () => undefined,
       onChanged: () => () => undefined,
       onCatalogue: () => () => undefined,
+      onTranslations: () => () => undefined,
     } as unknown as CodeAnalysisBridge);
     checkReviewAgents(connected);
     await settle();

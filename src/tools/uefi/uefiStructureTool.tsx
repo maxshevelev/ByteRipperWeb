@@ -3,6 +3,7 @@ import { AgentToolError } from "@/core/agent/agentTool";
 import { analytics } from "@/core/analytics/analytics";
 import { CodeAddress } from "@/core/codeAnalysis/codeArtifact";
 import type { CodeLocation } from "@/core/codeAnalysis/codeLocation";
+import { DescriptionTexts } from "@/core/codeAnalysis/descriptionTexts";
 import { AnalysisManifest, type ModuleOrigin } from "@/core/codeAnalysis/models";
 import { ModuleSummary } from "@/core/codeAnalysis/moduleSummary";
 import { TOPIC } from "@/core/help/helpIds";
@@ -58,7 +59,7 @@ import { useStore } from "@/state/useStore";
 import { isSlot, paneState } from "@/state/workspaceStore";
 import { clearZones, publishZones } from "@/state/zoneStore";
 import { useAgentSession } from "@/tools/agentSession";
-import { useCodeAnalyses } from "@/tools/codeAnalysisSource";
+import { moduleDescription, useCodeAnalyses } from "@/tools/codeAnalysisSource";
 import { useShowsCodeReadiness } from "@/tools/codeReadinessDisplay";
 import { meaPartOpen } from "@/tools/meaParts";
 import { type MEANode, meaNodeAt, meaZones } from "@/tools/meaTree";
@@ -170,6 +171,7 @@ import {
   useColumnWidths,
 } from "@/ui/toolPanel/columnWidths";
 import { DisclosureChevron } from "@/ui/toolPanel/DisclosureChevron";
+import { DescriptionLanguage } from "@/ui/toolPanel/descriptionLanguage";
 import { detailHasRows, detailSplitProps, useFocusLeavesFold } from "@/ui/toolPanel/detailFold";
 import { RowCodeBadge, RowMarksIcons, rowMarkTitle, rowPaintAttrs } from "@/ui/toolPanel/RowMarks";
 import { useRoomBeforeOpening } from "@/ui/toolPanel/roomBeforeOpening";
@@ -1744,8 +1746,7 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
     async (node: WireNode, named: string, anchor: HTMLElement) => {
       const imageKey = codeView.files.get(pathKey(node.id))?.summaryImage;
       const manifest = imageKey === undefined ? undefined : codeView.manifests.get(imageKey);
-      const digest = manifest?.reading?.description;
-      if (imageKey === undefined || manifest === undefined || digest === undefined) return;
+      if (imageKey === undefined || manifest?.reading?.description === undefined) return;
       // The module's name as its analysis has it; the file's only where the analysis has none.
       const name = manifest.module.name === "" ? named : manifest.module.name;
       const asked = ++moduleSummaryAsked.current;
@@ -1759,20 +1760,19 @@ function UefiStructureView({ context }: { readonly context: ToolContext }) {
           setModuleSummary((shown) => (shown === undefined ? shown : { ...shown, code }));
         });
       }
-      let summary: string | undefined;
-      try {
-        summary = ModuleSummary.of(new TextDecoder().decode(await codeAnalyses.object(digest)));
-      } catch {
-        summary = undefined;
+      const wanted = DescriptionLanguage.wanted;
+      // What is here at once, then with a translation the server has to be asked for.
+      for (const asking of [false, true]) {
+        const texts = await moduleDescription(manifest, asking);
+        if (!current()) return;
+        const text = DescriptionTexts.markdown(texts, DescriptionTexts.language(texts, wanted));
+        const summary =
+          (text === undefined ? undefined : ModuleSummary.of(text)) ??
+          L("The module's description has no summary.");
+        setModuleSummary((shown) => (shown === undefined ? shown : { ...shown, summary }));
       }
-      if (!current()) return;
-      setModuleSummary((shown) =>
-        shown === undefined
-          ? shown
-          : { ...shown, summary: summary ?? L("The module's description has no summary.") }
-      );
     },
-    [codeView, codeAnalyses, opensCode, prepareCode, presentCode, roots]
+    [codeView, opensCode, prepareCode, presentCode, roots]
   );
 
   /**

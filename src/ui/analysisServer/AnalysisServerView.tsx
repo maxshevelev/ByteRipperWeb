@@ -2,7 +2,11 @@ import { type CSSProperties, useEffect, useMemo } from "react";
 import { TOPIC, topicLink } from "@/core/help/helpIds";
 import { L } from "@/core/localization/localization";
 import { writePlainText } from "@/platform/clipboard/richClipboard";
-import { type CodeAnalysisSnapshot, codeAnalysisStore } from "@/state/codeAnalysisStore";
+import {
+  type CodeAnalysisSnapshot,
+  codeAnalysisServerName,
+  codeAnalysisStore,
+} from "@/state/codeAnalysisStore";
 import { useStore } from "@/state/useStore";
 import { CODE_READINESS_SYMBOL, codeReadinessOf, codeReadinessWords } from "@/tools/toolRowMarks";
 import type {
@@ -48,7 +52,7 @@ export function analysisServerWords({
       return { line: words, message: words };
     }
     case "connected": {
-      const address = settings?.serverAddress ?? "";
+      const address = codeAnalysisServerName(settings);
       return {
         line: status.doubtful
           ? L("The analysis server's heartbeat is late: %1$@", address)

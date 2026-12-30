@@ -21,6 +21,7 @@ function standInBridge(): { bridge: CodeAnalysisBridge; asked: unknown[] } {
     onSettings: () => () => undefined,
     onChanged: () => () => undefined,
     onCatalogue: () => () => undefined,
+    onTranslations: () => () => undefined,
   } as unknown as CodeAnalysisBridge;
   return { bridge, asked };
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { forgetCatalogues, installCatalogue } from "@/core/localization/localization";
 import { encodeUtf8 } from "@/core/text/utf";
 import { type ECFirmware, ecFirmwareOf } from "@/firmware/ecImage/ecFirmware";
-import { syntheticECImage } from "@/firmware/testing/ecImages";
+import { eneImage, syntheticECImage } from "@/firmware/testing/ecImages";
 import { isECImageNode, uefiECFacts } from "@/tools/uefi/uefiECFacts";
 import { uefiTreeMarks } from "@/tools/uefi/uefiTreeMarks";
 import type { WireNode } from "@/workers/protocol";
@@ -85,6 +85,19 @@ describe("an EC image's (i)", () => {
     expect(rows[1]?.value).toBe("ITE8380-EC-V9.99");
     expect(rows[2]?.value).toContain("last written byte");
     expect(rows[6]?.value).toContain("0xAF in the dump, 0x00 in the identity");
+  });
+
+  // @web-only upstream has no test of these rows
+  it("says an ENE image's name, chip series and build date in place of a signature", () => {
+    const rows = uefiECFacts(firmwareOf(eneImage()), "en");
+    expect(rows.slice(0, 5).map((row) => [row.label, row.value])).toEqual([
+      ["Family", "ENE (8051)"],
+      ["Name", "ABC12"],
+      ["Chip series", "904x"],
+      ["Build date", "2018-02-09"],
+      ["Image end", "0x26AD0 (last written byte)"],
+    ]);
+    expect(rows.some((row) => row.label === "ITE signature")).toBe(false);
   });
 
   it("is worn by no other row", () => {

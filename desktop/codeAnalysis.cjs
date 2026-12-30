@@ -188,8 +188,7 @@ function timedOut(seconds) {
  *
  * A body is taken whole only up to `maxBytes`: past it the call fails, and nothing more is read.
  *
- * A redirect is followed within the server's origin alone (`followedWithinOrigin`); one to another
- * origin answers as it is, with where it points (`redirect`), and nothing goes there.
+ * No redirect is followed: it answers as it is, and nothing goes where it points.
  *
  * @web-only upstream's `URLSession`
  * @param fetchImpl the `fetch` to use; the global one by default
@@ -219,14 +218,15 @@ function fetchTransport(fetchImpl = globalThis.fetch, { maxBytes = MAX_ANSWER_BY
     outer?.addEventListener("abort", cancel, { once: true });
     arm();
     let response;
-    let redirect;
     try {
-      ({ response, redirect } = await followedWithinOrigin(
-        fetchImpl,
-        request,
-        controller.signal,
-        arm
-      ));
+      response = await fetchImpl(request.url, {
+        method: request.method,
+        headers: request.headers,
+        body: request.body,
+        signal: controller.signal,
+        cache: "no-store",
+        redirect: "manual",
+      });
     } catch (error) {
       done();
       throw expired ? timedOut(seconds) : error;
@@ -260,7 +260,6 @@ function fetchTransport(fetchImpl = globalThis.fetch, { maxBytes = MAX_ANSWER_BY
     }
     return {
       status: response.status,
-      redirect,
       retryAfter: response.headers.get("retry-after") ?? undefined,
       etag: response.headers.get("etag") ?? undefined,
       async bytes() {
@@ -276,63 +275,6 @@ function fetchTransport(fetchImpl = globalThis.fetch, { maxBytes = MAX_ANSWER_BY
       chunks,
     };
   };
-}
-
-/** The most redirects within the origin a call follows: `fetch`'s own bound. */
-const MAX_REDIRECTS = 20;
-
-/** The answers that redirect, as `fetch` follows them. */
-const REDIRECTS = new Set([301, 302, 303, 307, 308]);
-
-/**
- * `request` asked with `fetch`, its redirects followed by hand as `fetch` follows them — a 303, and
- * a 301 or 302 to a POST, go on as a GET without a body; the others keep the method, the body and
- * the headers — but within the request's origin alone: scheme, host and port the same, and no user
- * and password. A redirect anywhere else is the answer, `redirect` saying where it points, and no
- * byte of the request goes there. Past `MAX_REDIRECTS` the call fails, as `fetch`'s does.
- *
- * @param arm restarts the idle time at each step
- */
-async function followedWithinOrigin(fetchImpl, request, signal, arm) {
-  let url = request.url;
-  let method = request.method;
-  let body = request.body;
-  for (let step = 0; ; step++) {
-    const response = await fetchImpl(url, {
-      method,
-      headers: request.headers,
-      body,
-      signal,
-      cache: "no-store",
-      redirect: "manual",
-    });
-    const location = REDIRECTS.has(response.status) ? response.headers.get("location") : null;
-    if (location === null) return { response, redirect: undefined };
-    let target;
-    try {
-      target = new URL(location, url);
-    } catch {
-      return { response, redirect: location };
-    }
-    const from = new URL(url);
-    if (target.origin !== from.origin || target.username !== "" || target.password !== "") {
-      return { response, redirect: target.href };
-    }
-    await response.body?.cancel().catch(() => undefined);
-    if (step >= MAX_REDIRECTS) {
-      throw new Error(`the server redirected the call more than ${MAX_REDIRECTS} times`);
-    }
-    const status = response.status;
-    if (
-      (status === 303 && method !== "GET" && method !== "HEAD") ||
-      ((status === 301 || status === 302) && method === "POST")
-    ) {
-      method = "GET";
-      body = undefined;
-    }
-    url = target.href;
-    arm();
-  }
 }
 
 /** The most a call's body may hold: the transport's bound, or the request's own below it. */
@@ -374,7 +316,7 @@ function notSent(error) {
  * The Ghidra role's way to the server (`StoreTransport`) over `node:http` and `node:https`, where
  * the mirror's goes over `fetch`: a call may wait an hour for its answer, and `fetch` gives up on
  * an answer's headers after 300 s of its own; and no redirect is followed, a 3xx answering as it
- * is with its `Location` (`redirect`), its body not read. The deadline is the idle time of
+ * is, its body not read. The deadline is the idle time of
  * `fetchTransport`, reset by every chunk; `request.signal` aborts. Certificates are checked as
  * `node:https` checks them by default — the same store and the same rules as `fetch`'s.
  *
@@ -459,8 +401,6 @@ function httpTransport({ maxBytes = MAX_ANSWER_BYTES } = {}) {
           response.destroy();
           resolve({
             status,
-            redirect:
-              typeof response.headers.location === "string" ? response.headers.location : undefined,
             async bytes() {
               return new Uint8Array();
             },
@@ -591,15 +531,27 @@ function fileSettings(file) {
   };
   return {
     serverAddress: () => (typeof kept.server === "string" ? kept.server : ""),
-    storeID: () => (typeof kept.store === "string" ? kept.store : undefined),
+    // Of the server ByteRipper comes with, its own: another server's copy is not shown as this one's.
+    storeID(choice) {
+      const store = choice === "byteripper" ? kept.byteRipperStore : kept.store;
+      return typeof store === "string" ? store : undefined;
+    },
+    serverChoice: () =>
+      kept.choice === "byteripper" || kept.choice === "own" ? kept.choice : undefined,
+    setServerChoice(choice) {
+      if (kept.choice === choice) return;
+      kept = { ...kept, choice };
+      save();
+    },
     setServerAddress(serverAddress) {
       const { mode: _earlier, ...rest } = kept;
       kept = { ...rest, server: serverAddress };
       save();
     },
-    setStoreID(storeID) {
-      if (kept.store === storeID) return;
-      kept = { ...kept, store: storeID };
+    setStoreID(storeID, choice) {
+      const key = choice === "byteripper" ? "byteRipperStore" : "store";
+      if (kept[key] === storeID) return;
+      kept = { ...kept, [key]: storeID };
       save();
     },
     // The server's last word on what an agent may be given: a hash of whose it is, and the word.
@@ -788,6 +740,8 @@ function builtShell() {
  * @param options.transport the way to the server; `fetch` by default
  * @param options.ghidraTransport the way to the server's Ghidra role; `options.transport` when
  *   given, else `httpTransport`
+ * @param options.byteRipperServer the server ByteRipper comes with; the built client's by default
+ * @param options.openSite opens an address in the system's browser
  * @param options.host the built client's module (`codeAnalysisShell`, `TokenNotKept`)
  * @param options.clock the time and a timer; real by default
  * @param options.sweep removes what a crash left half-written under the mirrors;
@@ -818,6 +772,7 @@ function register(ipcMain, fromApp, app, options = {}) {
         ));
   /** Each restore's `ServerSilence`, by the restore (`windows.cjs`, `restoreEpisode`). */
   const silences = new WeakMap();
+  const byteRipperServer = options.byteRipperServer ?? host.BUILT_IN_SERVER;
   shell = host.codeAnalysisShell({
     settings: fileSettings(paths.settingsFile),
     token: safeTokenStore(
@@ -825,6 +780,19 @@ function register(ipcMain, fromApp, app, options = {}) {
       options.safeStorage ?? electron().safeStorage,
       host.TokenNotKept
     ),
+    // The server ByteRipper comes with, once a build has one: its token in a file of its own.
+    byteRipper:
+      byteRipperServer === undefined
+        ? undefined
+        : {
+            server: byteRipperServer,
+            token: safeTokenStore(
+              paths.byteRipperTokenFile,
+              options.safeStorage ?? electron().safeStorage,
+              host.TokenNotKept
+            ),
+          },
+    openSite: options.openSite ?? ((address) => void electron().shell.openExternal(address)),
     files: nodeStoreFiles(),
     mirrorsRoot: paths.mirrorsRoot,
     transport: options.transport ?? fetchTransport(),
@@ -879,6 +847,7 @@ function register(ipcMain, fromApp, app, options = {}) {
     settings: (settings) => broadcast("codeAnalysis:settings", settings),
     changed: (modules) => broadcast("codeAnalysis:changed", modules ?? null),
     catalogue: () => broadcast("codeAnalysis:catalogue"),
+    translations: () => broadcast("codeAnalysis:translations"),
   });
 
   // Every question goes through one handler, the client's own whitelist; a page that is not the

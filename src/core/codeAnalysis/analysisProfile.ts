@@ -1078,8 +1078,52 @@ const ecIte8051: AnalysisProfile = {
   panel: ecHiddenPanel,
 };
 
+/** `record` with the fields of `change` in its column `id`: upstream changes a copy in place. */
+const withColumn = (
+  record: ProfileRecord,
+  id: string,
+  change: Partial<ProfileColumn>
+): ProfileRecord => ({
+  ...record,
+  columns: record.columns.map((each) => (each.id === id ? { ...each, ...change } : each)),
+});
+
+/**
+ * An ENE EC firmware (904x, 905x, 9800): the ITE 8051 profile, less what is ITE's own: its register
+ * map, its library routines, and the names of its pins and SMBus channels.
+ *
+ * @upstream Packages/AnalysisProfiles/Sources/AnalysisProfiles/AnalysisProfile.swift#AnalysisProfile.ecEne8051
+ */
+const ecEne8051: AnalysisProfile = {
+  ...ecIte8051,
+  id: "ec-ene-8051",
+  version: 2,
+  title: "ENE EC firmware (8051)",
+  libraryKinds: ["toolchain"],
+  references: ecIte8051.references.filter((each) => !each.includes("it83xx")),
+  records: ecIte8051.records.map((each) => {
+    if (each.id === "gpio") {
+      return withColumn(each, "pin", {
+        pattern: "GPIO[0-7][0-9A-F]",
+        summary:
+          "The GPIO pin by its number in hex, as the board's schematic names it: " +
+          "GPIO00…GPIO7F. A keyboard-scan pin too: its KSO or KSI name goes in the row's note.",
+      });
+    }
+    if (each.id === "smbus_peers") {
+      return withColumn(each, "channel", {
+        values: ["0", "1", "2", "3", "4", "5"],
+        summary:
+          'The SMBus channel by the index the firmware picks its register block with, "0"…"5" as text ' +
+          "(KB9542: 0x1600, 0x1700, 0x2100, 0x2200, 0x2300; 5, by inference, 0x2400).",
+      });
+    }
+    return each;
+  }),
+};
+
 /** @upstream Packages/AnalysisProfiles/Sources/AnalysisProfiles/AnalysisProfile.swift#AnalysisProfile.catalogue */
-const catalogue: readonly AnalysisProfile[] = [uefi, ecIteNds32, ecIte8051];
+const catalogue: readonly AnalysisProfile[] = [uefi, ecIteNds32, ecIte8051, ecEne8051];
 
 /** @upstream Packages/AnalysisProfiles/Sources/AnalysisProfiles/AnalysisProfile.swift#AnalysisProfile */
 export const AnalysisProfile = {
@@ -1212,6 +1256,7 @@ export const AnalysisProfile = {
     if (AnalysisProfile.uefiKinds.has(kind)) return uefi;
     if (kind === "EC" && ecFamily === "ite-nds32") return ecIteNds32;
     if (kind === "EC" && ecFamily === "ite-8051") return ecIte8051;
+    if (kind === "EC" && ecFamily === "ene-8051") return ecEne8051;
     return undefined;
   },
 
@@ -1228,6 +1273,7 @@ export const AnalysisProfile = {
   uefi,
   ecIteNds32,
   ecIte8051,
+  ecEne8051,
   kbcPortsSummary,
   acpiPortsSummary,
   oemPortsSummary,

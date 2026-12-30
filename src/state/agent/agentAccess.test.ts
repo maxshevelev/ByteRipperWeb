@@ -57,7 +57,7 @@ const all = serviceTools(
 );
 const known = new Set(all.map((tool) => tool.name));
 /** The tools of the code: the rest are the app's own, listed always. */
-const ofCode = [...known].filter((name) => /^(ghidra_|code_)|_registry$/u.test(name));
+const ofCode = [...known].filter((name) => /^(ghidra_|code_|description_)|_registry$/u.test(name));
 
 const codeNames = (access: AgentAccess) =>
   accessTools(access, all)
@@ -90,18 +90,19 @@ describe("what an agent is given", () => {
 
   // @upstream Packages/AgentDocuments/Tests/AgentDocumentsTests/AgentDocumentsTests.swift#AgentAccessTests.testANewToolOfTheCodeIsLeftOutUntilItIsNamed
   it("leaves out a new tool of the code until it is named", () => {
-    const made = ["ghidra_new", "code_new", "new_registry", "open_code"].map((name) =>
-      agentTool({
-        name,
-        description: "New.",
-        inputSchema: AgentSchema.object({}),
-        run: async () => jsonAnswer({}),
-      })
+    const made = ["ghidra_new", "code_new", "description_new", "new_registry", "open_code"].map(
+      (name) =>
+        agentTool({
+          name,
+          description: "New.",
+          inputSchema: AgentSchema.object({}),
+          run: async () => jsonAnswer({}),
+        })
     );
     for (const access of BELOW_REVIEW) {
       expect(accessTools(access, made).map((tool) => tool.name)).toEqual(["open_code"]);
     }
-    expect(accessTools(TOLD("review"), made)).toHaveLength(4);
+    expect(accessTools(TOLD("review"), made)).toHaveLength(5);
   });
 
   // @upstream Packages/AgentDocuments/Tests/AgentDocumentsTests/AgentDocumentsTests.swift#AgentAccessTests.testNoListedToolNamesOneLeftOut

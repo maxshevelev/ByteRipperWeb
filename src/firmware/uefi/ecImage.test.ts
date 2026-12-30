@@ -3,12 +3,13 @@ import { encodeUtf8 } from "@/core/text/utf";
 import { sourceOver } from "@/firmware/byteSource";
 import { ECPartKind } from "@/firmware/ecImage/ecParts";
 import { ImageReader } from "@/firmware/imageReader";
-import { namedImage } from "@/firmware/testing/ecImages";
+import { namedImage, shortENEImage } from "@/firmware/testing/ecImages";
 import { intelImage, volume, volumeTopFile } from "@/firmware/testing/testImage";
 import { iteImage } from "@/firmware/testing/testInsyde";
 import {
   allECImages,
   EC_COPY_SUBTYPE,
+  EC_REFUSAL_LIMIT,
   ecImagePartKind,
   isECFirmwarePadding,
 } from "@/firmware/uefi/ecFirmware";
@@ -103,6 +104,68 @@ describe("EC images in a block", () => {
       region.children.filter((node) => node.kind === "ecImage").map((node) => node.name)
     ).toEqual(["ITE5507-SB-V0.67", "ITE8380-EC-V1.43"]);
     expect(region.children.every((node) => node.kind !== "ecImage" || node.isFixed)).toBe(true);
+  });
+
+  // An ENE image is found at a 4 KiB boundary of a block and ends no later than its last
+  // page: what stands after it is another row.
+  // @upstream Packages/UEFIImage/Tests/UEFIImageTests/ECImageTests.swift#ECImageTests.testAnENEImageIsARowOfItsOwn
+  it("gives an ENE image a row of its own", () => {
+    const other = new Uint8Array(0x100).fill(0x01);
+    for (const start of [0, 0x4000]) {
+      const { region } = ecRegion(
+        block(0x20000, [
+          [start, shortENEImage()],
+          [start + 0x14000, other],
+        ])
+      );
+      const rows = region.children.filter((node) => node.kind === "ecImage");
+      const row = rows[0] as UEFINode;
+      expect(row.name).toBe("ENE ABC12");
+      expect(nodeRange(row).start).toBe(0x1000 + start);
+      expect(nodeRange(row).end).toBeLessThanOrEqual(0x1000 + start + 0x14000);
+      expect(rows).toHaveLength(1);
+      expect(region.children.at(-1)?.isErased, "the other bytes stay a row with data").toBe(false);
+    }
+    const named = (bytes: Uint8Array) =>
+      ecRegion(block(0x20000, [[0, bytes]])).region.children.some((node) =>
+        node.name?.startsWith("ENE")
+      );
+    // Longer than the family's limit, by its records: no image, and no row over bytes nobody read.
+    const long = shortENEImage();
+    long.set(
+      [
+        0x75, 0xf0, 0x80, 0xa4, 0xff, 0xe4, 0x2f, 0xff, 0xe5, 0xf0, 0x34, 0x00, 0xfe, 0xe4, 0x34,
+        0x04, 0xfd,
+      ],
+      0x6000
+    );
+    expect(named(long)).toBe(false);
+    // One byte short of the four signs is no image.
+    const spoilt = shortENEImage();
+    spoilt[0x0f85] = 0x19;
+    expect(named(spoilt)).toBe(false);
+  });
+
+  // A file made of places that look like an ENE image and are none costs a bounded number of
+  // whole reads: after `EC_REFUSAL_LIMIT` no more are tried.
+  // @upstream Packages/UEFIImage/Tests/UEFIImageTests/ECImageTests.swift#ECImageTests.testLookAlikesAreTriedABoundedNumberOfTimes
+  it("tries look-alikes a bounded number of times", () => {
+    // At each 4 KiB: the reset, the record and the vectors, and no stub.
+    const page = new Uint8Array(0x1000).fill(0x5a);
+    page[0] = 0x02;
+    page.set([0, 0, 0x06, 0x20, 0x18, 0x02, 0x09], 0x0f82);
+    for (let number = 0; number < 32; number++) page[3 + 8 * number] = 0x02;
+    const found = (pages: number): boolean => {
+      // Apart, or a look-alike would find the image's stub in its own 64 KB.
+      const image = shortENEImage();
+      const bytes = new Uint8Array(pages * 0x1000 + 0x20000 + image.length).fill(0x5a);
+      for (let at = 0; at < pages; at++) bytes.set(page, at * 0x1000);
+      bytes.set(image, bytes.length - image.length);
+      return ecRegion(bytes).region.children.some((node) => node.name === "ENE ABC12");
+    };
+    // The last eight have no page of vectors behind them, and are not read whole.
+    expect(found(EC_REFUSAL_LIMIT + 7)).toBe(true);
+    expect(found(EC_REFUSAL_LIMIT + 8)).toBe(false);
   });
 
   // A copy is as long as what it copies: what follows it — a log — stays padding

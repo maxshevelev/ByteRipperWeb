@@ -22,7 +22,6 @@
     "Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#RecordGroupItem*": "n/a — the outline's item object; a branch is `CodeRecordGroup` in the state's `listItems`",
     "Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#RecordRowItem*": "n/a — the outline's item object; a row is its `RecordRow` in the state's `listItems`",
     "Packages/CodeView/Sources/CodeView/CodeRecordSectionView.swift#DetailsLink.followHint": "n/a — the pointer's words over a link cell of a table; the event log's links stand under its (i), which shows their text alone",
-    "Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#DescriptionTextView.overlay": "n/a — NSTextView's cursor, frame and table-row repairs: the page lays out the text and its tables itself (CodeDescriptionView.tsx)",
     "Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#DescriptionTextView.isOverOverlay": "n/a — NSTextView's cursor, frame and table-row repairs: the page lays out the text and its tables itself (CodeDescriptionView.tsx)",
     "Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#DescriptionTextView.mouseMoved": "n/a — NSTextView's cursor, frame and table-row repairs: the page lays out the text and its tables itself (CodeDescriptionView.tsx)",
     "Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#DescriptionTextView.cursorUpdate": "n/a — NSTextView's cursor, frame and table-row repairs: the page lays out the text and its tables itself (CodeDescriptionView.tsx)",
@@ -92,7 +91,13 @@
     "Packages/CodeView/Sources/CodeView/CodeNavigatorLook.swift#CodeNavigatorLook.rowHeight": "n/a — an outline's AppKit dress; the web's list, its row, indent, font and header are one component (CodeNavigatorTable) and its stylesheet, which the tree is drawn by",
     "Packages/CodeView/Sources/CodeView/CodeNavigatorLook.swift#CodeNavigatorLook.side": "n/a — an outline's AppKit dress; the web's list, its row, indent, font and header are one component (CodeNavigatorTable) and its stylesheet, which the tree is drawn by",
     "Packages/CodeView/Tests/CodeViewTests/CodeNavigatorLookTests.swift#CodeNavigatorLookTests.testTheCatalogueNeverScrollsSidewaysAndItsRowsTouch": "n/a — an outline's geometry in a window; the list is the stylesheet's here, and a test renders markup alone",
-    "Packages/CodeView/Sources/CodeView/CodeDescriptionReader.swift#CodeDescriptionReader.shownText": "n/a — a test's look at the view; the web's test reads the markup (src/ui/analysisServer/catalogNodeCard.test.tsx)"
+    "Packages/CodeView/Sources/CodeView/CodeDescriptionReader.swift#CodeDescriptionReader.shownText": "n/a — a test's look at the view; the web's test reads the markup (src/ui/analysisServer/catalogNodeCard.test.tsx)",
+    "Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#DescriptionTextView.overlays": "n/a — the views laid over an NSTextView: the page lays the close button and the language list out by its style sheet",
+    "Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#DescriptionTextView.accessory": "n/a — the views laid over an NSTextView: the page lays the close button and the language list out by its style sheet",
+    "Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#DescriptionTextView.placeAccessory": "n/a — the views laid over an NSTextView: the page lays the close button and the language list out by its style sheet",
+    "Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.languageFrame": "n/a — read by upstream's tests of the button's place; the page's is the style sheet's",
+    "Packages/CodeView/Sources/CodeView/CodeDescriptionReader.swift#CodeDescriptionReader.chooseLanguage": "n/a — passed on to the view inside; the card draws DescriptionLanguageButton itself",
+    "Packages/CodeView/Sources/CodeView/CodeDescriptionReader.swift#CodeDescriptionReader.takeLanguageButton": "n/a — passed on to the view inside; the card draws DescriptionLanguageButton itself"
   },
   "files": {
     "Sources/CodeView/CodeRecordSection.swift": "src/ui/code/codeRecordSection.ts",
@@ -127,6 +132,7 @@
     "Sources/CodeView/CodeDescriptionReader.swift": [
       "src/ui/code/CodeDescriptionReader.tsx",
       "src/ui/code/CodeDescriptionBlocks.tsx"
-    ]
+    ],
+    "Tests/CodeViewTests/DescriptionLanguageTests.swift": "src/ui/code/descriptionLanguage.test.ts"
   }
 }

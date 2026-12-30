@@ -101,6 +101,9 @@ describe("the analysis server's cloud", () => {
         },
         settings: {
           serverAddress: "http://127.0.0.1:8765",
+          choice: "own",
+          offersByteRipper: false,
+          byteRipperTokenKept: false,
           tokenKept: true,
           tokenCanBeKept: true,
         },

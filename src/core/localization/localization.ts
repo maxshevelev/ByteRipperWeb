@@ -85,6 +85,20 @@ export function installCatalogue(catalogue: Catalogue): void {
 }
 
 /**
+ * Keeps the words of a language the app does not speak now, for `LIn`: a description's headings
+ * are in the description's language.
+ *
+ * @web-only upstream's catalogues are at hand in every language
+ */
+export function keepCatalogue(catalogue: Catalogue): void {
+  known.set(catalogue.language, catalogue);
+}
+
+/** Whether `language`'s words are here. */
+export const hasCatalogue = (language: AppLanguage): boolean =>
+  language === FALLBACK_LANGUAGE || known.has(language);
+
+/**
  * Forgets every catalogue but English and puts English in force: a test's clean slate, so the
  * languages one test installed are not what the next one finds.
  *
@@ -98,8 +112,8 @@ export function forgetCatalogues(): void {
 /**
  * The catalogue of `language` as far as this page has it: English is the keys,
  * and a language this page has not installed comes out as the keys too —
- * correct English, never a blank. Every caller asks for the app's language or
- * English, which are always here.
+ * correct English, never a blank. Callers ask for the app's language or
+ * English, which are always here, or for one kept first (`keepCatalogue`).
  *
  * @upstream Packages/Localization/Sources/Localization/Localization.swift#Localization.catalogue
  * @upstream-differs upstream loads any language's catalogue on demand and

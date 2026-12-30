@@ -261,6 +261,7 @@ function reader() {
           if (given.op === "cancel") cancelled.push(given.call);
         },
         onCatalogue: () => () => undefined,
+        onTranslations: () => () => undefined,
       }) as never,
     location: createStore({ available: false } as never),
     read: (module) => new Promise((answer) => readings.push({ module, answer })),

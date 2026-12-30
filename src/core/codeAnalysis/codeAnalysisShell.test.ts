@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { RefusalForms } from "@/core/codeAnalysis/agentIndexWords";
 import type { KeptAgentTools } from "@/core/codeAnalysis/codeAnalysisLocation";
 import {
+  type CodeAnalysisChoice,
   type CodeAnalysisClock,
   CodeAnalysisLocation,
   type CodeAnalysisSettings,
@@ -24,6 +25,7 @@ import {
 import { CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
 import { CodeIndexRecord } from "@/core/codeAnalysis/codeIndexRecord";
 import { ContentStore } from "@/core/codeAnalysis/contentStore";
+import { DescriptionTexts } from "@/core/codeAnalysis/descriptionTexts";
 import { ECRegisterFile } from "@/core/codeAnalysis/ecRegisterRegistry";
 import { GuidRegistry } from "@/core/codeAnalysis/guidRegistry";
 import { readJSON, swiftJSONString } from "@/core/codeAnalysis/json";
@@ -61,7 +63,7 @@ import { encodeUtf8 } from "@/core/text/utf";
  * @web-only the shell's IPC surface over upstream's `CodeAnalysisLocation`
  */
 
-const ADDRESS = "http://stub.invalid:8080";
+const ADDRESS = "http://stub:8080";
 const SECRET = "the-secret-token-1234";
 
 const recipe: AnalysisRecipe = {
@@ -102,13 +104,23 @@ const stillClock: CodeAnalysisClock = {
 class MemorySettings implements CodeAnalysisSettings {
   server = "";
   store: string | undefined;
+  byteRipperStore: string | undefined;
   serverAddress = (): string => this.server;
-  storeID = (): string | undefined => this.store;
+  storeID = (choice: CodeAnalysisChoice): string | undefined =>
+    choice === "byteripper" ? this.byteRipperStore : this.store;
+  choice: CodeAnalysisChoice | undefined;
+  serverChoice(): CodeAnalysisChoice | undefined {
+    return this.choice;
+  }
+  setServerChoice(choice: CodeAnalysisChoice): void {
+    this.choice = choice;
+  }
   setServerAddress(serverAddress: string): void {
     this.server = serverAddress;
   }
-  setStoreID(storeID: string): void {
-    this.store = storeID;
+  setStoreID(storeID: string, choice: CodeAnalysisChoice): void {
+    if (choice === "byteripper") this.byteRipperStore = storeID;
+    else this.store = storeID;
   }
   access: KeptAgentTools | undefined;
   agentTools(): KeptAgentTools | undefined {
@@ -249,6 +261,9 @@ describe("the code-analysis client in the shell", () => {
     });
     expect(await shell.request({ op: "settings" })).toEqual({
       serverAddress: "",
+      choice: "own",
+      offersByteRipper: false,
+      byteRipperTokenKept: false,
       tokenKept: false,
       tokenCanBeKept: true,
     });
@@ -326,46 +341,29 @@ describe("the code-analysis client in the shell", () => {
     expect(agent).toBe(none);
   });
 
-  it("refuses a redirect to another origin naming the server's address, keeps the mirror readable, and copies again from it", async () => {
+  it("refuses a redirect, keeps the mirror readable, and copies again from the server", async () => {
     const { server, shell } = await setUp();
     const first = moduleOf("first");
     await writeAnalysis(server.store, first, recipe, artifact());
     await shell.request({ op: "connect", serverAddress: ADDRESS, token: SECRET });
     await until("the connection", () => shell.status().state.kind === "connected");
     const served = server.override;
-    const MOVED = "http://other.invalid:8080/analysis";
-    const redirecting = (status: number) => (request: StoreRequestOf) =>
-      request.url.startsWith(ADDRESS)
-        ? {
-            status,
-            redirect: `${MOVED.replace("http://", "http://ann:pw@")}${request.url.slice(ADDRESS.length)}`,
-            bytes: async () => new Uint8Array(),
-            chunks: async function* () {},
-          }
-        : served?.(request);
-    // Another 3xx — a proxy's 304 — is an ordinary refusal, no redirect.
-    server.override = redirecting(304);
-    await shell.request({ op: "connect", serverAddress: ADDRESS });
-    await until("the refusal", () => shell.status().state.kind === "unreachable");
-    expect(shell.status().state).toEqual({ kind: "unreachable", reason: "redirected" });
-    server.override = redirecting(307);
+    server.override = () => ({
+      status: 307,
+      bytes: async () => new Uint8Array(),
+      chunks: async function* () {},
+    });
     await shell.request({ op: "connect", serverAddress: ADDRESS });
     await until("the refusal", () => shell.status().state.kind === "refused");
-    // The server's address, not the request's: the path asked and the query cut off.
     expect(shell.status().state).toEqual({
       kind: "refused",
-      reason: `The analysis server redirects this call to another address: if that address is your server's, enter it in Settings ▸ Code Analysis. It points to ${MOVED}.`,
+      reason:
+        "The server redirects to another address, and the token is not sent there. Enter the server's own address.",
     });
     expect(await shell.request({ op: "modules" })).toEqual([first.sha256.hex]);
-    // The address named, entered as it is: connected, and copied again from there.
-    const asked = server.requests.length;
-    expect(await shell.request({ op: "connect", serverAddress: MOVED })).toEqual({ ok: true });
+    server.override = served;
+    expect(await shell.request({ op: "connect", serverAddress: ADDRESS })).toEqual({ ok: true });
     await until("the connection", () => shell.status().state.kind === "connected");
-    expect(
-      server.requests.slice(asked).every((one) => one.url.startsWith(`${MOVED}/cas/v1/`))
-    ).toBe(true);
-    expect(server.requests.length).toBeGreaterThan(asked);
-    expect(await shell.request({ op: "modules" })).toEqual([first.sha256.hex]);
     shell.close();
   });
 
@@ -403,7 +401,11 @@ describe("the code-analysis client in the shell", () => {
     });
     expect(told.settings.at(-1)).toEqual({
       serverAddress: ADDRESS,
+      choice: "own",
+      offersByteRipper: false,
+      byteRipperTokenKept: false,
       tokenKept: true,
+      tokenAddress: ADDRESS,
       tokenCanBeKept: true,
     });
     expect(told.status.at(-1)?.state.kind).toBe("connected");
@@ -630,15 +632,23 @@ describe("the code-analysis client in the shell", () => {
   // @web-only the token kept with its address (G151)
   it("says a token is kept, for Remove Token…, when it was kept for another address", async () => {
     const { settings, token, shell } = await setUp();
-    settings.server = "http://old.invalid:8080";
+    settings.server = "http://old:8080";
     token.kept = CodeAnalysisLocation.keptText(ADDRESS, SECRET);
     expect(await shell.request({ op: "settings" })).toEqual({
-      serverAddress: "http://old.invalid:8080",
+      serverAddress: "http://old:8080",
+      choice: "own",
+      offersByteRipper: false,
+      byteRipperTokenKept: false,
       tokenKept: true,
+      tokenAddress: ADDRESS,
       tokenCanBeKept: true,
     });
     await shell.start();
-    expect(shell.status().state.kind).toBe("local");
+    expect(shell.status().state).toEqual({
+      kind: "refused",
+      reason:
+        "The token on this PC was given for another address. Enter the token for this server.",
+    });
     shell.close();
   });
 
@@ -654,6 +664,9 @@ describe("the code-analysis client in the shell", () => {
     expect(token.kept).toBeUndefined();
     expect(told.settings.at(-1)).toEqual({
       serverAddress: ADDRESS,
+      choice: "own",
+      offersByteRipper: false,
+      byteRipperTokenKept: false,
       tokenKept: false,
       tokenCanBeKept: true,
     });
@@ -710,6 +723,9 @@ describe("the code-analysis client in the shell", () => {
     expect(token.kept).toBeUndefined();
     expect(settings.server).toBe("");
     expect(await shell.request({ op: "settings" })).toMatchObject({
+      choice: "own",
+      offersByteRipper: false,
+      byteRipperTokenKept: false,
       tokenKept: false,
       tokenCanBeKept: false,
     });
@@ -729,15 +745,15 @@ describe("the code-analysis client in the shell", () => {
     expect(
       await shell.request({ op: "connect", serverAddress: ADDRESS, token: ["a"] })
     ).toMatchObject({ ok: false, refusal: "other" });
-    await expect(shell.request({ op: "choose", serverAddress: ADDRESS })).rejects.toThrow(
-      "Not a request."
-    );
+    expect(await shell.request({ op: "choose", choice: ADDRESS })).toMatchObject({ ok: false });
   });
 
   it("keeps its files under the shell's own folder", () => {
     expect(codeAnalysisPaths("C:/Users/bench/AppData/Roaming/ByteRipper")).toEqual({
       mirrorsRoot: "C:/Users/bench/AppData/Roaming/ByteRipper/Analysis Mirrors",
       tokenFile: "C:/Users/bench/AppData/Roaming/ByteRipper/Analysis Server/token.sealed",
+      byteRipperTokenFile:
+        "C:/Users/bench/AppData/Roaming/ByteRipper/Analysis Server/token-byteripper.sealed",
       settingsFile: "C:/Users/bench/AppData/Roaming/ByteRipper/code-analysis.json",
       reviewKitRoot: "C:/Users/bench/AppData/Roaming/ByteRipper/Review Kit",
     });
@@ -1200,19 +1216,35 @@ describe("the server's Ghidra, asked by a page", () => {
     expect(readJSON(ghidraCalls(server)[0]?.body as Uint8Array)).toMatchObject({ module: MODULE });
     const state = () => shell.request({ op: "catalogModule", module: MODULE, call: "c2" });
     // The server is asked for the bytes it alone could keep.
-    expect(await state()).toEqual({ opens: "noBytes", description: "# Live" });
+    expect(await state()).toEqual({
+      opens: "noBytes",
+      description: DescriptionTexts.make("# Live"),
+    });
     expect(server.requests.some((one) => one.method === "HEAD" && one.url.endsWith(MODULE))).toBe(
       true
     );
     await server.store.putObject(encodeUtf8("live"));
+    expect(await shell.request({ op: "catalogDescription", module: MODULE })).toEqual(
+      DescriptionTexts.make("# Live")
+    );
+    expect(
+      await shell.request({
+        op: "descriptionTexts",
+        module: MODULE,
+        description: SHA256Digest.of(encodeUtf8("# Live")).hex,
+        asking: true,
+      })
+    ).toEqual(DescriptionTexts.make("# Live"));
     const read = await state();
-    expect(read).toEqual({ opens: "ready", description: "# Live" });
+    expect(read).toEqual({ opens: "ready", description: DescriptionTexts.make("# Live") });
     expect(
       await shell.request({ op: "catalogModule", module: moduleOf("other").sha256.hex })
     ).toEqual({ opens: "noAnalysis" });
     expect(JSON.stringify([listed, read, logged])).not.toContain(SECRET);
     for (const wrong of [
       { op: "catalogModule", module: "../x" },
+      { op: "catalogDescription", module: "../x" },
+      { op: "descriptionTexts", module: MODULE, description: "../x", asking: false },
       { op: "catalogModule" },
       { op: "catalog", ask: "module", id: "x" },
     ]) {
@@ -1432,11 +1464,11 @@ describe("the server's Ghidra, asked by a page", () => {
     }));
     const waiting = shell.request({ op: "ghidraLive", module: MODULE });
     await until("the question", () => ghidraCalls(server).length === 1);
-    await shell.request({ op: "connect", serverAddress: "http://other.invalid:8080" });
+    await shell.request({ op: "connect", serverAddress: "http://other:8080", token: SECRET });
     await expect(waiting).rejects.toThrow(
       "The call was stopped: the analysis server or its token changed in Settings ▸ Code Analysis."
     );
-    await shell.request({ op: "connect", serverAddress: ADDRESS });
+    await shell.request({ op: "connect", serverAddress: ADDRESS, token: SECRET });
     const signedOut = shell.request({ op: "ghidraLive", module: MODULE });
     await until("the question", () => ghidraCalls(server).length === 2);
     await shell.request({ op: "removeToken" });
@@ -1545,7 +1577,7 @@ describe("the server's Ghidra, asked by a page", () => {
   });
 
   it("changes the server and its token as one: neither server ever sees the other's token", async () => {
-    const OTHER = "http://other.invalid:8080";
+    const OTHER = "http://other:8080";
     const OTHER_TOKEN = "the-other-token-5678";
     const set = await setUp();
     const { shell, server, token } = set;
@@ -1615,8 +1647,8 @@ describe("the server's Ghidra, asked by a page", () => {
       "http://ann@stub.invalid:8080",
       "http://ann:SECRETPW/w@127.0.0.1",
       "http://ann:SEC#RET@127.0.0.1:8080",
-      "http://stub.invalid:port",
-      "http://stub.invalid:99999",
+      "http://stub:port",
+      "http://stub:99999",
     ]) {
       expect(await shell.request({ op: "connect", serverAddress: address, token: SECRET })).toEqual(
         {
@@ -1648,7 +1680,7 @@ describe("the server's Ghidra, asked by a page", () => {
     // carry.
     const odd = "CANARY-TOKEN\u0007X";
     for (const kept of [
-      { address: "http://ann:SECRETPW/w@stub.invalid:8080", token: SECRET, text: SECRET },
+      { address: "https://ann:SECRETPW@stub.invalid:8080", token: SECRET, text: SECRET },
       { address: ADDRESS, token: odd, text: CodeAnalysisLocation.keptText(ADDRESS, odd) },
     ]) {
       const logged: string[] = [];

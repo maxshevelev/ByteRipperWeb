@@ -117,6 +117,27 @@ describe("the analysis profiles in the store", () => {
       expect(ECModuleFacts.decode(json(written), "$").ram).toEqual(ram);
     }
   });
+
+  // @web-only upstream reads this record in its server's tests alone
+  it("keeps what an ENE image's pages said, and reads a module that records none", () => {
+    const old =
+      '{"family":"ene-8051","extent":16,"extent_source":"heuristic","slice_size":32,"raw_sha256":"00","masked":[],"chip_read":false}';
+    const before = ECModuleFacts.decode(json(old), "$");
+    expect(before.pages).toBeUndefined();
+    expect(swiftJSONString(ECModuleFacts.encode(before))).not.toContain('"pages"');
+    const pages = {
+      built: "2018-02-09",
+      series: undefined,
+      runtimeArea: 0x27000,
+      vectorsNotRead: [0x802b],
+      farCallsNotRead: [0x5214, 0x521e],
+      farCallsPastEnd: [0x521e],
+      windowCalls: [{ from: 0x9000, to: 0x100 }],
+    };
+    const written = swiftJSONString(ECModuleFacts.encode({ ...before, pages }));
+    expect(written).toContain('"runtime_area":159744');
+    expect(ECModuleFacts.decode(json(written), "$").pages).toEqual(pages);
+  });
 });
 
 describe("the order of two readings", () => {

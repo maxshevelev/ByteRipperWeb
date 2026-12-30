@@ -458,7 +458,7 @@ describe("GhidraTools' reads", () => {
     ).toEqual({ kind: "text", text: "not json" });
   });
 
-  it("serves the reads, the writes, the library, the lease, the publish, the reports, the board, the proposals, the GUIDs and the catalogue in upstream's order, each compact by default", () => {
+  it("serves the reads, the writes, the library, the lease, the publish, the reports, the board, the translations, the proposals, the GUIDs and the catalogue in upstream's order, each compact by default", () => {
     const tools = GhidraTools.tools(recording(() => encodeUtf8("{}")).backend);
     expect(tools.map((one) => one.name)).toEqual([
       "ghidra_modules",
@@ -520,6 +520,10 @@ describe("GhidraTools' reads", () => {
       "ghidra_ticket_remark",
       "ghidra_ticket_reply",
       "ghidra_ticket_close",
+      "description_translations",
+      "description_translation",
+      "description_translate",
+      "description_translation_confirm",
       "ghidra_type_proposals",
       "ghidra_type_propose",
       "ghidra_type_vote",

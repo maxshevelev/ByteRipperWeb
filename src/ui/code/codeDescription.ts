@@ -1,7 +1,11 @@
 import { CodeAddress } from "@/core/codeAnalysis/codeArtifact";
+import { DescriptionTexts } from "@/core/codeAnalysis/descriptionTexts";
 import { LineDiff } from "@/core/codeAnalysis/lineDiff";
-import { L } from "@/core/localization/localization";
+import { TranslationCheck } from "@/core/codeAnalysis/translationCheck";
+import { isAppLanguage } from "@/core/localization/appLanguage";
+import { L, LIn } from "@/core/localization/localization";
 import { type MarkdownBlock, type MarkdownRun, parseMarkdown } from "@/ui/code/descriptionMarkdown";
+import { DescriptionLanguage } from "@/ui/toolPanel/descriptionLanguage";
 
 /** A stretch of the description's text, in UTF-16 units. */
 export interface DescriptionRange {
@@ -162,6 +166,56 @@ export interface DescriptionResolvers {
   readonly resolveName?: ((name: string) => CodeAddress | undefined) | undefined;
   /** Whether the code holds an address: a function's entry or an instruction. */
   readonly resolvesAddress?: ((address: CodeAddress) => boolean) | undefined;
+  /** The links of a translation that may be followed; undefined for the English, where all may. */
+  readonly linkTargets?: ReadonlySet<string> | undefined;
+}
+
+const unescaped = (target: string): string => {
+  try {
+    return decodeURIComponent(target);
+  } catch {
+    return target;
+  }
+};
+
+/**
+ * Of a translation only the links its check has compared with the English are followed.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.mayFollow
+ */
+function mayFollow(target: string, linkTargets: ReadonlySet<string> | undefined): boolean {
+  if (linkTargets === undefined || linkTargets.has(target)) return true;
+  const plain = unescaped(target);
+  return linkTargets.has(plain) || [...linkTargets].some((each) => unescaped(each) === plain);
+}
+
+/**
+ * The fixed headings in a language the app speaks; English in another.
+ *
+ * @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.heading
+ */
+export function descriptionHeading(name: string, language: string): string {
+  if (!isAppLanguage(language)) return name;
+  switch (name) {
+    case "What it is":
+      return LIn("What it is", language);
+    case "What it does":
+      return LIn("What it does", language);
+    case "Execution flow":
+      return LIn("Execution flow", language);
+    case "Interactions":
+      return LIn("Interactions", language);
+    case "Inside the module":
+      return LIn("Inside the module", language);
+    case "Failures":
+      return LIn("Failures", language);
+    case "Known problems":
+      return LIn("Known problems", language);
+    case "Terms":
+      return LIn("Terms", language);
+    default:
+      return name;
+  }
 }
 
 /**
@@ -305,7 +359,9 @@ export function renderDescription(
           if (address !== undefined) link = { kind: "code", address };
         }
         const written =
-          run.link === undefined ? undefined : descriptionLinkTarget(run.link, resolvers);
+          run.link === undefined || !mayFollow(run.link, resolvers.linkTargets)
+            ? undefined
+            : descriptionLinkTarget(run.link, resolvers);
         if (written !== undefined) link = written;
         runs.push({
           start: text.length,
@@ -621,7 +677,41 @@ export class CodeDescription {
   /** @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.resolvesAddress */
   resolvesAddress: ((address: CodeAddress) => boolean) | undefined;
 
+  /**
+   * Other words are on screen now.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.onTextChanged
+   */
+  onTextChanged: (() => void) | undefined;
+  /**
+   * A translation chosen took the place of the comparison asked for.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.onComparisonEnded
+   */
+  onComparisonEnded: (() => void) | undefined;
+  /**
+   * The text came in another language: the section that was being read, to stand at again;
+   * undefined for the top, where the sections are not the same.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.showAgain
+   */
+  onLanguageShown: ((section: number | undefined) => void) | undefined;
+  /** The section being read, as the view last had it. */
+  readingSection: number | undefined;
+
+  /**
+   * The language of the text as drawn.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.shownLanguage
+   */
+  shownLanguage: string = DescriptionTexts.original;
+  /** @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.texts */
+  texts: DescriptionTexts = DescriptionTexts.make(undefined);
+  private asked = false;
+  /** The text in the language shown. */
   private markdown: string | undefined;
+  /** The links of a translation that may be followed; undefined for the English. */
+  private linkTargets: ReadonlySet<string> | undefined;
   private loaded = false;
   /**
    * The description of the revision compared with, while there is one: "" when it had none. The
@@ -658,10 +748,103 @@ export class CodeDescription {
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.show
    */
-  show(markdown: string | undefined, loaded = true): void {
-    this.markdown = markdown;
+  show(given: string | DescriptionTexts | undefined, loaded = true): void {
+    this.texts = typeof given === "object" ? given : DescriptionTexts.make(given);
     this.loaded = loaded;
+    this.updateLanguage();
     this.redraw();
+  }
+
+  /**
+   * The language to show. A comparison the reader asked for is of the English: revisions hold no
+   * other text.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.language
+   */
+  private get language(): string {
+    return this.asked
+      ? DescriptionTexts.original
+      : DescriptionTexts.language(this.texts, DescriptionLanguage.wanted);
+  }
+
+  /**
+   * The reader chose a revision to compare with, or took it back: the English is shown for it,
+   * until they choose a language again.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.comparesOnRequest
+   */
+  get comparesOnRequest(): boolean {
+    return this.asked;
+  }
+
+  set comparesOnRequest(asked: boolean) {
+    if (asked === this.asked) return;
+    this.asked = asked;
+    this.showAgain();
+  }
+
+  /** @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.updateLanguage */
+  private updateLanguage(): void {
+    const shown = this.language;
+    this.shownLanguage = shown;
+    DescriptionLanguage.needWords(shown);
+    this.markdown = DescriptionTexts.markdown(this.texts, shown, (name) =>
+      descriptionHeading(name, shown)
+    );
+    this.linkTargets =
+      shown === DescriptionTexts.original || this.markdown === undefined
+        ? undefined
+        : TranslationCheck.linkTargets(this.markdown);
+  }
+
+  /**
+   * The same description with the texts there are now. One not read yet is shown for the first
+   * time.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.refresh
+   */
+  refresh(texts: DescriptionTexts): void {
+    if (!this.loaded) {
+      this.show(texts);
+      return;
+    }
+    if (DescriptionTexts.equal(texts, this.texts)) return;
+    this.texts = texts;
+    this.showAgain();
+  }
+
+  /**
+   * The texts, the choice or the comparison changed: drawn again only when that puts other words
+   * on screen, and in another language at the section being read.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.showAgain
+   */
+  showAgain(): void {
+    const { shownLanguage, markdown, readingSection } = this;
+    const count = this.sections.length;
+    this.updateLanguage();
+    if (this.shownLanguage === shownLanguage && this.markdown === markdown) return;
+    this.redraw();
+    if (this.shownLanguage !== shownLanguage) {
+      this.onLanguageShown?.(this.sections.length === count ? readingSection : undefined);
+    }
+    this.onTextChanged?.();
+  }
+
+  /**
+   * The reader's choice of the language, for every description.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.languageChosen
+   * @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.chooseLanguage
+   */
+  chooseLanguage(chosen: string): void {
+    // Every description on screen hears it, this one too.
+    DescriptionLanguage.choose(chosen);
+    if (!this.asked || DescriptionTexts.language(this.texts, chosen) === DescriptionTexts.original)
+      return;
+    // Only the English is compared: a translation ends it.
+    this.comparesOnRequest = false;
+    this.onComparisonEnded?.();
   }
 
   /**
@@ -682,13 +865,18 @@ export class CodeDescription {
    */
   redraw(): void {
     const markdown = this.markdown;
-    const resolvers = { resolveName: this.resolveName, resolvesAddress: this.resolvesAddress };
+    const resolvers = {
+      resolveName: this.resolveName,
+      resolvesAddress: this.resolvesAddress,
+      linkTargets: this.linkTargets,
+    };
     this.tints = [];
     this.shownDiff = undefined;
     const baseline = this.baseline;
     if (
       markdown !== undefined &&
       markdown !== "" &&
+      this.shownLanguage === DescriptionTexts.original &&
       baseline !== undefined &&
       baseline !== markdown
     ) {

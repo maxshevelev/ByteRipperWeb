@@ -1,4 +1,4 @@
-@source-sha 9ba82b3ec2eaa716b77189e21650a6f13e1e7a861c5ceab363213fde35bcc5c0
+@source-sha 8f35efdca34a198988b8c8544082cb6c3ae47b27a30e7d66879759c9cf073eeb
 # Code-Bereich
 
 > Ein Modul als Code gelesen: seine Funktionen, das ASM-Listing, das dekompilierte C und die Bytes, auf die ein Befehl zeigt.
@@ -56,7 +56,7 @@ Namen und Kommentare sind ein Ergebnis der Codeanalyse, nicht der Quelltext des 
 
 ## Beschreibung des Moduls
 
-**Beschreibung**, die Schaltfläche mit dem Buch neben dem Modulnamen, öffnet die Beschreibung des ganzen Moduls: Zweck, Arbeitsweise, angesprochene Hardware, gemeldete Codes und noch Ungeklärtes. Ein Modul mit Beschreibung wird mit dieser geöffnet. Ein Klick auf einen Funktionsnamen im Text öffnet die Funktion, die Spalte links führt zu den Abschnitten. Zurück zum Code führt dieselbe Schaltfläche oder ein Klick in den Navigator.
+**Beschreibung**, die Schaltfläche mit dem Buch neben dem Modulnamen, öffnet die Beschreibung des ganzen Moduls: Zweck, Arbeitsweise, angesprochene Hardware, gemeldete Codes und noch Ungeklärtes. Ein Modul mit Beschreibung wird mit dieser geöffnet. Ein Klick auf einen Funktionsnamen im Text öffnet die Funktion, die Spalte links führt zu den Abschnitten. Zurück zum Code führt dieselbe Schaltfläche oder ein Klick in den Navigator. Liegen Übersetzungen der Beschreibung vor, legt die Liste in der ersten Zeile der Beschreibung die Sprache fest; die Wahl gilt für alle Module.
 
 ## Suchen
 

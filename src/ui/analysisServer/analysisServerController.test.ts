@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CatalogBoard, CatalogModule } from "@/core/codeAnalysis/catalogClient";
 import type { CatalogModuleState } from "@/core/codeAnalysis/catalogModuleOpening";
 import type { CatalogRead } from "@/core/codeAnalysis/codeAnalysisShell";
+import { DescriptionTexts } from "@/core/codeAnalysis/descriptionTexts";
 import { ReviewProgress } from "@/core/codeAnalysis/models";
 import type { CodeAnalysisBridge } from "@/platform/desktop/codeAnalysisBridge";
 import type { CodeAnalysisSnapshot } from "@/state/codeAnalysisStore";
@@ -52,7 +53,13 @@ class Server {
   readonly cardAsked: Asked[] = [];
   /** The firmware every module is listed under; undefined, the question fails. */
   listed: string[] | undefined = ["fw9"];
-  opening: CatalogModuleState = { opens: "ready", description: "# What it is" };
+  /** The description with the translations asked for; undefined, the question fails. */
+  described: DescriptionTexts | undefined;
+  readonly describedAsked: string[] = [];
+  opening: CatalogModuleState = {
+    opens: "ready",
+    description: DescriptionTexts.make("# What it is"),
+  };
   /** The shell refuses the question about a module. */
   refusesCard = false;
   /** While set, the card's questions wait until `release`. */
@@ -72,6 +79,11 @@ class Server {
     if (given.op === "cancel") {
       this.cancelled.push(given.call);
       return undefined;
+    }
+    if (given.op === "catalogDescription") {
+      this.describedAsked.push(given.module ?? "");
+      if (this.described === undefined) throw new Error("down");
+      return this.described;
     }
     if (given.op === "catalogModule" || given.ask === "module") {
       this.cardAsked.push(given);
@@ -136,7 +148,14 @@ function setUp(state: State = { kind: "connected", store: "s" }) {
       hasMirror: true,
       agentAccess: { kind: "earlier" },
     },
-    settings: { serverAddress: "http://stand-in:1", tokenKept: true, tokenCanBeKept: true },
+    settings: {
+      serverAddress: "http://stand-in:1",
+      choice: "own",
+      offersByteRipper: false,
+      byteRipperTokenKept: false,
+      tokenKept: true,
+      tokenCanBeKept: true,
+    },
     changes: 0,
     changedModules: undefined,
   });
@@ -145,6 +164,7 @@ function setUp(state: State = { kind: "connected", store: "s" }) {
   /** The pauses before a card's reads, apart from the tree's. */
   const cardPauses: Pause[] = [];
   const heard = new Set<() => void>();
+  const translationsHeard = new Set<() => void>();
   /** The modules of the session's panels read again. */
   const panelsAsked: string[] = [];
   const tab = new AnalysisServerController({
@@ -153,6 +173,10 @@ function setUp(state: State = { kind: "connected", store: "s" }) {
       onCatalogue: (callback) => {
         heard.add(callback);
         return () => heard.delete(callback);
+      },
+      onTranslations: (callback) => {
+        translationsHeard.add(callback);
+        return () => translationsHeard.delete(callback);
       },
     }),
     location,
@@ -217,6 +241,7 @@ function setUp(state: State = { kind: "connected", store: "s" }) {
     card,
     listedUnder,
     heard,
+    translationsHeard,
     feed,
     connection,
     names,
@@ -807,8 +832,35 @@ describe("the card of the node chosen", () => {
     expect(card()?.read).toBeUndefined();
     server.release();
     await settle();
-    expect(card()?.read).toEqual({ opens: "ready", description: "# What it is" });
+    expect(card()?.read).toEqual({
+      opens: "ready",
+      description: DescriptionTexts.make("# What it is"),
+    });
     expect(listedUnder()).toBe("NM-D711 · H1CN56WW");
+  });
+
+  // @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.reloadCardDescription
+  it("shows the translations once the server gave them, and those it has later", async () => {
+    const { server, tab, row, card, cardPause, translationsHeard } = await opened();
+    const inRussian = (text: string): DescriptionTexts => ({
+      english: "# What it is",
+      translations: { ru: { sections: [{ name: "summary", text }], isStale: false } },
+    });
+    server.described = inRussian("Первый.");
+    tab.choose(row("M0").key);
+    await cardPause();
+    await settle();
+    expect(card()?.read).toEqual({ opens: "ready", description: inRussian("Первый.") });
+    server.described = inRussian("Второй.");
+    for (const hear of translationsHeard) hear();
+    await settle();
+    expect(card()?.read?.description).toEqual(inRussian("Второй."));
+    // A failure leaves what is shown.
+    server.described = undefined;
+    for (const hear of translationsHeard) hear();
+    await settle();
+    expect(card()?.read?.description).toEqual(inRussian("Второй."));
+    expect(server.describedAsked).toHaveLength(3);
   });
 
   it("reads only the module a run of arrows stops at, and ends the reads of one left", async () => {
@@ -916,7 +968,7 @@ describe("the card of the node chosen", () => {
     expect(server.cancelled).toEqual([]);
     server.release();
     await settle();
-    expect(card()?.read?.description).toBe("# What it is");
+    expect(card()?.read?.description?.english).toBe("# What it is");
   });
 
   // @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.showListed
@@ -932,7 +984,7 @@ describe("the card of the node chosen", () => {
     expect(listedUnder()).toBe("No board yet");
     server.release();
     await settle();
-    expect(card()?.read?.description).toBe("# What it is");
+    expect(card()?.read?.description?.english).toBe("# What it is");
     expect(listedUnder()).toBe("No board yet");
   });
 

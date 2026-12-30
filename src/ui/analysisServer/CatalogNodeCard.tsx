@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { CatalogModuleState } from "@/core/codeAnalysis/catalogModuleOpening";
+import { DescriptionTexts } from "@/core/codeAnalysis/descriptionTexts";
 import { L } from "@/core/localization/localization";
 import { CODE_READINESS_SYMBOL, codeReadinessWords } from "@/tools/toolRowMarks";
 import type { AnalysisServerCard } from "@/ui/analysisServer/analysisServerController";
@@ -12,6 +13,8 @@ import {
 import { CodeDescriptionReader } from "@/ui/code/CodeDescriptionReader";
 import { CodeNavigatorMark } from "@/ui/code/CodeNavigatorTable";
 import { useCodeFonts } from "@/ui/code/codeFonts";
+import { DescriptionLanguageButton } from "@/ui/code/DescriptionLanguageButton";
+import { DescriptionLanguage, useDescriptionLanguage } from "@/ui/toolPanel/descriptionLanguage";
 import { CodeBadgeIcon } from "@/ui/toolPanel/RowMarkIcon";
 import { DetailFields } from "@/ui/toolPanel/ToolDetail";
 import { ToolPanelPopoverAction } from "@/ui/toolPanel/ToolPanelPopover";
@@ -76,6 +79,8 @@ function OpeningBar({ shownAfter }: { readonly shownAfter: number }) {
  * @upstream ByteRipperApp/AnalysisServer/CatalogNodeCard.swift#CatalogNodeCard.setField
  * @upstream ByteRipperApp/AnalysisServer/CatalogNodeCard.swift#CatalogNodeCard.setCode
  * @upstream ByteRipperApp/AnalysisServer/CatalogNodeCard.swift#CatalogNodeCard.setDescription
+ * @upstream ByteRipperApp/AnalysisServer/CatalogNodeCard.swift#CatalogNodeCard.refreshDescription
+ * @upstream ByteRipperApp/AnalysisServer/CatalogNodeCard.swift#CatalogNodeCard.chooseLanguage
  * @upstream ByteRipperApp/AnalysisServer/CatalogNodeCard.swift#CatalogNodeCard.render
  */
 // help: window.analysis-server.card
@@ -102,6 +107,7 @@ export function CatalogNodeCard({
   readonly onOpenCode?: ((module: string) => void) | undefined;
 }) {
   const { bodySize } = useCodeFonts();
+  const wanted = useDescriptionLanguage();
   const content = card === undefined ? undefined : catalogCard(card.node, card.parent);
   if (card === undefined || content === undefined) {
     return (
@@ -127,7 +133,14 @@ export function CatalogNodeCard({
       <div className="catalog-card-body">
         <h2 className="catalog-card-title">
           <CardMark mark={content.mark} size={bodySize + 2} />
-          <span>{content.title}</span>
+          <span className="catalog-card-name">{content.title}</span>
+          {read?.description === undefined ? null : (
+            <DescriptionLanguageButton
+              texts={read.description}
+              shown={DescriptionTexts.language(read.description, wanted)}
+              onChoose={DescriptionLanguage.choose}
+            />
+          )}
         </h2>
         <DetailFields fields={fields.map((field) => ({ ...field, tone: "standard" }))} />
         {content.sentence === undefined ? null : <p>{content.sentence}</p>}
@@ -148,11 +161,7 @@ export function CatalogNodeCard({
         )}
       </div>
       {module === undefined ? null : (
-        <CodeDescriptionReader
-          key={module}
-          markdown={read?.description}
-          loaded={read !== undefined}
-        />
+        <CodeDescriptionReader key={module} texts={read?.description} loaded={read !== undefined} />
       )}
     </section>
   );

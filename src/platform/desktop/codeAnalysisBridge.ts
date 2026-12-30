@@ -1,5 +1,6 @@
 import type { CatalogModule, CatalogOverview } from "@/core/codeAnalysis/catalogClient";
 import type { CatalogModuleState } from "@/core/codeAnalysis/catalogModuleOpening";
+import type { CodeAnalysisChoice } from "@/core/codeAnalysis/codeAnalysisLocation";
 import type {
   CatalogModuleRead,
   CatalogPanelAnswer,
@@ -8,6 +9,7 @@ import type {
   CodeAnalysisShownSettings,
   CodeAnalysisStatus,
 } from "@/core/codeAnalysis/codeAnalysisShell";
+import type { DescriptionTexts } from "@/core/codeAnalysis/descriptionTexts";
 import type { AppLanguage } from "@/core/localization/appLanguage";
 
 /**
@@ -27,6 +29,18 @@ export interface CodeAnalysisBridge {
     readonly serverAddress: string;
     readonly token?: string;
   }): Promise<CodeAnalysisSettingsAnswer>;
+  /** Reads the other server, with the token kept for it. */
+  request(request: {
+    readonly op: "choose";
+    readonly choice: CodeAnalysisChoice;
+  }): Promise<CodeAnalysisSettingsAnswer>;
+  /** Connects to the ByteRipper server with the token given, or, left out, the one kept. */
+  request(request: {
+    readonly op: "connectToByteRipper";
+    readonly token?: string;
+  }): Promise<CodeAnalysisSettingsAnswer>;
+  /** Opens the ByteRipper server's site in the browser. */
+  request(request: { readonly op: "getToken" }): Promise<CodeAnalysisSettingsAnswer>;
   /** Deletes the token kept and disconnects. */
   request(request: { readonly op: "removeToken" }): Promise<CodeAnalysisSettingsAnswer>;
   request(request: { readonly op: "modules" }): Promise<readonly string[]>;
@@ -172,6 +186,21 @@ export interface CodeAnalysisBridge {
     readonly module: string;
     readonly call: string;
   }): Promise<CatalogModuleState>;
+  /** The description of a module (hex) of the catalogue with every translation, asked for. */
+  request(request: {
+    readonly op: "catalogDescription";
+    readonly module: string;
+    readonly call: string;
+  }): Promise<DescriptionTexts>;
+  /**
+   * A module's description (both hex) with the translations at hand, or with `asking` every one.
+   */
+  request(request: {
+    readonly op: "descriptionTexts";
+    readonly module: string;
+    readonly description: string;
+    readonly asking: boolean;
+  }): Promise<DescriptionTexts>;
   /** What a Code panel of a module (hex) of the catalogue opens on, no dump needed. */
   request(request: {
     readonly op: "openCatalogModule";
@@ -194,6 +223,8 @@ export interface CodeAnalysisBridge {
   onChanged(callback: (modules: readonly string[] | null) => void): () => void;
   /** The server's feed said its catalogue may have changed. */
   onCatalogue(callback: () => void): () => void;
+  /** The descriptions' translations may have changed. */
+  onTranslations(callback: () => void): () => void;
 }
 
 let installed: { readonly bridge: CodeAnalysisBridge | undefined } | undefined;
@@ -221,6 +252,7 @@ export function withPlainErrors(bridge: CodeAnalysisBridge): CodeAnalysisBridge 
     onSettings: (callback) => bridge.onSettings(callback),
     onChanged: (callback) => bridge.onChanged(callback),
     onCatalogue: (callback) => bridge.onCatalogue(callback),
+    onTranslations: (callback) => bridge.onTranslations(callback),
   };
 }
 

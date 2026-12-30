@@ -39,6 +39,7 @@ import {
   CodeUsages,
   placeKey,
 } from "@/core/codeAnalysis/codeUsages";
+import { DescriptionTexts } from "@/core/codeAnalysis/descriptionTexts";
 import type { ECRegisterPin } from "@/core/codeAnalysis/ecRegisterRegistry";
 import { GuidRegistry, interfacesNamed } from "@/core/codeAnalysis/guidRegistry";
 import { LineDiff } from "@/core/codeAnalysis/lineDiff";
@@ -97,6 +98,7 @@ import { CodeReviewReadinessBar, type ReadinessSegment } from "@/ui/code/codeRev
 import { CodeRevisionSeen, SeenRecord } from "@/ui/code/codeRevisionSeen";
 import { CodeSearchResult } from "@/ui/code/codeSearchResult";
 import { NewMarkChange } from "@/ui/code/newMarkChanges";
+import { DescriptionLanguage } from "@/ui/toolPanel/descriptionLanguage";
 import { originBadgeWord } from "@/ui/toolPanel/ToolPanelOriginBadge";
 
 /**
@@ -227,6 +229,12 @@ export interface CodePlace {
    * @upstream Packages/CodeView/Sources/CodeView/CodeHistory.swift#CodeViewPosition.descriptionMark
    */
   readonly descriptionMark?: DescriptionRange | undefined;
+  /**
+   * The language it was in: in another one that range is other words.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodeHistory.swift#CodeViewPosition.descriptionLanguage
+   */
+  readonly descriptionLanguage?: string | undefined;
 }
 
 /**
@@ -238,7 +246,7 @@ export interface CodePlace {
  */
 export type CodeViewPosition = Pick<
   CodePlace,
-  "cMark" | "cText" | "description" | "descriptionMark"
+  "cMark" | "cText" | "description" | "descriptionMark" | "descriptionLanguage"
 >;
 
 /**
@@ -631,6 +639,14 @@ export class CodePaneController {
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.descriptionView
    */
   readonly description = new CodeDescription();
+  /** @upstream Packages/CodeView/Sources/CodeView/CodeDescriptionView.swift#CodeDescriptionView.languageWatch */
+  private readonly stopFollowingLanguage: () => void;
+  /**
+   * The description's texts as last given; undefined until this reading's are.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.descriptionTexts
+   */
+  private descriptionTexts: DescriptionTexts | undefined;
   /**
    * The module's description is on screen in place of the code; `showsC` is the side the code
    * goes back to.
@@ -822,6 +838,21 @@ export class CodePaneController {
       this.model.functionAt(address) !== undefined ||
       this.model.lineAt(address) !== undefined ||
       this.model.pendingFunction(address) !== undefined;
+    description.onTextChanged = () => this.descriptionTextChanged();
+    description.onComparisonEnded = () => this.chooseDescriptionRevision(undefined);
+    description.onLanguageShown = (section) => {
+      // Without a flash: the reader went nowhere.
+      if (section === undefined) this.scrollDescription(0);
+      else {
+        this.descriptionScroll = {
+          kind: "section",
+          index: section,
+          serial: ++this.descriptionScrolls,
+          flash: undefined,
+        };
+      }
+    };
+    this.stopFollowingLanguage = DescriptionLanguage.observe(() => description.showAgain());
     // Until the app has read it: nothing, not "no description".
     description.show(undefined, false);
     // A record section's tab stands where the lists do.
@@ -856,6 +887,7 @@ export class CodePaneController {
     if (this.indexing !== undefined) this.indexing.cancelled = true;
     this.searchAllRun += 1;
     this.disposed = true;
+    this.stopFollowingLanguage();
     this.listeners.clear();
   }
 
@@ -1038,6 +1070,7 @@ export class CodePaneController {
     this.readRevisions = new Map();
     this.readOrder = [];
     this.revisionsBeingRead = new Set();
+    this.descriptionTexts = undefined;
     // The description's mark. The reader's chosen comparison of the description stays: it names a revision, which
     // outlives the reading, and is drawn again over the new text when it arrives
     // (`setModuleDescription`). The text drawn against it goes, else the next revision's text is
@@ -1260,12 +1293,14 @@ export class CodePaneController {
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.setModuleDescription
    */
-  setModuleDescription(markdown: string | undefined): void {
-    this.description.show(markdown);
+  setModuleDescription(given: string | DescriptionTexts | undefined): void {
+    const texts = typeof given === "object" ? given : DescriptionTexts.make(given);
+    this.descriptionTexts = texts;
+    this.description.show(texts);
     if (this.descriptionChoice !== undefined) this.applyDescriptionComparison();
     this.findTextMayHaveChanged();
     this.searchDescriptionAgainIfChanged();
-    this.hasDescription = (markdown ?? "").trim() !== "";
+    this.hasDescription = (texts.english ?? "").trim() !== "";
     if (this.opensOnDescription && this.hasDescription) this.showDescription(true);
     this.opensOnDescription = false;
     const origin = this.pendingDescriptionScroll;
@@ -1274,6 +1309,50 @@ export class CodePaneController {
       this.scrollDescription(origin);
     }
     this.changed();
+  }
+
+  /**
+   * The translations of the description shown may have changed: other texts take its place where
+   * the reader is, the same ones leave it alone.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.refreshModuleDescription
+   */
+  refreshModuleDescription(texts: DescriptionTexts): void {
+    const shown = this.descriptionTexts;
+    if (shown === undefined || shown.english !== texts.english) return;
+    if (DescriptionTexts.equal(shown, texts)) return;
+    this.descriptionTexts = texts;
+    this.description.refresh(texts);
+    this.changed();
+  }
+
+  /**
+   * The description is on screen in other words: a search looks at them.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.descriptionTextChanged
+   */
+  private descriptionTextChanged(): void {
+    this.findTextMayHaveChanged();
+    this.searchDescriptionAgainIfChanged();
+    this.changed();
+  }
+
+  /**
+   * The translations as the server has them now, in the place of those shown.
+   *
+   * @upstream ByteRipperApp/Pane/CodeAnalysisStore.swift#CodePaneView.reloadTranslations
+   */
+  reloadTranslations(
+    read: (manifest: AnalysisManifest, asking: boolean) => Promise<DescriptionTexts>
+  ): void {
+    const generation = this.readingGeneration;
+    void read(this.manifest, true).then(
+      (texts) => {
+        if (this.disposed || this.readingGeneration !== generation) return;
+        this.refreshModuleDescription(texts);
+      },
+      () => undefined
+    );
   }
 
   /**
@@ -1287,7 +1366,7 @@ export class CodePaneController {
    * read through a seam of its own
    */
   loadModuleDescription(
-    read: (manifest: AnalysisManifest) => Promise<string | undefined>,
+    read: (manifest: AnalysisManifest, asking: boolean) => Promise<DescriptionTexts>,
     screen?: Omit<CodeScreenState, "manifest">,
     place?: CodeLocation
   ): void {
@@ -1301,10 +1380,11 @@ export class CodePaneController {
     }
     const manifest = this.manifest;
     const generation = this.readingGeneration;
-    void read(manifest).then(
-      (text) => {
+    void read(manifest, false).then(
+      (texts) => {
         if (this.disposed || this.readingGeneration !== generation) return;
-        this.setModuleDescription(text);
+        this.setModuleDescription(texts);
+        this.reloadTranslations(read);
       },
       () => {
         // A description the store cannot give reads as none.
@@ -2719,6 +2799,7 @@ export class CodePaneController {
         ? (this.readDescriptionScroll?.() ?? this.keptDescriptionScroll)
         : undefined,
       descriptionMark: this.showsDescription ? this.leavingDescriptionMark : undefined,
+      descriptionLanguage: this.showsDescription ? this.description.shownLanguage : undefined,
     };
   }
 
@@ -2784,6 +2865,7 @@ export class CodePaneController {
         cText: place.cText,
         description: place.description,
         descriptionMark: place.descriptionMark,
+        descriptionLanguage: place.descriptionLanguage,
       })),
       nodes: places.map((place) => {
         const node = place.node === undefined ? undefined : this.state.nodes.nodes[place.node];
@@ -2851,6 +2933,7 @@ export class CodePaneController {
         cText: there.cText,
         description: there.description,
         descriptionMark: there.descriptionMark,
+        descriptionLanguage: there.descriptionLanguage,
       };
       this.showView(place);
       const origin = place.description;
@@ -2943,7 +3026,12 @@ export class CodePaneController {
       this.showDescription(true);
       this.scrollDescription(place.description);
       this.lastFlash = undefined;
-      if (place.descriptionMark !== undefined) this.flashDescription(place.descriptionMark);
+      if (
+        place.descriptionMark !== undefined &&
+        place.descriptionLanguage === this.description.shownLanguage
+      ) {
+        this.flashDescription(place.descriptionMark);
+      }
       this.changed();
       return;
     }
@@ -5269,6 +5357,10 @@ export class CodePaneController {
     if (this.descriptionChoice === undefined) {
       this.descriptionChoice = { kind: "against", revision: mark };
     }
+    const before = this.descriptionBeforePick;
+    if (before !== undefined && before.choice === undefined) {
+      this.descriptionBeforePick = { ...before, choice: { kind: "against", revision: mark } };
+    }
     this.descriptionMark = undefined;
     this.noteDescriptionSeen();
     this.marksChanged();
@@ -5934,6 +6026,15 @@ export class CodePaneController {
     | { readonly kind: "against"; readonly revision: number }
     | undefined;
   /**
+   * What stood before the reader's pick, until the revision picked is read: one that cannot be
+   * read puts it back.
+   *
+   * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.descriptionBeforePick
+   */
+  private descriptionBeforePick:
+    | { readonly choice: CodePaneController["descriptionChoice"]; readonly asked: boolean }
+    | undefined;
+  /**
    * The revision the description is compared with now, and its text then ("" when it had none).
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodePaneView.swift#CodePaneView.descriptionBaseline
@@ -5966,8 +6067,13 @@ export class CodePaneController {
    */
   // help: panel.code.diff
   chooseDescriptionRevision(revision: number | undefined): void {
+    this.descriptionBeforePick ??= {
+      choice: this.descriptionChoice,
+      asked: this.description.comparesOnRequest,
+    };
     this.descriptionChoice =
       revision === undefined ? { kind: "noComparison" } : { kind: "against", revision };
+    this.description.comparesOnRequest = revision !== undefined;
     this.compareDescription(revision);
   }
 
@@ -5985,6 +6091,8 @@ export class CodePaneController {
         : choice.kind === "against"
           ? choice.revision
           : undefined;
+    // Nothing asked for any more: the reader's own language again.
+    if (wanted === undefined || choice === undefined) this.description.comparesOnRequest = false;
     if (wanted === this.descriptionBaseline?.revision) return;
     this.compareDescription(wanted);
   }
@@ -6023,6 +6131,16 @@ export class CodePaneController {
         this.setDescriptionBaseline({ revision, text });
       } else {
         this.unreadableFunction = this.openFunctionEntry;
+        const before = this.descriptionBeforePick;
+        if (before !== undefined) {
+          this.descriptionBeforePick = undefined;
+          this.descriptionChoice = before.choice;
+          this.description.comparesOnRequest = before.asked;
+          // A new reading since the pick has dropped that comparison.
+          this.applyDescriptionComparison();
+        } else if (this.descriptionBaseline === undefined) {
+          this.description.comparesOnRequest = false;
+        }
         this.onRevisionUnreadable?.(revision);
         this.changed();
       }
@@ -6033,6 +6151,7 @@ export class CodePaneController {
   private setDescriptionBaseline(
     baseline: { readonly revision: number; readonly text: string } | undefined
   ): void {
+    this.descriptionBeforePick = undefined;
     this.descriptionBaseline = baseline;
     this.description.compare(baseline?.text);
     this.findTextMayHaveChanged();

@@ -6,7 +6,12 @@ import type { CodeScreen } from "@/state/codeScreen";
 import type { DocumentOrigin } from "@/state/documentOrigin";
 import { setSearchedCode } from "@/state/searchStore";
 import { type PaneId, surfaceOf } from "@/state/workspaceStore";
-import { codeAnalyses, observeCodeAnalyses } from "@/tools/codeAnalysisSource";
+import {
+  codeAnalyses,
+  moduleDescription,
+  observeCodeAnalyses,
+  observeTranslations,
+} from "@/tools/codeAnalysisSource";
 import { CodePane, codeTitleBarHelp } from "@/ui/code/CodePane";
 import {
   applyCodeNotes,
@@ -128,6 +133,13 @@ export function CodeScreenView({
     void codeStoreChanged(pane);
     return observeCodeAnalyses(() => void codeStoreChanged(pane));
   }, [controller, pane]);
+
+  // Another translation of the description may be there to read.
+  // @upstream ByteRipperApp/Fragments/PanelDockTab+Shared.swift#PanelDockTab.reloadTranslations
+  useEffect(() => {
+    if (controller === undefined) return;
+    return observeTranslations(() => controller.reloadTranslations(moduleDescription));
+  }, [controller]);
 
   // The analysis server back after the index could not be read: it is read again from it.
   // @upstream ByteRipperApp/Fragments/CodeScreenWiring.swift#wireCodeScreen

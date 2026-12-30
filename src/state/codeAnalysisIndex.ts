@@ -6,6 +6,7 @@ import { decodingOneFunction } from "@/core/codeAnalysis/codeArtifactOneFunction
 import { CodeIndexRecord } from "@/core/codeAnalysis/codeIndexRecord";
 import { CodeUsagePart } from "@/core/codeAnalysis/codeUsages";
 import { CodeIndexNodes } from "@/core/codeAnalysis/contentStore";
+import { DescriptionTexts } from "@/core/codeAnalysis/descriptionTexts";
 import { ECRegisterFile, type ECRegisterPin } from "@/core/codeAnalysis/ecRegisterRegistry";
 import { GuidRegistry } from "@/core/codeAnalysis/guidRegistry";
 import { readArray, readDictionary, readJSON, swiftJSONString } from "@/core/codeAnalysis/json";
@@ -412,6 +413,18 @@ export function followCodeAnalysisIndex(bridge = codeAnalysisBridge()): void {
       asked.catch(() => undefined);
     }
   };
+  const descriptionTexts = async (manifest: AnalysisManifest, asking: boolean) => {
+    const description = manifest.reading?.description?.hex;
+    return description === undefined
+      ? DescriptionTexts.make(undefined)
+      : bridge.request({
+          op: "descriptionTexts",
+          module: manifest.module.sha256.hex,
+          description,
+          asking,
+        });
+  };
+  const onTranslations = (listener: () => void) => bridge.onTranslations(listener);
   const install = (index: CodeAnalysisIndex): void => {
     if (!life.alive) return;
     held = index;
@@ -419,6 +432,8 @@ export function followCodeAnalysisIndex(bridge = codeAnalysisBridge()): void {
       available: true,
       index,
       object,
+      descriptionTexts,
+      onTranslations,
       artifact,
       functions,
       reviewHistory,

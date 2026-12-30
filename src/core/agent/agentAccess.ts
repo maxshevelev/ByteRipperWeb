@@ -57,7 +57,10 @@ export const sameAccess = (one: AgentAccess, two: AgentAccess): boolean =>
  * @upstream Packages/AgentDocuments/Sources/AgentDocuments/AgentAccess.swift#AgentAccess.isOfCode
  */
 const isOfCode = (name: string): boolean =>
-  name.startsWith("ghidra_") || name.startsWith("code_") || name.endsWith("_registry");
+  name.startsWith("ghidra_") ||
+  name.startsWith("code_") ||
+  name.startsWith("description_") ||
+  name.endsWith("_registry");
 
 /** @upstream Packages/AgentDocuments/Sources/AgentDocuments/AgentAccess.swift#AgentAccess.registries */
 const REGISTRIES = ["library_registry", "guid_registry", "register_registry"];

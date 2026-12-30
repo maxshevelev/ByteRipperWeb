@@ -1,15 +1,22 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
-import type { CodeAnalysisState } from "@/core/codeAnalysis/codeAnalysisLocation";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import type {
+  CodeAnalysisChoice,
+  CodeAnalysisState,
+} from "@/core/codeAnalysis/codeAnalysisLocation";
 import type {
   CodeAnalysisSettingsAnswer,
   CodeAnalysisShownSettings,
 } from "@/core/codeAnalysis/codeAnalysisShell";
+import { serverAddressOf } from "@/core/codeAnalysis/tokenTransport";
 import { TOPIC, topicLink } from "@/core/help/helpIds";
 import { L } from "@/core/localization/localization";
 import {
   askReviewAgents,
+  chooseCodeAnalysisServer,
   codeAnalysisStore,
   connectCodeAnalysis,
+  connectToByteRipperServer,
+  openByteRipperServerSite,
   removeCodeAnalysisToken,
 } from "@/state/codeAnalysisStore";
 import { askConfirm } from "@/state/confirmStore";
@@ -60,9 +67,58 @@ export const codeAnalysisStatusIsBad = (state: CodeAnalysisState): boolean =>
  * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.showsKeptToken
  * @upstream-differs read from the settings the shell tells the page, not from the view
  */
-export const codeAnalysisShowsKeptToken = (
-  settings: Pick<CodeAnalysisShownSettings, "tokenKept"> | undefined
-): boolean => settings?.tokenKept === true;
+export function codeAnalysisShowsKeptToken(
+  settings: CodeAnalysisShownSettings | undefined,
+  address: string
+): boolean {
+  if (settings === undefined) return false;
+  if (settings.choice === "byteripper") return settings.byteRipperTokenKept;
+  // For text that is no address yet, whether there is a token.
+  // @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.hasToken
+  const typed = serverAddressOf(address);
+  return settings.tokenKept && (typed === undefined || typed === settings.tokenAddress);
+}
+
+/**
+ * What the tab's server rows show: the kept token where the tab names the server it is for;
+ * another server's has to be entered. Connect stands where there is something to connect: a token
+ * typed, an address whose token is kept, or a server that is not reached, to be tried at once.
+ *
+ * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.showToken
+ * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.canConnect
+ * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.controlTextDidChange
+ * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.showsAddress
+ * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.showsChoice
+ * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.showsGetToken
+ */
+export function codeAnalysisServerRows(
+  settings: CodeAnalysisShownSettings | undefined,
+  state: CodeAnalysisState | undefined,
+  address: string,
+  token: string
+): {
+  readonly choice: boolean;
+  readonly address: boolean;
+  readonly keptToken: boolean;
+  readonly getToken: boolean;
+  readonly connect: "hidden" | "disabled" | "enabled";
+} {
+  const builtIn = settings?.choice === "byteripper";
+  const keptToken = codeAnalysisShowsKeptToken(settings, address);
+  const reached = state?.kind === "connected";
+  return {
+    choice: settings?.offersByteRipper === true,
+    address: !builtIn,
+    keptToken,
+    getToken: builtIn && !keptToken,
+    connect:
+      keptToken && reached && (builtIn || address.trim() === settings?.serverAddress)
+        ? "hidden"
+        : keptToken || token.trim() !== ""
+          ? "enabled"
+          : "disabled",
+  };
+}
 
 /**
  * Connect's request: the server at the address typed, with the token typed — and with none when
@@ -155,6 +211,26 @@ export function connectFromTab(
   codeAnalysisTabDraft.update((now) => ({ ...now, failure: undefined }));
   const connection = codeAnalysisConnection(address, tokenField);
   return asked(connectCodeAnalysis(connection.serverAddress, connection.token));
+}
+
+/** **Connect**, clicked while the ByteRipper server is chosen. */
+export function connectToByteRipperFromTab(
+  tokenField: string
+): Promise<CodeAnalysisSettingsAnswer> {
+  codeAnalysisTabDraft.update((now) => ({ ...now, failure: undefined }));
+  return asked(connectToByteRipperServer(tokenField === "" ? undefined : tokenField));
+}
+
+/**
+ * The other server, chosen.
+ *
+ * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.choiceChanged
+ */
+export function chooseServerFromTab(
+  choice: CodeAnalysisChoice
+): Promise<CodeAnalysisSettingsAnswer> {
+  codeAnalysisTabDraft.update((now) => ({ ...now, failure: undefined }));
+  return asked(chooseCodeAnalysisServer(choice));
 }
 
 /**
@@ -394,10 +470,25 @@ export function CodeAnalysisTab() {
     checkReviewAgents(codeAnalysisStore.getSnapshot().status?.state);
   }, [refreshKey]);
   useEffect(() => stopCheckingReviewAgents, []);
+  // The server changed in another window: what was typed here was for the one before it. The
+  // address this tab connects to is no such change.
+  // @web-only upstream has one settings window
+  const typedFor = useRef<
+    { choice?: CodeAnalysisChoice | undefined; address?: string | undefined } | undefined
+  >(undefined);
+  const choiceNow = settings?.choice;
+  const addressNow = settings?.serverAddress;
+  useEffect(() => {
+    if (choiceNow === undefined && addressNow === undefined) return;
+    const before = typedFor.current;
+    typedFor.current = { choice: choiceNow, address: addressNow };
+    if (before === undefined) return;
+    if (before.choice !== choiceNow || before.address !== addressNow) setToken("");
+  }, [choiceNow, addressNow]);
 
   if (!snapshot.available) return null;
   const address = draft.address ?? settings?.serverAddress ?? "";
-  const keptToken = codeAnalysisShowsKeptToken(settings);
+  const rows = codeAnalysisServerRows(settings, status?.state, address, token);
   const tokenCanBeKept = settings?.tokenCanBeKept !== false;
   const failure = codeAnalysisShownFailure(draft, status?.state);
   const statusLine = failure ?? (status === undefined ? "" : codeAnalysisStatusText(status.state));
@@ -405,9 +496,21 @@ export function CodeAnalysisTab() {
     failure !== undefined || (status !== undefined && codeAnalysisStatusIsBad(status.state));
 
   const connect = (): void => {
-    void connectFromTab(address, token).then((answer) => {
+    // What was typed while another address stood there is not for this one.
+    const typed = rows.keptToken ? "" : token;
+    if (rows.address) typedFor.current = { ...typedFor.current, address: address.trim() };
+    const answered = rows.address
+      ? connectFromTab(address, typed)
+      : connectToByteRipperFromTab(typed);
+    void answered.then((answer) => {
       if (answer.ok) setToken("");
     });
+  };
+
+  const choose = (choice: CodeAnalysisChoice): void => {
+    // What was typed for one server is not for the other.
+    setToken("");
+    void chooseServerFromTab(choice);
   };
 
   return (
@@ -418,58 +521,108 @@ export function CodeAnalysisTab() {
         <HelpButton link={topicLink(TOPIC.codeAnalyses)} />
       </div>
       {/* help: settings.code-analysis.server */}
-      <div className="settings-row settings-code-analysis-server">
-        <div className="settings-grid">
-          <label htmlFor="settings-code-analysis-address">{L("Server:")}</label>
-          <input
-            id="settings-code-analysis-address"
-            type="text"
-            className="settings-code-analysis-field"
-            placeholder="http://100.64.0.7:8765"
-            title={L("The analysis server's address, as http://host:port")}
-            spellCheck={false}
-            autoComplete="off"
-            value={address}
-            onChange={(event) => {
-              const typed = event.target.value;
-              codeAnalysisTabDraft.update((now) => ({ ...now, address: typed }));
-            }}
-          />
-          {keptToken ? (
-            <>
-              <span className="settings-grid-label">{L("Token:")}</span>
-              <div className="settings-code-analysis-field settings-code-analysis-kept">
-                <span className="settings-code-analysis-kept-mark" aria-hidden="true">
-                  <IdenticalGlyph />
-                </span>
-                <span>{L("Kept on this PC")}</span>
-                <button
-                  type="button"
-                  title={L("Delete the token from this PC and disconnect from the server")}
-                  onClick={() => void askToRemoveToken()}
-                >
-                  {L("Remove Token…")}
-                </button>
-              </div>
-            </>
-          ) : (
-            <>
-              <label htmlFor="settings-code-analysis-token">{L("Token:")}</label>
-              <input
-                id="settings-code-analysis-token"
-                type="password"
-                className="settings-code-analysis-field"
-                title={L("The token made for this PC in the server's console")}
-                autoComplete="off"
-                value={token}
-                onChange={(event) => setToken(event.target.value)}
-              />
-            </>
-          )}
+      {rows.choice ? (
+        <div className="settings-code-analysis-choice" role="radiogroup">
+          <label
+            className="settings-check"
+            title={L("Read the analyses from the server ByteRipper comes with")}
+          >
+            <input
+              type="radio"
+              name="settings-code-analysis-choice"
+              checked={!rows.address}
+              onChange={() => choose("byteripper")}
+            />
+            {L("ByteRipper server")}
+          </label>
+          <label
+            className="settings-check"
+            title={L("Read the analyses from a server whose address you enter")}
+          >
+            <input
+              type="radio"
+              name="settings-code-analysis-choice"
+              checked={rows.address}
+              onChange={() => choose("own")}
+            />
+            {L("Your own server")}
+          </label>
         </div>
-        <button type="button" title={L("Read the analyses from this server")} onClick={connect}>
-          {L("Connect")}
-        </button>
+      ) : null}
+      <div className="settings-grid settings-code-analysis-server">
+        {rows.address ? (
+          <>
+            <label htmlFor="settings-code-analysis-address">{L("Address:")}</label>
+            <input
+              id="settings-code-analysis-address"
+              type="text"
+              className="settings-code-analysis-field"
+              placeholder="http://100.64.0.7:8765"
+              title={L("The analysis server's address, as http://host:port")}
+              spellCheck={false}
+              autoComplete="off"
+              value={address}
+              onChange={(event) => {
+                const typed = event.target.value;
+                codeAnalysisTabDraft.update((now) => ({ ...now, address: typed }));
+              }}
+            />
+          </>
+        ) : null}
+        {rows.keptToken ? (
+          <>
+            <span className="settings-grid-label">{L("Token:")}</span>
+            <div className="settings-code-analysis-field settings-code-analysis-kept">
+              <span className="settings-code-analysis-kept-mark" aria-hidden="true">
+                <IdenticalGlyph />
+              </span>
+              <span>{L("Kept on this PC")}</span>
+              <button
+                type="button"
+                title={L("Delete the token from this PC and disconnect from the server")}
+                onClick={() => void askToRemoveToken()}
+              >
+                {L("Remove Token…")}
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <label htmlFor="settings-code-analysis-token">{L("Token:")}</label>
+            <input
+              id="settings-code-analysis-token"
+              type="password"
+              className="settings-code-analysis-field"
+              title={L("The token made for this PC in the server's console")}
+              autoComplete="off"
+              value={token}
+              onChange={(event) => setToken(event.target.value)}
+            />
+          </>
+        )}
+        {rows.connect === "hidden" ? null : (
+          <button
+            type="button"
+            className="settings-code-analysis-connect"
+            title={L("Read the analyses from this server")}
+            disabled={rows.connect === "disabled"}
+            onClick={connect}
+          >
+            {L("Connect")}
+          </button>
+        )}
+        {rows.getToken ? (
+          <button
+            type="button"
+            className="settings-code-analysis-get-token"
+            title={L(
+              "Open the server's site in the browser: a token is made there, in your account"
+            )}
+            onClick={() => void openByteRipperServerSite()}
+          >
+            {L("Get Token…")}
+          </button>
+        ) : null}
       </div>
       {tokenCanBeKept ? null : (
         <p className="settings-caption">

@@ -24,6 +24,7 @@ import {
 } from "@/core/codeAnalysis/models";
 import type { StoreRequest, StoreResponse, StoreTransport } from "@/core/codeAnalysis/remoteStore";
 import { type ServedModule, ServedStoreProtocol } from "@/core/codeAnalysis/servedStoreProtocol";
+import { ServedTranslations, TranslationList } from "@/core/codeAnalysis/servedTranslations";
 import { joinPath, MemoryStoreFiles, type StoreFiles } from "@/core/codeAnalysis/storeFiles";
 import { encodeUtf8 } from "@/core/text/utf";
 
@@ -184,6 +185,8 @@ export class StandInServer {
   changes: Encoded | undefined;
   /** The GUID registry served; the server predates it when undefined. */
   guids: Encoded | undefined;
+  /** The confirmed translations served; the server predates them when undefined. */
+  translations: readonly ServedTranslations[] | undefined;
   /** A token the server asks for; any request passes when undefined. */
   token: string | undefined;
   /** The level `hello` says an agent has; a server that predates the word when undefined. */
@@ -247,6 +250,32 @@ export class StandInServer {
         }
         case "guids":
           return this.guids === undefined ? missing : json(this.guids);
+        case "translations": {
+          const served = this.translations;
+          if (served === undefined) return missing;
+          if (digest === undefined) {
+            return json(
+              TranslationList.encode({
+                modules: served.map(({ module, languages }) => ({
+                  module,
+                  languages: new Map(
+                    [...languages].map(([code, language]) => [
+                      code,
+                      {
+                        ...language,
+                        sections: new Map(
+                          [...language.sections].map(([name, { source }]) => [name, { source }])
+                        ),
+                      },
+                    ])
+                  ),
+                })),
+              })
+            );
+          }
+          const one = served.find((each) => each.module.equals(digest));
+          return json(ServedTranslations.encode(one ?? { module: digest, languages: new Map() }));
+        }
         case "registers": {
           const chips = await this.store.registerChips();
           if (names[1] === undefined) {

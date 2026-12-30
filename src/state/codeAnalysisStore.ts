@@ -1,9 +1,10 @@
+import type { CodeAnalysisChoice } from "@/core/codeAnalysis/codeAnalysisLocation";
 import type {
   CodeAnalysisSettingsAnswer,
   CodeAnalysisShownSettings,
   CodeAnalysisStatus,
 } from "@/core/codeAnalysis/codeAnalysisShell";
-import { appLanguage } from "@/core/localization/localization";
+import { appLanguage, L } from "@/core/localization/localization";
 import { type CodeAnalysisBridge, codeAnalysisBridge } from "@/platform/desktop/codeAnalysisBridge";
 import { languageStore } from "@/state/settingsStore";
 import { createStore } from "@/state/store";
@@ -115,6 +116,42 @@ export async function connectCodeAnalysis(
   return bridge.request(
     token === undefined ? { op: "connect", serverAddress } : { op: "connect", serverAddress, token }
   );
+}
+
+/** Connects to the ByteRipper server with `token`, or, left out, the one the shell keeps for it. */
+export async function connectToByteRipperServer(
+  token?: string
+): Promise<CodeAnalysisSettingsAnswer> {
+  const bridge = followed ?? codeAnalysisBridge();
+  if (bridge === undefined) return NO_CLIENT;
+  return bridge.request(
+    token === undefined ? { op: "connectToByteRipper" } : { op: "connectToByteRipper", token }
+  );
+}
+
+/** Reads the other server: the ByteRipper server, or the person's own. */
+export async function chooseCodeAnalysisServer(
+  choice: CodeAnalysisChoice
+): Promise<CodeAnalysisSettingsAnswer> {
+  const bridge = followed ?? codeAnalysisBridge();
+  if (bridge === undefined) return NO_CLIENT;
+  return bridge.request({ op: "choose", choice });
+}
+
+/** Opens the ByteRipper server's site, where a token is made, in the browser. */
+export async function openByteRipperServerSite(): Promise<void> {
+  await (followed ?? codeAnalysisBridge())?.request({ op: "getToken" });
+}
+
+/**
+ * What the app calls the server read: a person's own by its address; "" until the settings are
+ * known.
+ *
+ * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.serverName
+ */
+export function codeAnalysisServerName(settings: CodeAnalysisShownSettings | undefined): string {
+  if (settings === undefined) return "";
+  return settings.choice === "byteripper" ? L("ByteRipper server") : settings.serverAddress;
 }
 
 /** Deletes the token the shell keeps, which disconnects; the address and the copy stay. */

@@ -66,13 +66,15 @@ export function ecFirmwareParts(firmware: ECFirmware): ECPart[] {
     textForm ? family.textSignatureOffset : family.signatureOffset,
     extent
   );
+  // An ENE image's name stands elsewhere: its signature is the build record.
   const signatureEnd = Math.min(
-    textForm
-      ? family.textSignatureOffset + family.versionLength
-      : family.versionOffset + family.versionLength,
+    family.banking?.pages !== undefined
+      ? 0x0f90
+      : (textForm ? family.textSignatureOffset : family.versionOffset) + family.versionLength,
     extent
   );
-  add(ECPartKind.vectors, 0, signatureStart);
+  // A header further in stands among the code: what precedes it is code.
+  add(signatureStart > 0x100 ? ECPartKind.code : ECPartKind.vectors, 0, signatureStart);
   add(ECPartKind.signature, signatureStart, signatureEnd);
   const source = firmware.startup?.dataSource;
   if (firmware.extentSource === "crt0" && source !== undefined && source >= signatureEnd) {
@@ -81,11 +83,15 @@ export function ecFirmwareParts(firmware: ECFirmware): ECPart[] {
   } else {
     add(ECPartKind.code, signatureEnd, extent);
   }
+  // What follows an image that says where it ends is no part of it, unless it is erased.
+  const end = Math.min(family.slotEnd ?? sliceSize, sliceSize);
+  const erasedAfter = firmware.afterImage === undefined;
   if (firmware.chipRead) {
-    add(ECPartKind.free, extent, Math.min(family.runtimeAreaStart, sliceSize));
-    add(ECPartKind.runtimeData, family.runtimeAreaStart, sliceSize);
+    add(ECPartKind.free, extent, Math.min(family.runtimeAreaStart, end));
+    add(ECPartKind.runtimeData, family.runtimeAreaStart, end);
+    if (erasedAfter) add(ECPartKind.free, end, sliceSize);
   } else {
-    add(ECPartKind.free, extent, sliceSize);
+    add(ECPartKind.free, extent, erasedAfter ? sliceSize : end);
   }
   return parts;
 }

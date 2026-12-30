@@ -244,6 +244,13 @@ export interface Changes {
    */
   readonly catalogue?: boolean | undefined;
   /**
+   * A confirmed translation of a description came, changed or was withdrawn: a mirror reads their
+   * list again. Undefined when none did, and from a server that predates them.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ServedStoreProtocol.swift#ServedStoreProtocol.Changes.translations
+   */
+  readonly translations?: boolean | undefined;
+  /**
    * As in `Hello`: the level as it is at this request. Undefined changes nothing.
    *
    * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ServedStoreProtocol.swift#ServedStoreProtocol.Changes.agentTools
@@ -367,6 +374,7 @@ export const ServedStoreProtocol = {
         guids: c.decodeIfPresent("guids", readBool),
         registers: c.decodeIfPresent("registers", strings),
         catalogue: c.decodeIfPresent("catalogue", readBool),
+        translations: c.decodeIfPresent("translations", readBool),
         agentTools: c.decodeIfPresent("agent_tools", readString),
       };
     }) as Read<Changes>,

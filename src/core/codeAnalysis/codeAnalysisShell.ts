@@ -8,9 +8,14 @@ import {
   CatalogOtherVersion,
   type CatalogOverview,
 } from "@/core/codeAnalysis/catalogClient";
-import { catalogModuleState, openCatalogModule } from "@/core/codeAnalysis/catalogModuleOpening";
+import {
+  catalogModuleDescription,
+  catalogModuleState,
+  openCatalogModule,
+} from "@/core/codeAnalysis/catalogModuleOpening";
 import { CodeAnalysisIndex } from "@/core/codeAnalysis/codeAnalysisIndex";
 import {
+  type CodeAnalysisChoice,
   type CodeAnalysisClock,
   CodeAnalysisLocation,
   type CodeAnalysisNetwork,
@@ -59,6 +64,7 @@ import {
 import { ServedModule } from "@/core/codeAnalysis/servedStoreProtocol";
 import { installStoreCodec, type StoreCodec } from "@/core/codeAnalysis/storeCodec";
 import { isPortableName, joinPath, type StoreFiles } from "@/core/codeAnalysis/storeFiles";
+import { TokenTransport } from "@/core/codeAnalysis/tokenTransport";
 import { isAppLanguage } from "@/core/localization/appLanguage";
 import { loadCatalogue } from "@/core/localization/bundledCatalogues";
 import { appLanguage, installCatalogue, L, withEnglish } from "@/core/localization/localization";
@@ -141,6 +147,12 @@ function guardedToken(token: CodeAnalysisShellTokenStore): CodeAnalysisShellToke
 export interface CodeAnalysisShellOptions {
   readonly settings: CodeAnalysisSettings;
   readonly token: CodeAnalysisShellTokenStore;
+  /** The server ByteRipper comes with and where its token is kept; left out in a build with none. */
+  readonly byteRipper?:
+    | { readonly server: string; readonly token: CodeAnalysisShellTokenStore }
+    | undefined;
+  /** Opens an address in the system's browser. */
+  readonly openSite?: ((address: string) => void) | undefined;
   readonly files: StoreFiles;
   /** `userData/Analysis Mirrors`, `/`-separated. */
   readonly mirrorsRoot: string;
@@ -193,9 +205,18 @@ export interface CodeAnalysisStatus {
  * @web-only the Settings ▸ Code Analysis tab's fields, as the main process lets a page see them
  */
 export interface CodeAnalysisShownSettings {
+  /** The person's own server, as typed. The ByteRipper server's address is never told. */
   readonly serverAddress: string;
-  /** Whether a token is kept: the tab shows it as kept, and offers to remove it. */
+  /** Which server is read. */
+  readonly choice: CodeAnalysisChoice;
+  /** Whether this build comes with a server, and the choice is offered. */
+  readonly offersByteRipper: boolean;
+  /** Whether a token is kept for the person's own server, of whichever address. */
   readonly tokenKept: boolean;
+  /** The address that token is for, `scheme://host:port`; undefined when none is known. */
+  readonly tokenAddress?: string | undefined;
+  /** Whether a token is kept for the ByteRipper server. */
+  readonly byteRipperTokenKept: boolean;
   /** False where the system cannot encrypt a token: none is kept, and none can be. */
   readonly tokenCanBeKept: boolean;
 }
@@ -210,6 +231,12 @@ export type CodeAnalysisRequest =
       readonly serverAddress: string;
       readonly token?: string;
     }
+  /** Reads the other server, with the token kept for it. */
+  | { readonly op: "choose"; readonly choice: CodeAnalysisChoice }
+  /** Connects to the ByteRipper server, with a new token to keep or, left out, the one kept. */
+  | { readonly op: "connectToByteRipper"; readonly token?: string }
+  /** Opens the ByteRipper server's site in the browser, where a token is made. */
+  | { readonly op: "getToken" }
   /** Deletes the token kept and disconnects; the address and the copy stay. */
   | { readonly op: "removeToken" }
   /** The modules the mirror holds analyses or a history of, as hex digests. */
@@ -314,6 +341,18 @@ export type CodeAnalysisRequest =
    * `cancel`.
    */
   | { readonly op: "catalogModule"; readonly module: string; readonly call?: string }
+  /** The description of a module (hex) of the catalogue with every translation, asked for. */
+  | { readonly op: "catalogDescription"; readonly module: string; readonly call?: string }
+  /**
+   * A module's description (both hex) with its translations (`DescriptionTexts`): what is here at
+   * once, or with `asking` those the server has to be asked for too.
+   */
+  | {
+      readonly op: "descriptionTexts";
+      readonly module: string;
+      readonly description: string;
+      readonly asking: boolean;
+    }
   /**
    * What a Code panel of a module (hex) of the catalogue opens on, no dump needed
    * (`CatalogModuleRead`). `call` names the question for `cancel`.
@@ -413,6 +452,8 @@ export type CodeAnalysisSettingsAnswer =
       readonly message: string;
     };
 
+export { BUILT_IN_SERVER } from "@/core/codeAnalysis/codeAnalysisLocation";
+
 /** What the client tells the shell to tell every page. @web-only */
 export interface CodeAnalysisShellListener {
   readonly status?: (status: CodeAnalysisStatus) => void;
@@ -421,6 +462,8 @@ export interface CodeAnalysisShellListener {
   readonly changed?: (modules: readonly string[] | undefined) => void;
   /** The server's catalogue may have changed: the Analysis Server tab reads it again. */
   readonly catalogue?: () => void;
+  /** The descriptions' translations may have changed: one on screen is read again. */
+  readonly translations?: () => void;
   /** What an agent is given of the tools of the code changed: the agent service lists by it. */
   readonly access?: (access: AgentAccess) => void;
 }
@@ -503,6 +546,7 @@ export function showsReviewAgents(
 export function codeAnalysisPaths(userData: string): {
   readonly mirrorsRoot: string;
   readonly tokenFile: string;
+  readonly byteRipperTokenFile: string;
   readonly settingsFile: string;
   /** The review kit's copies, one folder per server (`ReviewKitCache`). */
   readonly reviewKitRoot: string;
@@ -510,6 +554,7 @@ export function codeAnalysisPaths(userData: string): {
   return {
     mirrorsRoot: joinPath(userData, "Analysis Mirrors"),
     tokenFile: joinPath(userData, "Analysis Server", "token.sealed"),
+    byteRipperTokenFile: joinPath(userData, "Analysis Server", "token-byteripper.sealed"),
     settingsFile: joinPath(userData, "code-analysis.json"),
     reviewKitRoot: joinPath(userData, "Review Kit"),
   };
@@ -566,6 +611,7 @@ function askNoServer(store: ContentStore, words: string): void {
       root: async () => failure(),
       files: async () => failure(),
       index: async () => failure(),
+      translations: async () => failure(),
     };
   }
 }
@@ -884,6 +930,10 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
     ...options,
     log: options.log === undefined ? undefined : log,
     token: guardedToken(options.token),
+    byteRipper: options.byteRipper && {
+      server: options.byteRipper.server,
+      token: guardedToken(options.byteRipper.token),
+    },
   });
   redacting = location;
   const listeners = new Set<CodeAnalysisShellListener>();
@@ -901,7 +951,11 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
 
   const settings = async (): Promise<CodeAnalysisShownSettings> => ({
     serverAddress: location.serverAddress,
-    tokenKept: await location.hasToken(),
+    choice: location.choice,
+    offersByteRipper: location.offersByteRipper,
+    tokenKept: await location.hasToken("own"),
+    tokenAddress: await location.tokenAddress(),
+    byteRipperTokenKept: await location.hasByteRipperToken(),
     tokenCanBeKept: options.token.canKeep(),
   });
 
@@ -1026,6 +1080,7 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
       tell((listener) => listener.changed?.(named));
     },
     catalogueMayHaveChanged: () => tell((listener) => listener.catalogue?.()),
+    translationsMayHaveChanged: () => tell((listener) => listener.translations?.()),
   });
 
   /** The mirror's store, opened without making its folders; undefined while there is none. */
@@ -1042,15 +1097,20 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
   };
 
   /** A change refused, in words a page may see: one of the location's own, or the shell's. */
-  const refused = (error: unknown, serverAddress: string): CodeAnalysisSettingsAnswer => {
+  const refused = (
+    error: unknown,
+    serverAddress: string | undefined
+  ): CodeAnalysisSettingsAnswer => {
     if (error instanceof TokenNotKept) {
       return { ok: false, refusal: "tokenNotKept", message: codeAnalysisPublicError(error) };
     }
     if (error instanceof RemoteStoreFailure && error.reason.kind === "unexpected") {
       // Refused here, never sent to a server: the location's words, as upstream's tab says them.
       const refusal =
-        CodeAnalysisLocation.serverURL(serverAddress) === undefined ||
-        !CodeAnalysisLocation.isSendableAddress(serverAddress)
+        serverAddress !== undefined &&
+        (CodeAnalysisLocation.serverURL(serverAddress) === undefined ||
+          !CodeAnalysisLocation.isSendableAddress(serverAddress) ||
+          !TokenTransport.allows(serverAddress))
           ? "address"
           : "token";
       return { ok: false, refusal, message: error.reason.text };
@@ -1073,6 +1133,28 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
     } catch (error) {
       return refused(error, serverAddress);
     }
+    await settingsChanged();
+    return { ok: true };
+  };
+
+  const connectToByteRipper = async (token: unknown): Promise<CodeAnalysisSettingsAnswer> => {
+    if (token !== undefined && typeof token !== "string") {
+      return { ok: false, refusal: "other", message: "Not a token." };
+    }
+    try {
+      await location.connectToByteRipper(token);
+    } catch (error) {
+      return refused(error, undefined);
+    }
+    await settingsChanged();
+    return { ok: true };
+  };
+
+  const choose = async (choice: unknown): Promise<CodeAnalysisSettingsAnswer> => {
+    if (choice !== "byteripper" && choice !== "own") {
+      return { ok: false, refusal: "other", message: "Not a server." };
+    }
+    await location.choose(choice);
     await settingsChanged();
     return { ok: true };
   };
@@ -1122,6 +1204,13 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
         return settings();
       case "connect":
         return connect(given);
+      case "connectToByteRipper":
+        return connectToByteRipper(given.token);
+      case "choose":
+        return choose(given.choice);
+      case "getToken":
+        if (options.byteRipper !== undefined) options.openSite?.(options.byteRipper.server);
+        return { ok: true };
       case "removeToken":
         return removeToken();
       case "modules": {
@@ -1418,6 +1507,19 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
         return whileWaiting(caller, given.call, async (signal) =>
           catalogModuleState(await store(), module, location.remote, signal)
         );
+      }
+      case "catalogDescription": {
+        const module = digestOf(given.module);
+        return whileWaiting(caller, given.call, async () =>
+          catalogModuleDescription(await store(), module)
+        );
+      }
+      case "descriptionTexts": {
+        const module = digestOf(given.module);
+        const description = digestOf(given.description);
+        const mirror = await store();
+        if (mirror === undefined) throw noCopy();
+        return mirror.descriptionTexts(module, description, given.asking === true);
       }
       case "openCatalogModule": {
         const module = digestOf(given.module);

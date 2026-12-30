@@ -5,6 +5,7 @@ import type {
   CatalogFirmware,
   CatalogModule,
 } from "@/core/codeAnalysis/catalogClient";
+import { DescriptionTexts } from "@/core/codeAnalysis/descriptionTexts";
 import { ReviewProgress } from "@/core/codeAnalysis/models";
 import { loadCatalogue } from "@/core/localization/bundledCatalogues";
 import { forgetCatalogues, installCatalogue } from "@/core/localization/localization";
@@ -170,7 +171,10 @@ describe("what a node's card says", () => {
 
 /** @upstream ByteRipperApp/AnalysisServer/CatalogNodeCard.swift#CatalogNodeCard */
 describe("the card as it is drawn", () => {
-  const read = { opens: "ready", description: "# What it is\n\nSee [`Init`](0x220)." } as const;
+  const read = {
+    opens: "ready",
+    description: DescriptionTexts.make("# What it is\n\nSee [`Init`](0x220)."),
+  } as const;
   const button = (html: string) => html.match(/<button[^>]*>Open with Code<\/button>/)?.[0];
 
   it("says what to do with nothing chosen", () => {
@@ -184,7 +188,7 @@ describe("the card as it is drawn", () => {
   it("draws a branch's mark, name and fields, with no button and no description", () => {
     const html = draw({ node: board(), parent: undefined });
     expect(html).toContain('class="code-mark"');
-    expect(html).toContain("<span>NM-D711 (82JU)</span>");
+    expect(html).toContain('<span class="catalog-card-name">NM-D711 (82JU)</span>');
     expect(html).toContain("<dt>Firmware</dt>");
     expect(html).not.toContain("<button");
     expect(html).not.toContain("code-description");

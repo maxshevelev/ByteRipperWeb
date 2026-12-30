@@ -63,7 +63,7 @@ Every address the server listens on, its own loopback included, requires a token
 
 On each PC, in **Settings ▸ Code Analysis**:
 
-1. Enter the address as `http://host:port` and the token made for this PC.
+1. Enter the address as `http://host:port` and the token made for this PC. A name with a dot, such as `server.example.com`, needs `https://`. The token is kept for this address only: after the address is changed, enter a token again.
 2. Click **Connect**.
 
 While a token is kept, the tab shows **Kept on this PC** in place of the token field. **Remove Token…** deletes the token and disconnects from the server; the address and the analyses already copied to this PC stay. To replace a token, remove it and enter the new one.

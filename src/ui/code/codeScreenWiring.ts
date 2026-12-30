@@ -40,7 +40,7 @@ import { showWrapNotice } from "@/state/noticeStore";
 import { recordUsage } from "@/state/usageStatistics";
 import { type PaneId, paneState, reportAlert, setPaneCode } from "@/state/workspaceStore";
 import { CODE_RANGE_ZONE, clearCodeRange, publishZones } from "@/state/zoneStore";
-import { codeAnalyses } from "@/tools/codeAnalysisSource";
+import { codeAnalyses, moduleDescription } from "@/tools/codeAnalysisSource";
 import { codeImageModule } from "@/tools/uefi/uefiCodeOpening";
 import { keptFunctionOrder, keptOnlyOpenWay } from "@/ui/code/codeNavigatorSettings";
 import type { CodeNote } from "@/ui/code/codeNote";
@@ -717,24 +717,6 @@ export async function chipReadAfterModule(
   const length = Math.min(ECRuntimeLayout.chipSize, parent.size - start);
   try {
     return await parent.read(start, length);
-  } catch {
-    return undefined;
-  }
-}
-
-/**
- * The module description the manifest's reading names, as Markdown; undefined when it names none,
- * or the store cannot give it as text.
- *
- * @upstream ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.moduleDescription
- * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore.swift#ContentStore.moduleDescription
- */
-async function moduleDescription(manifest: AnalysisManifest): Promise<string | undefined> {
-  const digest = manifest.reading?.description;
-  if (digest === undefined) return undefined;
-  try {
-    // Text that is not UTF-8 is an invalid object.
-    return new TextDecoder("utf-8", { fatal: true }).decode(await codeAnalyses().object(digest));
   } catch {
     return undefined;
   }

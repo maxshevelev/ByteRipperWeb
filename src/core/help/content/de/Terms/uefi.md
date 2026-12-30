@@ -1,4 +1,4 @@
-@source-sha 39ce376339cd07abaabe9e7eab4d9e2be905b7dc26da4b4a6f6d5ec536a1f6a5
+@source-sha 8be7ec78540389880f593d7bdc4cac3a952ca450084c17a4237ca2e724a11429
 @term flash-descriptor
 @name Flash Descriptor
 @short Die ersten `0x1000` Bytes eines Intel-Flash-Images: die Karte des Chips.
@@ -336,7 +336,7 @@ Woran man sie üblicherweise erkennt:
 
 - **Die Größe.** Verbreitet sind 128 KB (131 072 Bytes) und 192 KB (196 608 Bytes).
 - **ITE-Controller** enthalten bei Offset `0x40` oder `0x80` vom Anfang des Abbilds einen Signaturblock aus sechs `A5`-Bytes, auf den eine Kennung folgt.
-- **ENE-Controller** enthalten die Zeichenfolge `ENE` in den ersten Bytes.
+- **ENE-Controller** haben keine gemeinsame Signatur. Einige Abbilder enthalten die Zeichenfolge `ENE` in den ersten Bytes; die Abbilder der Serien 904x, 905x und 9800 mit 8051-Kern erkennt ByteRipper am Code und zeigt ihr Build-Datum an.
 - **Microchip-Abbilder (MEC)** beginnen mit dem Header `PHCM`. Der Header ist das Format von Microchip, bestimmt aber nicht den Chip: Auf einem Lenovo-Board mit AMD-Prozessor stammen beide Controller von ITE, und dennoch beginnt eines der Abbilder dort mit `PHCM`. Auf einem Board mit EC-Region liegen sie in dieser Region; nach derselben Quelle der Community befinden sie sich auf älteren Boards häufiger im ersten Volume der BIOS-Region.
 
 Beginnt ein EC-Abbild am Anfang eines Padding-Blocks, der Region **EC Firmware** aus der Map oder der EC-Region des Deskriptors, benennt ByteRipper die Zeile nach diesem Abbild und gibt dessen Größe an: ein ITE-Abbild nach der Kennung hinter seinem Signaturblock, etwa **EC Firmware (ITE8380-EC-V1.43, 256 KB)** oder **EC firmware (ITE8226-EC-V0.00, 172 KB)**, ein Abbild mit dem Header `PHCM`, der weder Chip noch Version nennt, als **PHCM image**; die Details nennen das Format des Headers, den Hersteller nennen sie nicht. Enthält eine Region der [[term:flash-device-map|Flash Device Map]] ein einziges Abbild, ist die Größe die des Map-Eintrags, den gelöschten Rest eingeschlossen: Der Eintrag ist die eigene Angabe der Firmware über ihren Platz. Andernorts, auch in einer Region mit mehreren Abbildern, deren Eintrag die Größe der ganzen Region und nicht eines einzelnen Abbilds nennt, reicht ein Abbild bis zu seinem letzten beschriebenen Byte. Ein Block kann mehrere Abbilder enthalten, jedes an einer 4-KiB-Grenze — die Firmware eines zweiten Controllers oder eine zweite Kopie. Jedes Abbild erhält dann eine eigene Zeile mit seinem Namen und seiner Größe, etwa **ITE8380-EC-V0.00, 192 KB**; der Block selbst nennt keines davon — **EC Firmware**, **EC region** oder **EC firmware** —, und der Raum zwischen den Abbildern bleibt Padding. Ein Abbild, das ein früheres Byte für Byte wiederholt, trägt den Zusatz **(Kopie)**; ob der Controller es als Sicherung verwendet, ist nicht dokumentiert.

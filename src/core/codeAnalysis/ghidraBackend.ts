@@ -8,9 +8,11 @@ import {
   type LibraryRequest,
   libraryRequestBody,
   type TicketRequest,
+  type TranslationRequest,
   type TypeLibraryRequest,
   type TypeProposalRequest,
   ticketRequestBody,
+  translationRequestBody,
   typeLibraryRequestBody,
   typeProposalRequestBody,
 } from "@/core/codeAnalysis/ghidraRequests";
@@ -23,7 +25,6 @@ import {
   escapedPath,
   isRedirect,
   REDIRECTED,
-  redirectedServer,
   ServerPatience,
   type StoreResponse,
   type StoreSignal,
@@ -283,6 +284,15 @@ export function ticketRequestChanges(request: TicketRequest): boolean {
 }
 
 /**
+ * Whether a request on the translations may change them: a list, a read and a check only do not.
+ *
+ * @web-only as `ticketRequestChanges`
+ */
+export function translationRequestChanges(request: TranslationRequest): boolean {
+  return request.action !== "list" && request.action !== "read" && request.dryRun !== true;
+}
+
+/**
  * Whether a request about type proposals may change them: a list and a read change nothing.
  *
  * @web-only the words of a call that got no answer (`OUTCOME_UNKNOWN`, `NOT_SENT`) are the web's
@@ -458,6 +468,12 @@ export interface GhidraBackend {
    */
   tickets(request: TicketRequest, signal?: StoreSignal): Promise<Uint8Array>;
   /**
+   * A call on the translated module descriptions.
+   *
+   * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraBackend.translations
+   */
+  translations(request: TranslationRequest, signal?: StoreSignal): Promise<Uint8Array>;
+  /**
    * A report about a tool, kept where the tools' maintainers read it.
    *
    * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraBackend.reportIssue
@@ -598,8 +614,15 @@ export const GhidraLive = {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-const errorText = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
+/** What a connection that failed says; by its code alone where the address is not to be told. */
+const failureText = (error: unknown, hidesAddress: boolean): string => {
+  if (!hidesAddress) return error instanceof Error ? error.message : String(error);
+  const cause = error instanceof Error ? error.cause : undefined;
+  for (const each of [error, cause]) {
+    if (isRecord(each) && typeof each.code === "string") return each.code;
+  }
+  return "no connection";
+};
 
 /** Whether the call was withdrawn; a function, so that a check does not narrow the next. */
 const aborted = (signal: StoreSignal | undefined): signal is StoreSignal =>
@@ -618,7 +641,7 @@ function cancellation(signal: StoreSignal): unknown {
  * analyses are kept on a server.
  *
  * The token goes in the `Authorization` header of a request to the server's own address and
- * nowhere else; the transport does not carry it across a redirect to another origin.
+ * nowhere else; the transport follows no redirect.
  *
  * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraRemote
  * @upstream-differs an injected transport, not a `URLSession`; every call takes a signal
@@ -633,9 +656,22 @@ export class GhidraRemote implements GhidraBackend {
    * @upstream-differs an injected transport, not a `URLSession`
    */
   private readonly transport: StoreTransport;
+  /**
+   * The address is ByteRipper's own server's, which the person is not told: a failure is told by
+   * its code, the system's words naming the host.
+   *
+   * @web-only `URLSession`'s words name none
+   */
+  private readonly hidesAddress: boolean;
 
   /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraRemote.init */
-  constructor(base: string, token: string | undefined, transport: StoreTransport) {
+  constructor(
+    base: string,
+    token: string | undefined,
+    transport: StoreTransport,
+    hidesAddress = false
+  ) {
+    this.hidesAddress = hidesAddress;
     this.base = base;
     this.token = token === "" ? undefined : token;
     this.transport = transport;
@@ -912,6 +948,20 @@ export class GhidraRemote implements GhidraBackend {
     });
   }
 
+  /**
+   * The first list after a server's start reads every description.
+   *
+   * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraRemote.translations
+   */
+  translations(request: TranslationRequest, signal?: StoreSignal): Promise<Uint8Array> {
+    return this.call("POST", "translations", {
+      body: translationRequestBody(request),
+      timeout: 60,
+      signal,
+      changes: translationRequestChanges(request),
+    });
+  }
+
   /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraRemote.myIssues */
   myIssues(limit: number, signal?: StoreSignal): Promise<Uint8Array> {
     return this.call("GET", "issues/mine", {
@@ -980,9 +1030,8 @@ export class GhidraRemote implements GhidraBackend {
    * @upstream-differs the address in a failure's words has no user and password
    * (`withoutCredentials`), nor the token (`withoutSecret`); a call that changes something and got
    * no answer says its outcome is not known (`OUTCOME_UNKNOWN`), or that it was not sent
-   * (`NOT_SENT`); a call the client stops, or its caller withdraws, says so; a redirect is a
-   * refusal (`REDIRECTED`); an answer is bounded (`GHIDRA_ANSWER_BYTES`, a read of a module
-   * `GHIDRA_READ_BYTES`); a path holding `.` or
+   * (`NOT_SENT`); a call the client stops, or its caller withdraws, says so; an answer is
+   * bounded (`GHIDRA_ANSWER_BYTES`, a read of a module `GHIDRA_READ_BYTES`); a path holding `.` or
    * `..` is not sent
    */
   private async call(
@@ -1045,27 +1094,18 @@ export class GhidraRemote implements GhidraBackend {
       }
       if (wasNotSent(error)) {
         if (aborted(signal)) throw stoppedBeforeSending(cancellation(signal), changes);
-        const words = `the analysis server cannot be reached: ${said(errorText(error))}`;
+        const words = `the analysis server cannot be reached: ${said(failureText(error, this.hidesAddress))}`;
         throw new GhidraHostError("owner", changes ? `${ended(words)} ${NOT_SENT}` : words);
       }
       if (aborted(signal)) throw withdrawn(cancellation(signal));
       throw new GhidraHostError(
         "owner",
-        unknown(`the analysis server cannot be reached: ${said(errorText(error))}`)
+        unknown(
+          `the analysis server cannot be reached: ${said(failureText(error, this.hidesAddress))}`
+        )
       );
     }
     const status = response.status;
-    if (isRedirect(status)) {
-      const target =
-        response.redirect === undefined
-          ? undefined
-          : redirectedServer(this.base, url, response.redirect);
-      throw new GhidraHostError(
-        "refused",
-        target === undefined ? REDIRECTED : `${REDIRECTED} It points to ${said(target)}.`,
-        { status }
-      );
-    }
     let data: Uint8Array;
     try {
       data = await response.bytes();
@@ -1083,7 +1123,9 @@ export class GhidraRemote implements GhidraBackend {
       }
       throw new GhidraHostError(
         "owner",
-        unknown(`the analysis server cannot be reached: ${said(errorText(error))}`)
+        unknown(
+          `the analysis server cannot be reached: ${said(failureText(error, this.hidesAddress))}`
+        )
       );
     }
     if (status >= 200 && status < 300) return data;
@@ -1095,13 +1137,24 @@ export class GhidraRemote implements GhidraBackend {
       failure = undefined;
     }
     const message =
-      typeof failure?.error === "string" ? bounded(said(failure.error)) : statusText(status);
+      typeof failure?.error === "string"
+        ? bounded(said(failure.error))
+        : isRedirect(status)
+          ? REDIRECTED
+          : statusText(status);
     const rights = Array.isArray(failure?.rights)
       ? failure.rights.filter((right): right is string => typeof right === "string")
       : [];
     const code = typeof failure?.code === "string" ? failure.code : undefined;
     throw new GhidraHostError("refused", message, { status, rights, code });
   }
+}
+
+/** A server and its token; `hidesAddress` as `GhidraRemote`'s. */
+interface NamedServer {
+  readonly url: string;
+  readonly token: string;
+  readonly hidesAddress?: boolean;
 }
 
 /**
@@ -1114,9 +1167,7 @@ export class GhidraRemote implements GhidraBackend {
  * to the server it began with (`session`)
  */
 export class CurrentGhidraBackend implements GhidraBackend {
-  private readonly server: () => Promise<
-    { readonly url: string; readonly token: string } | undefined
-  >;
+  private readonly server: () => Promise<NamedServer | undefined>;
   private readonly transport: StoreTransport;
   /** The calls waiting now, each by the signal that ends it; a session's own signal among them. */
   private readonly waiting: Set<CallSignal>;
@@ -1126,7 +1177,7 @@ export class CurrentGhidraBackend implements GhidraBackend {
     | undefined;
 
   constructor(
-    server: () => Promise<{ readonly url: string; readonly token: string } | undefined>,
+    server: () => Promise<NamedServer | undefined>,
     transport: StoreTransport,
     shared?: {
       readonly waiting: Set<CallSignal>;
@@ -1176,7 +1227,7 @@ export class CurrentGhidraBackend implements GhidraBackend {
   async kitSource(): Promise<ReviewKitSource | undefined> {
     const server = await this.server();
     if (server === undefined) return undefined;
-    const remote = new GhidraRemote(server.url, server.token, this.transport);
+    const remote = new GhidraRemote(server.url, server.token, this.transport, server.hidesAddress);
     const stop = new CallSignal();
     this.waiting.add(stop);
     const read = async (
@@ -1228,7 +1279,7 @@ export class CurrentGhidraBackend implements GhidraBackend {
           "enter the server's address and token in Settings ▸ Code Analysis."
       );
     }
-    return new GhidraRemote(server.url, server.token, this.transport);
+    return new GhidraRemote(server.url, server.token, this.transport, server.hidesAddress);
   }
 
   /**
@@ -1460,6 +1511,15 @@ export class CurrentGhidraBackend implements GhidraBackend {
       signal,
       (backend, linked) => backend.tickets(request, linked),
       ticketRequestChanges(request)
+    );
+  }
+
+  /** @upstream ByteRipperApp/Agent/AgentGhidraTools.swift#CurrentGhidraBackend.translations */
+  translations(request: TranslationRequest, signal?: StoreSignal): Promise<Uint8Array> {
+    return this.run(
+      signal,
+      (backend, linked) => backend.translations(request, linked),
+      translationRequestChanges(request)
     );
   }
 

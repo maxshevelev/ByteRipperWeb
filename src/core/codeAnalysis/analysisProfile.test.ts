@@ -14,7 +14,7 @@ import { decodeUtf8 } from "@/core/text/utf";
  * panel's part, and the JSON `ghidra_profile` answers.
  */
 
-const { uefi, ecIteNds32, ecIte8051, catalogue } = AnalysisProfile;
+const { uefi, ecIteNds32, ecIte8051, ecEne8051, catalogue } = AnalysisProfile;
 const stamp = AnalysisProfile.stamp;
 const encodeJSON = (value: Parameters<typeof swiftJSONString>[0]) =>
   JSON.parse(swiftJSONString(value)) as Record<string, unknown>;
@@ -51,7 +51,37 @@ describe("the analysis profiles", () => {
     expect(AnalysisProfile.derive(undefined, undefined)).toBeUndefined();
     expect(AnalysisProfile.derive("ELF", undefined)).toBeUndefined();
     expect(AnalysisProfile.derive("EC", undefined)).toBeUndefined();
-    expect(AnalysisProfile.derive("EC", "ene-8051")).toBeUndefined();
+    expect(AnalysisProfile.derive("EC", "ene-8052")).toBeUndefined();
+    expect(AnalysisProfile.derive("EC", "ene-8051")).toBe(ecEne8051);
+    expect(ecEne8051.libraryKinds, "ITE's routines are not offered").toEqual(["toolchain"]);
+    expect(ecEne8051.references.some((each) => each.includes("it83xx"))).toBe(false);
+    const both = [ecEne8051.records, ecIte8051.records];
+    const [ene, ite] = both as [readonly ProfileRecordType[], readonly ProfileRecordType[]];
+    expect(ene.map((each) => each.id)).toEqual(ite.map((each) => each.id));
+    const shared = (each: ProfileRecordType) => each.id !== "gpio" && each.id !== "smbus_peers";
+    expect(ene.filter(shared)).toEqual(ite.filter(shared));
+    const columnOf = (records: readonly ProfileRecordType[], record: string, column: string) =>
+      records.find((each) => each.id === record)?.columns.find((each) => each.id === column);
+    expect(both.map((each) => columnOf(each, "smbus_peers", "channel")?.values)).toEqual([
+      ["0", "1", "2", "3", "4", "5"],
+      ["A", "B", "C", "D", "E"],
+    ]);
+    const pins = both.map(
+      (each) => new RegExp(`^(?:${columnOf(each, "gpio", "pin")?.pattern ?? ""})$`)
+    );
+    for (const [pin, takes] of [
+      ["GPIO00", 0],
+      ["GPIO2D", 0],
+      ["GPIO7F", 0],
+      ["GPA0", 1],
+      ["KSO17", 1],
+    ] as const) {
+      expect(
+        pins.map((each) => each.test(pin)),
+        pin
+      ).toEqual([takes === 0, takes === 1]);
+    }
+    for (const pin of ["GPIO80", "GPIO2d", "GPIO2"]) expect(pins[0]?.test(pin), pin).toBe(false);
     expect(AnalysisProfile.derive("EC", "ite-8051")).toBe(ecIte8051);
     // The EC family alone does not make a PE module an EC one.
     expect(AnalysisProfile.derive("PE32", "ite-nds32")).toBe(uefi);
@@ -59,7 +89,12 @@ describe("the analysis profiles", () => {
 
   // @upstream Packages/AnalysisProfiles/Tests/AnalysisProfilesTests/AnalysisProfileTests.swift#AnalysisProfileTests.testTheCatalogue
   it("keeps a catalogue of distinct profiles", () => {
-    expect(catalogue.map(stamp)).toEqual(["uefi@1", "ec-ite-nds32@3", "ec-ite-8051@2"]);
+    expect(catalogue.map(stamp)).toEqual([
+      "uefi@1",
+      "ec-ite-nds32@3",
+      "ec-ite-8051@2",
+      "ec-ene-8051@2",
+    ]);
     expect(new Set(catalogue.map((p) => p.id)).size).toBe(catalogue.length);
     for (const profile of catalogue) {
       expect(new Set(profile.records.map((r) => r.id)).size).toBe(profile.records.length);

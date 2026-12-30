@@ -445,6 +445,17 @@
 "Checksum written, in the Top Swap backup's table too." = "Prüfsumme geschrieben, auch in der Tabelle der Top-Swap-Sicherung.";
 "Checksum written." = "Prüfsumme geschrieben.";
 "Chip" = "Chip";
+"Chip series" = "Chip-Serie";
+"What it is" = "Was es ist";
+"What it does" = "Aufgaben des Moduls";
+"Execution flow" = "Ablauf";
+"Interactions" = "Zusammenspiel";
+"Inside the module" = "Aufbau des Moduls";
+"Failures" = "Fehlerfälle";
+"Known problems" = "Bekannte Mängel";
+"Terms" = "Begriffe";
+"Language of the description" = "Sprache der Beschreibung";
+"The English description is newer than this translation" = "Die englische Beschreibung ist neuer als diese Übersetzung";
 "Chipset" = "Chipsatz";
 "Chipset Initialization" = "Chipsatz-Initialisierung";
 "Choose File…" = "Datei wählen…";
@@ -2094,12 +2105,20 @@
 "The token could not be removed from this PC." = "Das Token konnte nicht von diesem PC entfernt werden.";
 "The token could not be kept on this PC." = "Das Token konnte auf diesem PC nicht gespeichert werden.";
 "The token holds characters a request cannot carry." = "Das Token enthält Zeichen, die sich in einer Anfrage nicht übertragen lassen.";
-"The analysis server redirects this call to another address: if that address is your server's, enter it in Settings ▸ Code Analysis." = "Der Analyseserver leitet diese Anfrage an eine andere Adresse um: Wenn es die Adresse Ihres Servers ist, geben Sie sie unter „Einstellungen ▸ Codeanalyse“ ein.";
-"The analysis server redirects this call to another address: if that address is your server's, enter it in Settings ▸ Code Analysis. It points to %1$@." = "Der Analyseserver leitet diese Anfrage an eine andere Adresse um: Wenn es die Adresse Ihres Servers ist, geben Sie sie unter „Einstellungen ▸ Codeanalyse“ ein. Zieladresse: %1$@.";
 
 /* Settings ▸ Code Analysis and the analysis server's cloud in the toolbar (CodeAnalysisSettings, CodeServerIndicator), copied word for word from upstream, except "PC" for upstream's "Mac" (the owner's decision, 2026-12-18). The caption under its heading is left out; the switches of its Display group and the review agents' block are in blocks of their own below. */
 "Code Analysis" = "Codeanalyse";
-"Server:" = "Server:";
+"ByteRipper server" = "ByteRipper-Server";
+"Your own server" = "Eigener Server";
+"Get Token…" = "Token erstellen …";
+"Read the analyses from the server ByteRipper comes with" = "Analysen von dem Server lesen, der in ByteRipper voreingestellt ist";
+"Read the analyses from a server whose address you enter" = "Analysen von einem Server lesen, dessen Adresse Sie eingeben";
+"Open the server's site in the browser: a token is made there, in your account" = "Website des Servers im Browser öffnen: Das Token wird dort in Ihrem Konto erstellt";
+"Address:" = "Adresse:";
+"The server redirects to another address, and the token is not sent there." = "Der Server leitet auf eine andere Adresse weiter, und dorthin wird das Token nicht gesendet.";
+"The token on this PC was given for another address. Enter the token for this server." = "Das Token auf diesem PC wurde für eine andere Adresse ausgestellt. Geben Sie das Token dieses Servers ein.";
+"The server redirects to another address, and the token is not sent there. Enter the server's own address." = "Der Server leitet auf eine andere Adresse weiter, und dorthin wird das Token nicht gesendet. Geben Sie die eigene Adresse des Servers ein.";
+"Over http:// the token is sent only to a local network's address, to a Tailscale address (100.x.y.z) or to a short name such as bserver, not to a name with a dot. Enter the address with https://, the short name or the IP address, and the token again." = "Über http:// wird das Token nur an eine Adresse im lokalen Netz, an eine Tailscale-Adresse (100.x.y.z) oder an einen Kurznamen wie bserver gesendet, nicht an einen Namen mit Punkt. Geben Sie die Adresse mit https://, den Kurznamen oder die IP-Adresse und erneut das Token ein.";
 "Token:" = "Token:";
 "Connect" = "Verbinden";
 "The analysis server's address, as http://host:port" = "Die Adresse des Analyseservers in der Form http://host:port";

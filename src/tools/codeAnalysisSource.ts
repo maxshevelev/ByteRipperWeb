@@ -6,6 +6,7 @@ import type { CodeAddress, CodeArtifact, CodeFunction } from "@/core/codeAnalysi
 import type { CodeIndexRecord } from "@/core/codeAnalysis/codeIndexRecord";
 import type { CodeUsagePart } from "@/core/codeAnalysis/codeUsages";
 import type { CodeIndexNodes } from "@/core/codeAnalysis/contentStore";
+import { DescriptionTexts } from "@/core/codeAnalysis/descriptionTexts";
 import type { ECRegisterFile, ECRegisterPin } from "@/core/codeAnalysis/ecRegisterRegistry";
 import { GuidRegistry } from "@/core/codeAnalysis/guidRegistry";
 import type { LibraryHistory, LibraryIndex } from "@/core/codeAnalysis/libraryIndex";
@@ -31,6 +32,19 @@ export interface CodeAnalyses {
   readonly index: CodeAnalysisIndex;
   /** An object of the store by its digest — a module's description, say. */
   readonly object: (digest: SHA256Digest) => Promise<Uint8Array>;
+  /**
+   * The module description a manifest's reading names, with its translations: those at hand, or
+   * with `asking` those the server has to be asked for too. Nothing where the store is read by its
+   * objects alone (`descriptionTexts`).
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/DescriptionTexts.swift#ContentStore.descriptionTexts
+   * @upstream-differs asked of the app, which asks the shell's main process
+   */
+  readonly descriptionTexts?:
+    | ((manifest: AnalysisManifest, asking: boolean) => Promise<DescriptionTexts>)
+    | undefined;
+  /** Calls back when the translations may have changed; what it returns stops it. */
+  readonly onTranslations?: ((listener: () => void) => () => void) | undefined;
   /**
    * The artifact a Code panel opens on for `manifest`: a cut artifact's skeleton, or the whole.
    * Rejects when it is not to be had or does not read — an unknown script version among them.
@@ -315,6 +329,49 @@ const listeners = new Set<() => void>();
 
 /** What the tools read now. */
 export const codeAnalyses = (): CodeAnalyses => current;
+
+/**
+ * The module description a manifest's reading names, with its translations; empty when it has none
+ * or the store cannot give it. `asking` as in `ContentStore.descriptionTexts`.
+ *
+ * @upstream ByteRipperApp/Pane/CodeAnalysisStore.swift#CodeAnalysisStore.moduleDescription
+ */
+export async function moduleDescription(
+  manifest: AnalysisManifest,
+  asking: boolean
+): Promise<DescriptionTexts> {
+  const digest = manifest.reading?.description;
+  if (digest === undefined) return DescriptionTexts.make(undefined);
+  try {
+    if (current.descriptionTexts !== undefined) {
+      return await current.descriptionTexts(manifest, asking);
+    }
+    // Text that is not UTF-8 is an invalid object.
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(await current.object(digest));
+    return DescriptionTexts.make(text);
+  } catch {
+    return DescriptionTexts.make(undefined);
+  }
+}
+
+/**
+ * Calls `listener` whenever the descriptions' translations may have changed: one on screen is read
+ * again. What it returns stops it.
+ */
+export function observeTranslations(listener: () => void): () => void {
+  let stop = current.onTranslations?.(listener);
+  let followed = current.onTranslations;
+  const stopObserving = observeCodeAnalyses(() => {
+    if (current.onTranslations === followed) return;
+    stop?.();
+    followed = current.onTranslations;
+    stop = followed?.(listener);
+  });
+  return () => {
+    stopObserving();
+    stop?.();
+  };
+}
 
 /**
  * Puts `analyses` in force for every tool — the app's, as its index loads and changes; nothing

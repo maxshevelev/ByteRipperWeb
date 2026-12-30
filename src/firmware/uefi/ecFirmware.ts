@@ -1,5 +1,6 @@
 import { LocalizedText } from "@/core/localization/localization";
-import { ecFirmwareOf, isECImage } from "@/firmware/ecImage/ecFirmware";
+import { ecFirmwareOf, isECImage, pagedECImage } from "@/firmware/ecImage/ecFirmware";
+import { EC_SLOT_LIMIT } from "@/firmware/ecImage/ecPageCalls";
 import { type ECPart, ECPartKind, ecFirmwareParts, ecPartKind } from "@/firmware/ecImage/ecParts";
 import {
   type ECRuntimeData,
@@ -16,8 +17,8 @@ import { makeNode, namedBy, type UEFINode } from "@/firmware/uefi/uefiNode";
 /**
  * An embedded controller's firmware image, recognised by what it carries
  * (`UEFI_IMAGE_FORMAT.md` §9): an ITE image by the signature block and
- * identification near its start (`ITEFirmware`), any other by the `PHCM` header it
- * opens with — the format Microchip's MEC boot ROM reads, which does not say whose
+ * identification near its start (`ITEFirmware`), an ENE image by its code
+ * (`ECPageCalls`), any other by the `PHCM` header it opens with — the format Microchip's MEC boot ROM reads, which does not say whose
  * chip the image is for.
  *
  * A block that holds EC firmware often holds more than one image — a second
@@ -55,6 +56,11 @@ export type ECVendor =
   /** The identification the image carries, such as `ITE8380-EC-V1.43`. */
   | { readonly kind: "ite"; readonly identification: string }
   /**
+   * An ENE 8051 image (`ENE_8051`), by the name it carries or its series, and where its last page
+   * ends.
+   */
+  | { readonly kind: "ene"; readonly name: string; readonly slot: number }
+  /**
    * A `PHCM` header: Microchip's MEC format, but not only Microchip's chips' — a
    * board can carry one whose two controllers are both ITE's. No string in the
    * image names the chip or the version, and the header's fields are not decoded.
@@ -66,22 +72,44 @@ export type ECVendor =
  *
  * @upstream Packages/UEFIImage/Sources/UEFIImage/ECFirmware.swift#ECImage.name
  */
-export const ecImageName = (image: ECImage): string =>
-  image.vendor.kind === "ite" ? image.vendor.identification : "PHCM image";
+export function ecImageName(image: ECImage): string {
+  switch (image.vendor.kind) {
+    case "ite":
+      return image.vendor.identification;
+    case "ene":
+      return image.vendor.name;
+    case "phcm":
+      return "PHCM image";
+  }
+}
 
 /**
- * Whether the image is ITE's: the one vendor told by a signature long enough to be
- * believed away from a block's start.
+ * Whether what tells the image is long enough to be believed away from a block's
+ * start: ITE's signature, or ENE's code; not a `PHCM` dword.
  *
- * @upstream Packages/UEFIImage/Sources/UEFIImage/ECFirmware.swift#ECImage.isITE
+ * @upstream Packages/UEFIImage/Sources/UEFIImage/ECFirmware.swift#ECImage.isTrustedInside
  */
-const isITE = (image: ECImage): boolean => image.vendor.kind === "ite";
+const isTrustedInside = (image: ECImage): boolean => image.vendor.kind !== "phcm";
 
 /** `PHCM`, `MCHP` reversed: the header Microchip's MEC boot ROM reads. */
 // @upstream Packages/UEFIImage/Sources/UEFIImage/ECFirmware.swift#ECImage.phcmSignature
 const PHCM_SIGNATURE = 0x4d43_4850;
 // @upstream Packages/UEFIImage/Sources/UEFIImage/ECFirmware.swift#ECImage.step
 const STEP = 0x1000;
+
+/**
+ * How many places of one block may look like an ENE image and be none before no more
+ * are read whole: a file can be made of such places.
+ *
+ * @upstream Packages/UEFIImage/Sources/UEFIImage/ECFirmware.swift#ECImage.refusalLimit
+ */
+export const EC_REFUSAL_LIMIT = 16;
+/**
+ * How many earlier images one is compared with for being a copy.
+ *
+ * @upstream Packages/UEFIImage/Sources/UEFIImage/ECFirmware.swift#ECImage.originalsLimit
+ */
+const ORIGINALS_LIMIT = 16;
 
 /**
  * The signatures a directory of AMD's PSP opens with: the PSP's and the BIOS's, first and
@@ -94,14 +122,68 @@ const AMD_DIRECTORY_SIGNATURES: ReadonlySet<number> = new Set([
 ]);
 
 const sameVendor = (left: ECVendor, right: ECVendor): boolean =>
-  left.kind === right.kind &&
-  (left.kind !== "ite" || left.identification === (right as typeof left).identification);
+  left.kind === "ite"
+    ? right.kind === "ite" && left.identification === right.identification
+    : left.kind === "ene"
+      ? right.kind === "ene" && left.name === right.name && left.slot === right.slot
+      : right.kind === "phcm";
 
-/** @upstream Packages/UEFIImage/Sources/UEFIImage/ECFirmware.swift#ECImage.image */
-function vendorAt(start: number, limit: number, reader: ImageReader): ECVendor | undefined {
+/** The places read whole that held no ENE image, counted over one block. */
+interface Refusals {
+  count: number;
+}
+
+/**
+ * The image starting at `start`, or nothing when none does. `refused` counts the places
+ * read whole that held none.
+ *
+ * @upstream Packages/UEFIImage/Sources/UEFIImage/ECFirmware.swift#ECImage.image
+ */
+function vendorAt(
+  start: number,
+  limit: number,
+  reader: ImageReader,
+  refused: Refusals
+): ECVendor | undefined {
   if (reader.uint32(start) === PHCM_SIGNATURE) return { kind: "phcm" };
   const ite = readITEFirmware(start, limit, reader);
-  return ite === undefined ? undefined : { kind: "ite", identification: ite.identification };
+  if (ite !== undefined) return { kind: "ite", identification: ite.identification };
+  return eneAt(start, limit, reader, refused);
+}
+
+/**
+ * An ENE image at `start`. Few bytes are read where there is none: the reset vector, the
+ * build record and the interrupts' places come first.
+ *
+ * @upstream Packages/UEFIImage/Sources/UEFIImage/ECFirmware.swift#ECImage.ene
+ */
+function eneAt(
+  start: number,
+  limit: number,
+  reader: ImageReader,
+  refused: Refusals
+): ECVendor | undefined {
+  if (refused.count >= EC_REFUSAL_LIMIT || limit <= start + 0x8100) return undefined;
+  const first = reader.bytesAt(start, 1)?.[0];
+  if (first !== 0x02 && first !== 0x80) return undefined;
+  const record = reader.bytesAt(start + 0x0f82, 4);
+  if (record === undefined || record[0] !== 0 || record[1] !== 0 || record[3] !== 0x20) {
+    return undefined;
+  }
+  const vectors = reader.bytesAt(start + 0x8003, 249);
+  if (vectors === undefined) return undefined;
+  let jumps = 0;
+  for (let at = 0; at < 249; at += 8) if (vectors[at] === 0x02) jumps += 1;
+  if (jumps < 16) return undefined;
+  const bytes = reader.bytesAt(start, Math.min(limit - start, EC_SLOT_LIMIT));
+  if (bytes === undefined) return undefined;
+  const image = pagedECImage(bytes);
+  if (image === undefined) {
+    refused.count += 1;
+    return undefined;
+  }
+  const name = image.name ?? image.series;
+  return { kind: "ene", name: name === undefined ? "ENE" : `ENE ${name}`, slot: image.slotEnd };
 }
 
 /**
@@ -113,10 +195,14 @@ function vendorAt(start: number, limit: number, reader: ImageReader): ECVendor |
 export function allECImages(range: ImageRange, reader: ImageReader, emptyByte = 0xff): ECImage[] {
   const starts: { readonly at: number; readonly vendor: ECVendor }[] = [];
   const directories: number[] = [];
+  const refused: Refusals = { count: 0 };
+  // An ENE image says where it ends: no other starts before that.
+  let taken = range.start;
   for (let at = range.start; at < range.end; at += STEP) {
-    const vendor = vendorAt(at, range.end, reader);
+    const vendor = at >= taken ? vendorAt(at, range.end, reader, refused) : undefined;
     if (vendor !== undefined) {
       starts.push({ at, vendor });
+      if (vendor.kind === "ene") taken = at + vendor.slot;
     } else {
       const signature = reader.uint32(at);
       if (signature !== undefined && AMD_DIRECTORY_SIGNATURES.has(signature)) directories.push(at);
@@ -125,7 +211,8 @@ export function allECImages(range: ImageRange, reader: ImageReader, emptyByte = 
   const images: ECImage[] = [];
   starts.forEach((found, index) => {
     const next = starts[index + 1]?.at ?? range.end;
-    const end = Math.min(next, directories.find((one) => one > found.at) ?? next);
+    let end = Math.min(next, directories.find((one) => one > found.at) ?? next);
+    if (found.vendor.kind === "ene") end = Math.min(end, found.at + found.vendor.slot);
     const written = lastWritten({ start: found.at, end }, reader, emptyByte) - found.at;
     const original = copiedFrom(found.vendor, found.at, written, images, reader);
     images.push(
@@ -173,7 +260,8 @@ function lastWritten(range: ImageRange, reader: ImageReader, emptyByte: number):
 
 /**
  * The earlier image whose whole bytes this one begins with, if any — of the same
- * vendor, and no longer than what this one has written.
+ * vendor, and no longer than what this one has written. A copy is no original, and only
+ * the first `ORIGINALS_LIMIT` are looked at.
  *
  * @upstream Packages/UEFIImage/Sources/UEFIImage/ECFirmware.swift#ECImage.copied
  */
@@ -184,7 +272,12 @@ function copiedFrom(
   earlier: readonly ECImage[],
   reader: ImageReader
 ): ECImage | undefined {
-  return earlier.find((original) => {
+  const originals: ECImage[] = [];
+  for (const one of earlier) {
+    if (originals.length === ORIGINALS_LIMIT) break;
+    if (one.copyOf === undefined) originals.push(one);
+  }
+  return originals.find((original) => {
     if (!sameVendor(original.vendor, vendor) || original.written === 0) return false;
     if (original.written > written) return false;
     const mine = reader.bytesAt(start, original.written);
@@ -258,8 +351,14 @@ export function readingECFirmware(
   // it is. A region of the flash device map is as long as its entry says — the
   // firmware's own statement of its slot, erased tail and all; anything else is
   // measured as a row would be. With several images the entry is the region's size
-  // and no one image's, so the rows below are measured by their bytes.
-  if (images.length <= 1 && first.start === node.body.start) {
+  // and no one image's, so the rows below are measured by their bytes. An ENE image
+  // says where it ends: a longer block that holds more is not that image.
+  let holdsMore = false;
+  if (first.vendor.kind === "ene" && first.start + first.vendor.slot < node.body.end) {
+    const after = { start: first.start + first.vendor.slot, end: node.body.end };
+    holdsMore = lastWritten(after, parser.reader, emptyByte) > after.start;
+  }
+  if (images.length <= 1 && !holdsMore && first.start === node.body.start) {
     read.name = `${base} (${ecImageName(first)})`;
     read.namedImageLength =
       node.kind === "flashDeviceMapRegion"
@@ -330,16 +429,16 @@ export function readingECFirmwareIn(
 }
 
 /**
- * Padding that holds an ITE image further in than its start, with the image as a
+ * Padding that holds an ITE or ENE image further in than its start, with the image as a
  * row inside it: the padding before, the EC firmware, the padding after. The
  * padding stays what the structures around it made it, and keeps its name — the EC
  * firmware is one part of it, and what else it holds is read into rows beside it.
  * An AMD board's first padding is like this — the PSP's directories and their
  * blobs, then the EC image, with nothing to announce any of them to the raw-area
  * scan. The image's row is named the way padding opening on one is, and ends where
- * the last image's bytes do. Only ITE's signature is trusted this far from a start:
- * a `PHCM` dword is four bytes, which data turns up. Nothing when there is no ITE
- * image inside.
+ * the last image's bytes do. Only ITE's signature and ENE's code are trusted this
+ * far from a start: a `PHCM` dword is four bytes, which data turns up. Nothing when there
+ * is no such image inside.
  *
  * @upstream Packages/UEFIImage/Sources/UEFIImage/ECFirmware.swift#Parser.cuttingECFirmware
  */
@@ -348,7 +447,7 @@ export function cuttingECFirmware(
   node: UEFINode,
   emptyByte: number
 ): UEFINode | undefined {
-  const images = allECImages(node.body, parser.reader, emptyByte).filter(isITE);
+  const images = allECImages(node.body, parser.reader, emptyByte).filter(isTrustedInside);
   const first = images[0];
   const last = images[images.length - 1];
   if (first === undefined || last === undefined || first.start <= node.body.start) {

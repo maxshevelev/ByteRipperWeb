@@ -162,7 +162,11 @@
     "ByteRipperApp/Settings/CopyableTextView.swift#CopyableTextView.layout": "n/a — AppKit layer and wrapping mechanics; the box, its colours and its wrapping are `.copyable-text`'s CSS",
     "ByteRipperApp/Settings/CopyableTextView.swift#CopyableTextView.updateLayer": "n/a — AppKit layer and wrapping mechanics; the box, its colours and its wrapping are `.copyable-text`'s CSS",
     "ByteRipperApp/Settings/CopyableTextView.swift#CopyableTextView.wantsUpdateLayer": "n/a — AppKit layer and wrapping mechanics; the box, its colours and its wrapping are `.copyable-text`'s CSS",
-    "ByteRipperApp/Settings/CopyableTextView.swift#CopyableTextView.copyForTesting": "n/a — a test accessor"
+    "ByteRipperApp/Settings/CopyableTextView.swift#CopyableTextView.copyForTesting": "n/a — a test accessor",
+    "ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.chooseForTesting": "n/a — a hook for XCTest; the tab's test renders the tab and calls its functions",
+    "ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.connectForTesting": "n/a — a hook for XCTest; the tab's test renders the tab and calls its functions",
+    "ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.typeAddressForTesting": "n/a — a hook for XCTest; the tab's test renders the tab and calls its functions",
+    "ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.typeTokenForTesting": "n/a — a hook for XCTest; the tab's test renders the tab and calls its functions"
   },
   "files": {
     "ByteRipperApp/Settings/AppearanceSettings.swift": "",

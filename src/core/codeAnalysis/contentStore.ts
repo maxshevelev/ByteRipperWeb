@@ -4,6 +4,7 @@ import type { CodeIndexRecord as CodeIndexRecordValue } from "@/core/codeAnalysi
 import { CodeIndexRecord } from "@/core/codeAnalysis/codeIndexRecord";
 import { CodeNodes } from "@/core/codeAnalysis/codeNodes";
 import { CodeUsagePart, CodeUsages } from "@/core/codeAnalysis/codeUsages";
+import { DescriptionTexts } from "@/core/codeAnalysis/descriptionTexts";
 import {
   ECRegisterChip,
   type ECRegisterChipSummary,
@@ -42,6 +43,11 @@ import {
   type PartedPart,
 } from "@/core/codeAnalysis/partedObject";
 import type { ServedModule } from "@/core/codeAnalysis/servedStoreProtocol";
+import {
+  ServedLanguage,
+  ServedTranslations,
+  TranslationList,
+} from "@/core/codeAnalysis/servedTranslations";
 import {
   deletingLastPathComponent,
   isPortableName,
@@ -88,6 +94,12 @@ export interface PartSource {
   readonly index?:
     | ((artifact: SHA256Digest, module: SHA256Digest) => Promise<Uint8Array | undefined>)
     | undefined;
+  /**
+   * A module's confirmed translations; undefined where there is no server to ask.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore.swift#ContentStore.PartSource.translations
+   */
+  readonly translations?: ((module: SHA256Digest) => Promise<ServedTranslations>) | undefined;
 }
 
 /**
@@ -736,13 +748,142 @@ export class ContentStore {
    */
   async moduleDescription(manifest: AnalysisManifest): Promise<string | undefined> {
     const digest = manifest.reading?.description;
-    if (digest === undefined) return undefined;
+    return digest === undefined ? undefined : this.describedText(digest);
+  }
+
+  private async describedText(digest: SHA256Digest): Promise<string> {
     const bytes = await this.object(digest);
     const text = decodeUtf8(bytes);
     if (!sameBytes(encodeUtf8(text), bytes)) {
       throw new CodeAnalysisError({ kind: "io", text: `object ${digest.hex} is not UTF-8 text` });
     }
     return text;
+  }
+
+  /**
+   * The description `description` of `module`, with the module's translations. One that cannot be
+   * read is not offered: the original is there.
+   *
+   * `asking` false gives what is here at once: a copy of a served store asks its server for a
+   * translation not read before, and one out of reach answers only after its time limit. A
+   * reader's side shows that first, and then the whole.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/DescriptionTexts.swift#ContentStore.descriptionTexts
+   * @upstream-differs told the two hashes of the manifest it reads, which is all a page sends
+   */
+  async descriptionTexts(
+    module: SHA256Digest,
+    description: SHA256Digest | undefined,
+    asking: boolean
+  ): Promise<DescriptionTexts> {
+    if (description === undefined) return DescriptionTexts.make(undefined);
+    const english = await this.describedText(description);
+    const translations = await this.confirmedTranslations(module, asking).catch(() => new Map());
+    return DescriptionTexts.make(english, translations);
+  }
+
+  // MARK: - The translations of the descriptions (ServedTranslations)
+
+  /**
+   * The confirmed texts of a module by language; empty when there are none. The server is asked
+   * for them the first time they are shown, and this throws where it cannot be: then there are
+   * some, and they are not here. So it does, unasked, with `asking` false.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ServedTranslations.swift#ContentStore.confirmedTranslations
+   * @upstream-differs a copy's half alone: a store with the translations' own records is the
+   * server's
+   */
+  async confirmedTranslations(
+    module: SHA256Digest,
+    asking = true
+  ): Promise<ReadonlyMap<string, ServedLanguage>> {
+    const listed = await this.listedTranslations(module);
+    if (listed === undefined || listed.size === 0) return new Map();
+    const path = this.translationCopyURL(module);
+    const held = await this.heldTranslations(path);
+    if (
+      held !== undefined &&
+      ServedTranslations.sameTexts(held, listed) &&
+      [...held.values()].every(ServedLanguage.isWhole)
+    ) {
+      return held;
+    }
+    const ask = this.partSource?.translations;
+    if (!asking || ask === undefined) {
+      throw new CodeAnalysisError({ kind: "objectMissing", text: module.hex });
+    }
+    const fetched = await ask(module);
+    if (
+      !fetched.module.equals(module) ||
+      ![...fetched.languages.values()].every(ServedLanguage.isWhole)
+    ) {
+      throw new CodeAnalysisError({ kind: "objectCorrupt", text: module.hex });
+    }
+    // The list may have moved on while the text was asked for: only what it names now is kept.
+    if (ServedTranslations.sameTexts(await this.listedTranslations(module), fetched.languages)) {
+      await this.atomicWrite(ContentStore.encode(ServedTranslations.encode(fetched)), path);
+    }
+    return fetched.languages;
+  }
+
+  /**
+   * Beside the store's own records, never in their place: a copy has only what readers get.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ServedTranslations.swift#ContentStore.translationCopiesURL
+   */
+  get translationCopiesURL(): string {
+    return joinPath(this.root, "served-translations");
+  }
+
+  private get translationListURL(): string {
+    return joinPath(this.translationCopiesURL, "list.json");
+  }
+
+  private translationCopyURL(module: SHA256Digest): string {
+    return joinPath(this.translationCopiesURL, `${module.hex}.json`);
+  }
+
+  /** What the server's list says of a module, without the texts. */
+  private async listedTranslations(
+    module: SHA256Digest
+  ): Promise<ReadonlyMap<string, ServedLanguage> | undefined> {
+    if (!(await this.hasFile(this.translationListURL))) return undefined;
+    const list = await this.decodeFile(this.translationListURL, TranslationList.decode);
+    return list.modules.find((each) => each.module.equals(module))?.languages;
+  }
+
+  /** The texts of a copy's file; undefined for one that does not read. */
+  private async heldTranslations(
+    path: string
+  ): Promise<ReadonlyMap<string, ServedLanguage> | undefined> {
+    if (!(await this.hasFile(path))) return undefined;
+    return this.decodeFile(path, ServedTranslations.decode).then(
+      (held) => held.languages,
+      () => undefined
+    );
+  }
+
+  /**
+   * Takes the server's list, and drops each text it no longer names: one taken from the readers is
+   * not shown from a copy either.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ServedTranslations.swift#ContentStore.mirrorTranslations
+   */
+  async mirrorTranslations(list: TranslationList): Promise<void> {
+    const data = ContentStore.encode(TranslationList.encode(list));
+    const now = await this.readFile(this.translationListURL);
+    if (now === undefined ? list.modules.length === 0 : sameBytes(now, data)) return;
+    const named = new Map(list.modules.map((each) => [each.module.hex, each.languages]));
+    for (const path of await this.contents(this.translationCopiesURL)) {
+      const module = SHA256Digest.fromHex(lastPathComponent(path).replace(/\.json$/u, ""));
+      if (module === undefined) continue;
+      const held = await this.heldTranslations(path);
+      if (held === undefined || !ServedTranslations.sameTexts(held, named.get(module.hex))) {
+        await this.files.remove(path);
+      }
+    }
+    // The list last: until it is there, what is dropped is asked for again.
+    await this.atomicWrite(data, this.translationListURL);
   }
 
   // MARK: - Analyses

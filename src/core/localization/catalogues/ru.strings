@@ -445,6 +445,17 @@
 "Checksum written, in the Top Swap backup's table too." = "Контрольная сумма записана, в том числе в таблице резервной копии Top Swap.";
 "Checksum written." = "Контрольная сумма записана.";
 "Chip" = "Микросхема";
+"Chip series" = "Серия микросхемы";
+"What it is" = "Что это";
+"What it does" = "Что делает";
+"Execution flow" = "Порядок работы";
+"Interactions" = "Взаимодействие";
+"Inside the module" = "Устройство модуля";
+"Failures" = "Неисправности";
+"Known problems" = "Известные проблемы";
+"Terms" = "Термины";
+"Language of the description" = "Язык описания";
+"The English description is newer than this translation" = "Английское описание новее этого перевода";
 "Chipset" = "Чипсет";
 "Chipset Initialization" = "Инициализация чипсета";
 "Choose File…" = "Выбрать файл…";
@@ -2093,12 +2104,20 @@
 "The token could not be removed from this PC." = "Не удалось удалить токен с этого ПК.";
 "The token could not be kept on this PC." = "Не удалось сохранить токен на этом ПК.";
 "The token holds characters a request cannot carry." = "В токене есть символы, которые нельзя передать в запросе.";
-"The analysis server redirects this call to another address: if that address is your server's, enter it in Settings ▸ Code Analysis." = "Сервер разборов перенаправляет этот запрос на другой адрес: если это адрес вашего сервера, укажите его в разделе «Настройки ▸ Разбор кода».";
-"The analysis server redirects this call to another address: if that address is your server's, enter it in Settings ▸ Code Analysis. It points to %1$@." = "Сервер разборов перенаправляет этот запрос на другой адрес: если это адрес вашего сервера, укажите его в разделе «Настройки ▸ Разбор кода». Адрес перенаправления: %1$@.";
 
 /* Settings ▸ Code Analysis and the analysis server's cloud in the toolbar (CodeAnalysisSettings, CodeServerIndicator), copied word for word from upstream, except "PC" for upstream's "Mac" (the owner's decision, 2026-12-18). The caption under its heading is left out; the switches of its Display group and the review agents' block are in blocks of their own below. */
 "Code Analysis" = "Разбор кода";
-"Server:" = "Сервер:";
+"ByteRipper server" = "Сервер ByteRipper";
+"Your own server" = "Свой сервер";
+"Get Token…" = "Получить токен…";
+"Read the analyses from the server ByteRipper comes with" = "Читать разборы с сервера, который указан в ByteRipper изначально";
+"Read the analyses from a server whose address you enter" = "Читать разборы с сервера, адрес которого вы укажете";
+"Open the server's site in the browser: a token is made there, in your account" = "Открыть сайт сервера в браузере: токен создаётся там, в вашей учётной записи";
+"Address:" = "Адрес:";
+"The server redirects to another address, and the token is not sent there." = "Сервер перенаправляет запросы на другой адрес, а туда токен не передаётся.";
+"The token on this PC was given for another address. Enter the token for this server." = "Токен на этом ПК выдан для другого адреса. Введите токен этого сервера.";
+"The server redirects to another address, and the token is not sent there. Enter the server's own address." = "Сервер перенаправляет запросы на другой адрес, а туда токен не передаётся. Введите собственный адрес сервера.";
+"Over http:// the token is sent only to a local network's address, to a Tailscale address (100.x.y.z) or to a short name such as bserver, not to a name with a dot. Enter the address with https://, the short name or the IP address, and the token again." = "По http:// токен передаётся только на адрес локальной сети, на адрес Tailscale (100.x.y.z) или на короткое имя вроде bserver, но не на имя с точкой. Укажите адрес с https://, короткое имя или IP-адрес и снова введите токен.";
 "Token:" = "Токен:";
 "Connect" = "Подключить";
 "The analysis server's address, as http://host:port" = "Адрес сервера разборов в виде http://host:port";

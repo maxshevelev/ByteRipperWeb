@@ -14,6 +14,7 @@ import {
 } from "@/ui/code/codeDescription";
 import type { CodePaneController, CRange } from "@/ui/code/codePaneController";
 import type { CodeMark } from "@/ui/code/codeText";
+import { DescriptionLanguageButton } from "@/ui/code/DescriptionLanguageButton";
 import { usePlayingFlash } from "@/ui/code/usePlayingFlash";
 
 /**
@@ -70,7 +71,11 @@ export function CodeDescriptionView({
   const sections = description.sections;
   // The section the column shows as read, and the one just gone to with where the view stood then:
   // a short last section cannot reach the top of the view, and is still the one chosen.
-  const [current, setCurrent] = useState<number | undefined>(undefined);
+  const [current, showCurrent] = useState<number | undefined>(undefined);
+  const setCurrent = (index: number | undefined) => {
+    description.readingSection = index;
+    showCurrent(index);
+  };
   const chosen = useRef<{ index: number; y: number } | undefined>(undefined);
 
   /** The text's size, in pixels: what the paragraphs' spacing is measured in. */
@@ -286,6 +291,12 @@ export function CodeDescriptionView({
           // The right-click menu is what read-only text needs.
           onContextMenu={(event) => openDescriptionMenu(event, scroller.current)}
         >
+          {/* In the text's first line, at its right, scrolling with it: the words keep clear. */}
+          <DescriptionLanguageButton
+            texts={description.texts}
+            shown={description.shownLanguage}
+            onChoose={(language) => description.chooseLanguage(language)}
+          />
           <CodeDescriptionBlocks
             description={description}
             marks={marks}

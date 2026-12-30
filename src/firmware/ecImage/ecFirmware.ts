@@ -1,10 +1,18 @@
 import {
   type AddressRange,
   type ECChipFamily,
+  ENE_8051,
   ecChipFamilyOf,
   familyVersion,
   inAddressRange,
+  readFamily,
 } from "@/firmware/ecImage/ecChipFamily";
+import {
+  type ECBuildRecord,
+  type ECPageCalls,
+  readECBuildRecord,
+  readECPageCalls,
+} from "@/firmware/ecImage/ecPageCalls";
 import {
   decodeNDS32,
   NDS32_GLOBAL_POINTER,
@@ -100,6 +108,34 @@ export interface ECFirmware {
    * @upstream Packages/ECImage/Sources/ECImage/ECFirmware.swift#ECFirmware.ram
    */
   readonly ram: ECDataRAM;
+  /**
+   * The calls across code pages and the interrupt vectors, for a family whose code selects its
+   * pages through XDATA; undefined for every other.
+   *
+   * @upstream Packages/ECImage/Sources/ECImage/ECFirmware.swift#ECFirmware.pageCalls
+   */
+  readonly pageCalls: ECPageCalls | undefined;
+  /**
+   * The written bytes of the slice past the image's last page: not known to be the EC's, and no
+   * part of the module. Undefined when there are none.
+   *
+   * @upstream Packages/ECImage/Sources/ECImage/ECFirmware.swift#ECFirmware.afterImage
+   */
+  readonly afterImage: ECAfterImage | undefined;
+  /**
+   * When the image was built and for which series, where it says so.
+   *
+   * @upstream Packages/ECImage/Sources/ECImage/ECFirmware.swift#ECFirmware.buildRecord
+   */
+  readonly buildRecord: ECBuildRecord | undefined;
+}
+
+/** @upstream Packages/ECImage/Sources/ECImage/ECFirmware.swift#ECFirmware.AfterImage */
+export interface ECAfterImage {
+  /** @upstream Packages/ECImage/Sources/ECImage/ECFirmware.swift#ECFirmware.AfterImage.first */
+  readonly first: number;
+  /** @upstream Packages/ECImage/Sources/ECImage/ECFirmware.swift#ECFirmware.AfterImage.count */
+  readonly count: number;
 }
 
 /**
@@ -110,11 +146,22 @@ export interface ECFirmware {
  */
 export type ECFirmwareFailure =
   | { readonly kind: "notEC" }
-  | { readonly kind: "tailNotErased"; readonly firstAt: number; readonly extent: number };
+  | { readonly kind: "tailNotErased"; readonly firstAt: number; readonly extent: number }
+  /**
+   * A call leads into the run-time area: the image is longer than the family's limit, and its
+   * code would be cut off.
+   */
+  | { readonly kind: "codeInRuntimeArea"; readonly target: number; readonly from: number };
 
 /** @upstream Packages/ECImage/Sources/ECImage/ECFirmware.swift#ECFirmware.Failure.description */
 export function ecFirmwareFailureText(failure: ECFirmwareFailure): string {
   if (failure.kind === "notEC") return "not an EC firmware image of a known family";
+  if (failure.kind === "codeInRuntimeArea") {
+    return (
+      `the call at 0x${hex(failure.from)} leads to 0x${hex(failure.target)}, inside the area the ` +
+      "EC keeps its run-time data in: the image's code would be cut off there"
+    );
+  }
   return (
     `the slice holds bytes past the image's end (0x${hex(failure.extent)}) at ` +
     `0x${hex(failure.firstAt)}, outside the area the EC keeps its run-time data in: neither ` +
@@ -126,6 +173,33 @@ const hex = (value: number): string => value.toString(16).toUpperCase();
 
 /** @upstream Packages/ECImage/Sources/ECImage/ECFirmware.swift#ECFirmware.isEC */
 export const isECImage = (data: Uint8Array): boolean => ecChipFamilyOf(data) !== undefined;
+
+/**
+ * An image that says where it ends, by what tells it and without the hashes, for a search that
+ * tries many places. Undefined where `readECFirmware` would refuse the bytes, and for every other
+ * family.
+ *
+ * @upstream Packages/ECImage/Sources/ECImage/ECFirmware.swift#ECFirmware.pagedImage
+ */
+export function pagedECImage(data: Uint8Array):
+  | {
+      readonly name: string | undefined;
+      readonly series: string | undefined;
+      readonly slotEnd: number;
+    }
+  | undefined {
+  const family = readFamily(ENE_8051, data);
+  if (family?.slotEnd === undefined) return undefined;
+  const calls = readECPageCalls(data, family);
+  if (calls === undefined || calls.rows.some((row) => row.target >= family.runtimeAreaStart)) {
+    return undefined;
+  }
+  return {
+    name: familyVersion(family, data),
+    series: readECBuildRecord(data)?.series,
+    slotEnd: family.slotEnd,
+  };
+}
 
 /**
  * The slice read as an EC image, or why it is not one. `recorded` is the data RAM of a
@@ -170,6 +244,13 @@ export function readECFirmware(
             )
           : { range: family.ram, source: "family" }));
 
+  const pageCalls = readECPageCalls(data, family);
+  const buildRecord = pageCalls === undefined ? undefined : readECBuildRecord(data);
+  const cut = pageCalls?.rows.find((row) => row.target >= family.runtimeAreaStart);
+  if (cut !== undefined) {
+    return { ok: false, failure: { kind: "codeInRuntimeArea", target: cut.target, from: cut.at } };
+  }
+
   // Past the image: erased in a BIOS copy; in a chip read, the EC's run-time data and
   // nothing between.
   let firstWritten: number | undefined;
@@ -183,10 +264,21 @@ export function readECFirmware(
     return { ok: false, failure: { kind: "tailNotErased", firstAt: firstWritten, extent } };
   }
 
+  const slotEnd = family.slotEnd ?? data.length;
+  let afterFirst: number | undefined;
+  let afterCount = 0;
+  for (let at = slotEnd; at < data.length; at++) {
+    if (data[at] === 0xff) continue;
+    afterFirst ??= at;
+    afterCount += 1;
+  }
+
   const image = data.slice(0, extent);
   const masked: ECMaskedByte[] = [];
   for (const [offset, value] of [...family.rewrittenBytes].sort((a, b) => a[0] - b[0])) {
     if (offset >= extent) continue;
+    // Another value than the EC writes there is the image's own.
+    if (family.rewrittenValues?.has(image[offset] as number) === false) continue;
     masked.push({ offset, actual: image[offset] as number, normalised: value });
     image[offset] = value;
   }
@@ -200,11 +292,16 @@ export function readECFirmware(
       rawSHA256: digestHex(data),
       sha256: digestHex(image),
       masked,
-      chipRead: firstWritten !== undefined,
+      // Past the image's last page the bytes are not known to be the EC's.
+      chipRead:
+        firstWritten !== undefined && firstWritten < (family.slotEnd ?? Number.POSITIVE_INFINITY),
       version: familyVersion(family, data),
       image,
       startup,
       ram,
+      pageCalls,
+      afterImage: afterFirst === undefined ? undefined : { first: afterFirst, count: afterCount },
+      buildRecord,
     },
   };
 }
@@ -226,7 +323,15 @@ export const ecFirmwareOf = (data: Uint8Array): ECFirmware | undefined => {
  * @upstream Packages/ECImage/Sources/ECImage/ECFirmware.swift#ECFirmware.moduleName
  */
 export function ecModuleName(firmware: ECFirmware): string {
-  const text = firmware.version ?? `EC-${firmware.sha256.slice(0, 8)}`;
+  const { version, buildRecord } = firmware;
+  const identity = firmware.sha256.slice(0, 8);
+  // A project's name is the same in all its versions: the identity tells them apart.
+  let text: string;
+  if (version !== undefined) {
+    text = firmware.family.textNamesProject === true ? `${version}-${identity}` : version;
+  } else {
+    text = `${buildRecord?.series === undefined ? "EC" : `ENE-${buildRecord.series}`}-${identity}`;
+  }
   const name = Array.from(text, (one) => (/^[A-Za-z0-9._-]$/.test(one) ? one : "-")).join("");
   return name === "" ? "EC" : name;
 }

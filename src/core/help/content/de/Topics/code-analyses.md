@@ -1,4 +1,4 @@
-@source-sha 59d4e31849fc99c23ed7cd7f0ec76420e94a6e96ec1921f4eb9ba0186c27475f
+@source-sha b8311ce97b8ebdf00f9b993ca40090c79fd35749e5cfd98899cff56c38e35049
 # Codeanalysen und der Analyseserver
 
 > Eine Codeanalyse ist das, was Ghidra in einem PEI- oder DXE-Modul oder in der Firmware eines EC-Controllers gefunden hat: seine Funktionen, Befehle und den dekompilierten C-Code sowie die Namen, die eine Durchsicht ihnen gegeben hat. Die Analysen liegen auf einem Analyseserver, mit dem sich jeder PC eines Netzwerks verbinden kann.
@@ -63,7 +63,7 @@ Jede Adresse, auf der der Server lauscht, verlangt ein Token, die Loopback-Adres
 
 Auf jedem PC unter **Einstellungen ▸ Codeanalyse**:
 
-1. Die Adresse in der Form `http://host:port` und das für diesen PC erstellte Token eingeben.
+1. Die Adresse in der Form `http://host:port` und das für diesen PC erstellte Token eingeben. Ein Name mit Punkt, etwa `server.example.com`, erfordert `https://`. Das Token gilt nur für diese Adresse: Nach einer Änderung der Adresse ist es erneut einzugeben.
 2. Auf **Verbinden** klicken.
 
 Solange ein Token gespeichert ist, steht anstelle des Tokenfelds **Auf diesem PC gespeichert**. **Token entfernen …** löscht das Token und trennt die Verbindung zum Server; die Adresse und die bereits auf diesen PC kopierten Analysen bleiben erhalten. Um ein Token zu ersetzen, wird es entfernt und das neue eingegeben.

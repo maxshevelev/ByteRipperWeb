@@ -141,7 +141,7 @@ describe("ghidra_create's image of a node", () => {
       schema: 1,
       dump: dumpHex,
       profile: "uefi",
-      walk: 1,
+      walk: 2,
       entries: [
         {
           module: SHA256Digest.of(teModule()).hex,

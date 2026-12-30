@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { KeptAgentTools } from "@/core/codeAnalysis/codeAnalysisLocation";
 import {
+  type CodeAnalysisChoice,
   type CodeAnalysisClock,
   CodeAnalysisLocation,
   type CodeAnalysisNetwork,
@@ -33,7 +34,9 @@ import { encodeUtf8 } from "@/core/text/utf";
  * for real.
  */
 
-const ADDRESS = "http://stub.invalid:8080";
+const ADDRESS = "http://stub:8080";
+const FOR_ANOTHER =
+  "The token on this PC was given for another address. Enter the token for this server.";
 
 function artifact(functions: number): Uint8Array {
   return sortedJSON({
@@ -111,14 +114,23 @@ class MemorySettings implements CodeAnalysisSettings {
   serverAddress(): string {
     return this.server;
   }
-  storeID(): string | undefined {
-    return this.store;
+  byteRipperStore: string | undefined;
+  storeID(choice: CodeAnalysisChoice): string | undefined {
+    return choice === "byteripper" ? this.byteRipperStore : this.store;
+  }
+  choice: CodeAnalysisChoice | undefined;
+  serverChoice(): CodeAnalysisChoice | undefined {
+    return this.choice;
+  }
+  setServerChoice(choice: CodeAnalysisChoice): void {
+    this.choice = choice;
   }
   setServerAddress(serverAddress: string): void {
     this.server = serverAddress;
   }
-  setStoreID(storeID: string): void {
-    this.store = storeID;
+  setStoreID(storeID: string, choice: CodeAnalysisChoice): void {
+    if (choice === "byteripper") this.byteRipperStore = storeID;
+    else this.store = storeID;
   }
   access: KeptAgentTools | undefined;
   agentTools(): KeptAgentTools | undefined {
@@ -540,7 +552,7 @@ describe("CodeAnalysisLocation", () => {
     location.close();
   });
 
-  // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testAWrongTokenSaysSoAndKeepsTryingWithoutTheLocalStore
+  // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testAWrongTokenSaysSoAndKeepsTrying
   // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testAWrongTokenStrikesTheCloudThrough
   it("says a wrong token is refused, and keeps trying", async () => {
     const { server, clock, location } = await setUp();
@@ -593,9 +605,9 @@ describe("CodeAnalysisLocation", () => {
   // the new token to the server of before
   it("sends a token only to the address it was kept with", async () => {
     const { server, settings, token, location } = await setUp();
-    settings.server = "http://old.invalid:8080";
-    token.kept = "old-token"; // as an earlier build kept it: alone, the server's of the settings
-    expect(await location.server()).toEqual({ url: "http://old.invalid:8080", token: "old-token" });
+    settings.server = "http://old:8080";
+    token.kept = "http://old:8080/\nold-token"; // as an earlier build kept it: the address as typed
+    expect(await location.server()).toEqual({ url: "http://old:8080", token: "old-token" });
 
     // The new token is kept with its address, and the process ends before the address is.
     const crash = new Error("the process ended");
@@ -604,7 +616,7 @@ describe("CodeAnalysisLocation", () => {
     };
     await expect(location.connect(ADDRESS, "new-token")).rejects.toBe(crash);
     expect(token.kept).toBe(`${ADDRESS}\nnew-token`);
-    expect(settings.server).toBe("http://old.invalid:8080");
+    expect(settings.server).toBe("http://old:8080");
 
     // After the restart: neither token goes to the old server, and nothing is asked of it.
     location.close();
@@ -622,12 +634,10 @@ describe("CodeAnalysisLocation", () => {
     // settings.
     expect(await after.hasToken()).toBe(true);
     await after.apply();
-    expect(after.state).toEqual({ kind: "local" });
+    expect(after.state).toEqual({ kind: "refused", reason: FOR_ANOTHER });
     expect(server.requests).toHaveLength(0);
     // Nor is the token kept for another server taken for the old one's when nothing is given.
-    await expect(after.connect("http://old.invalid:8080")).rejects.toThrow(
-      L("Enter the server's token.")
-    );
+    await expect(after.connect("http://old:8080")).rejects.toThrow(FOR_ANOTHER);
     expect(server.requests).toHaveLength(0);
     // Connect with nothing typed to the address it was given for uses the token kept for it.
     settings.setServerAddress = MemorySettings.prototype.setServerAddress;
@@ -640,21 +650,222 @@ describe("CodeAnalysisLocation", () => {
     after.close();
   });
 
-  // @web-only the token kept with its address (G151)
-  it("keeps the token it already has with an address the person changes to", async () => {
-    const { settings, token, location } = await setUp();
-    await location.connect("http://first.invalid:8080", "secret");
-    await location.connect(ADDRESS);
-    expect(token.kept).toBe(`${ADDRESS}\nsecret`);
-    expect(settings.server).toBe(ADDRESS);
-    // What is kept reads back as the two, and a token kept alone as the settings' server's.
+  // @web-only the reading of what is kept (G151)
+  it("reads back what it keeps, an earlier build's token alone too", () => {
     expect(CodeAnalysisLocation.keptPair(`${ADDRESS}\nsecret`)).toEqual({
       address: ADDRESS,
       token: "secret",
     });
     expect(CodeAnalysisLocation.keptPair(" secret ")).toEqual({ token: "secret" });
     expect(CodeAnalysisLocation.keptPair("secret\n")).toEqual({ token: "secret" });
+  });
+
+  // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheTokenGoesToItsOwnServerAlone
+  // @upstream-differs the tab's half is the tab's test
+  it("sends the kept token to its own server alone", async () => {
+    const { server, settings, location } = await setUp();
+    await location.connect(ADDRESS, "secret");
+    await until("the connection", connected(location));
+    await expect(location.connect("http://elsewhere:1", "")).rejects.toThrow(FOR_ANOTHER);
+    expect(settings.server).toBe(ADDRESS); // a refusal changes nothing
+    expect(location.state.kind).toBe("connected");
+    // The same server written another way is the same server.
+    await location.connect(`${ADDRESS.toUpperCase().replace("HTTP", "http")}/`);
+    expect((await location.server())?.token).toBe("secret");
+
+    // The address changed behind the app's back.
+    const asked = server.requests.length;
+    settings.server = "http://elsewhere:1";
+    await location.apply();
+    expect(await location.server()).toBeUndefined();
+    expect(location.state).toEqual({ kind: "refused", reason: FOR_ANOTHER });
+    expect(server.requests.slice(asked)).toHaveLength(0);
+    await location.connect("http://elsewhere:1", "its own");
+    await until("the other server", () => server.requests.length > asked);
+    for (const request of server.requests.slice(asked)) {
+      expect(request.headers.Authorization).toBe("Bearer its own");
+    }
     location.close();
+  });
+
+  // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testNoTokenGoesInTheClearToAPublicName
+  it("sends no token in the clear to a public name", async () => {
+    const { server, settings, token, location } = await setUp();
+    await location.connect(ADDRESS, "secret");
+    const kept = token.kept;
+    for (const name of ["http://example.invalid:8780", "http://bserver.local"]) {
+      await expect(location.connect(name, "another")).rejects.toThrow("https://");
+      expect(token.kept).toBe(kept);
+      expect(settings.server).toBe(ADDRESS);
+    }
+    const asked = server.requests.length;
+    token.kept = CodeAnalysisLocation.keptText("http://example.invalid", "secret");
+    settings.server = "http://example.invalid";
+    await location.apply();
+    expect(await location.server()).toBeUndefined();
+    expect(location.remote).toBeUndefined();
+    expect(location.state).toMatchObject({
+      kind: "refused",
+      reason: expect.stringContaining("https://"),
+    });
+    expect(server.requests.slice(asked)).toHaveLength(0);
+    location.close();
+  });
+
+  // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testAnEarlierBuildsTokenStaysConnected
+  // @upstream Packages/CodeAnalysis/Tests/CodeAnalysisTests/KeptServerTokenTests.swift#KeptServerTokenTests.testAnEarlierBuildsTokenTakesTheAddressItWasUsedWith
+  it("goes on with a token an earlier build kept without an address", async () => {
+    const { settings, token, location } = await setUp();
+    settings.server = ADDRESS;
+    token.kept = "secret";
+    await location.apply();
+    await until("the connection", connected(location));
+    expect(token.kept).toBe(`${ADDRESS}\nsecret`);
+    settings.server = "http://elsewhere:1";
+    await location.apply();
+    expect(token.kept).toBe(`${ADDRESS}\nsecret`); // only once
+    expect(location.state.kind).toBe("refused");
+    location.close();
+  });
+
+  describe("the ByteRipper server and the person's own", () => {
+    const BUILT_IN = "http://built-in:8080";
+
+    /** A build that comes with a server, on the files and settings of `set`. */
+    async function withByteRipper(server = BUILT_IN) {
+      const set = await setUp();
+      const byteRipperToken = new MemoryToken();
+      const location = new CodeAnalysisLocation({
+        settings: set.settings,
+        token: set.token,
+        byteRipper: { server, token: byteRipperToken },
+        files: set.files,
+        mirrorsRoot: "/mirrors",
+        transport: set.server.transport,
+        clock: set.clock,
+        network: set.network,
+      });
+      return { ...set, first: set.location, location, byteRipperToken };
+    }
+
+    // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testAnUpdateKeepsTheAddressAndTheToken
+    it("keeps an earlier build's address and token over an update", async () => {
+      const { first, location } = await withByteRipper();
+      await first.connect(ADDRESS, "secret");
+      first.close();
+      expect(location.choice).toBe("own");
+      expect((await location.server())?.url).toBe(ADDRESS);
+      await location.apply();
+      await until("the connection", connected(location));
+      expect(location.serverName).toBe(ADDRESS);
+      location.close();
+    });
+
+    // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testANewInstallationHasTheByteRipperServerAndDoesNotShowItsAddress
+    it("has the ByteRipper server chosen when new, asks it nothing, and never shows its address", async () => {
+      const { server, goDown, location } = await withByteRipper();
+      await location.apply();
+      expect(location.choice).toBe("byteripper");
+      expect(await location.server()).toBeUndefined();
+      expect(location.state).toEqual({ kind: "local" });
+      expect(server.requests).toHaveLength(0);
+      await location.connectToByteRipper("secret");
+      await until("the connection", connected(location));
+      expect(await location.hasByteRipperToken()).toBe(true);
+      expect(location.serverName).not.toContain("built-in");
+      goDown();
+      await location.apply();
+      await until("the failure", () => location.state.kind === "unreachable");
+      expect(JSON.stringify(location.state)).not.toContain("built-in");
+      location.close();
+    });
+
+    // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testEachServerKeepsItsOwnToken
+    it("keeps each server's own token", async () => {
+      const { first, server, location } = await withByteRipper();
+      await first.connect(ADDRESS, "secret");
+      first.close();
+      const asked = server.requests.length;
+      await location.choose("byteripper");
+      expect(location.choice).toBe("byteripper");
+      expect(await location.server()).toBeUndefined(); // the own server's token is not this one's
+      await expect(location.connectToByteRipper("")).rejects.toThrow(
+        L("Enter the server's token.")
+      );
+      await location.connectToByteRipper("the built-in's");
+      expect(await location.server()).toEqual({
+        url: BUILT_IN,
+        token: "the built-in's",
+        hidesAddress: true,
+      });
+      await location.choose("own");
+      expect(await location.server()).toEqual({ url: ADDRESS, token: "secret" });
+      await until("the connection", connected(location));
+      await location.choose("byteripper");
+      expect((await location.server())?.token).toBe("the built-in's");
+      await location.removeToken();
+      expect(await location.server()).toBeUndefined();
+      await location.choose("own");
+      expect((await location.server())?.token).toBe("secret");
+      for (const request of server.requests.slice(asked)) {
+        expect(request.headers.Authorization).toBe(
+          request.url.startsWith(BUILT_IN) ? "Bearer the built-in's" : "Bearer secret"
+        );
+      }
+      location.close();
+    });
+
+    // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testAByteRipperTokenWithoutItsAddressIsNotUsed
+    it("uses no ByteRipper token without its address", async () => {
+      const { byteRipperToken, location } = await withByteRipper();
+      byteRipperToken.kept = "secret";
+      await location.apply();
+      expect(await location.server()).toBeUndefined();
+      expect(await location.hasByteRipperToken()).toBe(false);
+      expect(byteRipperToken.kept).toBe("secret");
+      location.close();
+    });
+
+    // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheOtherServersCopyIsNotShown
+    it("does not show the other server's copy", async () => {
+      const { first, goDown, location } = await withByteRipper();
+      await first.connect(ADDRESS, "secret");
+      await until("the connection", connected(first));
+      first.close();
+      goDown();
+      await location.choose("byteripper");
+      expect(location.root).toBeUndefined();
+      await location.choose("own");
+      expect(location.root).toBeDefined();
+      // Nor where it has a token and has never answered.
+      await location.connectToByteRipper("the built-in's");
+      expect(location.root).toBeUndefined();
+      location.close();
+    });
+
+    it("tells a redirect of the ByteRipper server without asking for an address", async () => {
+      const moved = new RemoteStoreFailure({
+        kind: "refused",
+        status: 302,
+        message: "",
+        rights: [],
+      });
+      expect(CodeAnalysisLocation.stateFor(moved, "byteripper")).toEqual({
+        kind: "refused",
+        reason: L("The server redirects to another address, and the token is not sent there."),
+      });
+      expect(CodeAnalysisLocation.stateFor(moved)).toMatchObject({
+        reason: expect.stringContaining("Enter the server's own address."),
+      });
+    });
+
+    // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testWithoutAByteRipperServerThereIsNoChoice
+    it("has no choice in a build without one", async () => {
+      const { location, settings } = await setUp();
+      await location.choose("byteripper");
+      expect(location.choice).toBe("own");
+      expect(settings.choice).toBeUndefined();
+    });
   });
 
   // @web-only `apply` awaits the disk where upstream's does not: a choice made meanwhile wins

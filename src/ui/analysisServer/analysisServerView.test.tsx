@@ -34,6 +34,9 @@ const status = (state: CodeAnalysisStatus["state"], doubtful = false): CodeAnaly
 });
 const settings = {
   serverAddress: "http://stand-in:1",
+  choice: "own" as const,
+  offersByteRipper: false,
+  byteRipperTokenKept: false,
   tokenKept: true,
   tokenCanBeKept: true,
 };

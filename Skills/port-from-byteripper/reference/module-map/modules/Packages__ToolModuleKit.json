@@ -196,6 +196,7 @@
       "src/ui/toolPanel/ToolButtonRow.tsx",
       "src/ui/toolPanel/toolButtonWidths.ts"
     ],
-    "Sources/ToolModuleKit/ToolNoticeBanner.swift": "src/ui/toolPanel/ToolNoticeBanner.tsx"
+    "Sources/ToolModuleKit/ToolNoticeBanner.swift": "src/ui/toolPanel/ToolNoticeBanner.tsx",
+    "Sources/ToolModuleKit/DescriptionLanguage.swift": "src/ui/toolPanel/descriptionLanguage.ts"
   }
 }

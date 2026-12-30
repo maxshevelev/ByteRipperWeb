@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { catalogModuleState, openCatalogModule } from "@/core/codeAnalysis/catalogModuleOpening";
 import type { ContentStore } from "@/core/codeAnalysis/contentStore";
+import { DescriptionTexts } from "@/core/codeAnalysis/descriptionTexts";
 import type { AnalysisRecipe, ModuleIdentity } from "@/core/codeAnalysis/models";
 import { digestOf, memoryStore, sortedJSON, writeAnalysis } from "@/core/codeAnalysis/storeTesting";
 import { decodeUtf8, encodeUtf8 } from "@/core/text/utf";
@@ -134,7 +135,7 @@ describe("a module of the catalogue", () => {
     await publish(store, "# Older");
     expect(await catalogModuleState(store, MODULE.sha256, keeper(false))).toEqual({
       opens: "noBytes",
-      description: "# Newer",
+      description: DescriptionTexts.make("# Newer"),
     });
   });
 
@@ -142,9 +143,12 @@ describe("a module of the catalogue", () => {
     const store = await memoryStore();
     await publish(store, undefined);
     const read = () => catalogModuleState(store, MODULE.sha256, undefined);
-    expect((await read()).description).toBeUndefined();
+    expect((await read()).description?.english).toBeUndefined();
     await publish(store, "# Lost", { version: 5, at: "2026-02-01T00:00:00Z" });
     await store.files.remove(store.objectURL(digestOf("# Lost")));
-    expect(await read()).toEqual({ opens: "ready", description: undefined });
+    expect(await read()).toEqual({
+      opens: "ready",
+      description: DescriptionTexts.make(undefined),
+    });
   });
 });

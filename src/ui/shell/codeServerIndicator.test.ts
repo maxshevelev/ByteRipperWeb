@@ -19,6 +19,9 @@ function cloud(state: CodeAnalysisState, status: Partial<CodeAnalysisStatus> = {
     },
     settings: {
       serverAddress: ADDRESS,
+      choice: "own",
+      offersByteRipper: false,
+      byteRipperTokenKept: false,
       tokenKept: true,
       tokenCanBeKept: true,
     },

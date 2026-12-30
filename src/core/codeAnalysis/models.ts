@@ -312,6 +312,66 @@ export interface ECModuleFacts {
    * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/Models.swift#ECModuleFacts.ram
    */
   readonly ram?: ECModuleRAM | undefined;
+  /**
+   * What the creation of an image whose code selects its flash pages could and could not read of
+   * it (upstream's TOOL_CONTRACTS §18 W13). Addresses in the image. Undefined for every other
+   * image.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/Models.swift#ECModuleFacts.pages
+   */
+  readonly pages?: ECModulePages | undefined;
+}
+
+/**
+ * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/Models.swift#ECModuleFacts.Pages
+ * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/Models.swift#ECModuleFacts.Pages.init
+ */
+export interface ECModulePages {
+  /**
+   * The build record's date and series.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/Models.swift#ECModuleFacts.Pages.built
+   */
+  readonly built?: string | undefined;
+  /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/Models.swift#ECModuleFacts.Pages.series */
+  readonly series?: string | undefined;
+  /**
+   * The start of the run-time area where the code gives it.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/Models.swift#ECModuleFacts.Pages.runtimeArea
+   */
+  readonly runtimeArea?: number | undefined;
+  /**
+   * The places of interrupt vectors that hold no `LJMP`.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/Models.swift#ECModuleFacts.Pages.vectorsNotRead
+   */
+  readonly vectorsNotRead: readonly number[];
+  /**
+   * Table rows left as code; those of them past the module's end.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/Models.swift#ECModuleFacts.Pages.farCallsNotRead
+   */
+  readonly farCallsNotRead: readonly number[];
+  /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/Models.swift#ECModuleFacts.Pages.farCallsPastEnd */
+  readonly farCallsPastEnd: readonly number[];
+  /**
+   * Flows from the common pages straight into the window.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/Models.swift#ECModuleFacts.Pages.windowCalls
+   */
+  readonly windowCalls: readonly ECFlowInto[];
+}
+
+/**
+ * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/Models.swift#ECModuleFacts.Pages.FlowInto
+ * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/Models.swift#ECModuleFacts.Pages.FlowInto.init
+ */
+export interface ECFlowInto {
+  /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/Models.swift#ECModuleFacts.Pages.FlowInto.from */
+  readonly from: number;
+  /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/Models.swift#ECModuleFacts.Pages.FlowInto.to */
+  readonly to: number;
 }
 
 /** @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/Models.swift#ECModuleFacts */
@@ -356,6 +416,24 @@ export const ECModuleFacts = {
           doubt: r.decodeIfPresent("doubt", readString),
         };
       }),
+      pages: c.decodeIfPresent("pages", (item, at) => {
+        const p = Keyed.of(item, at);
+        return {
+          built: p.decodeIfPresent("built", readString),
+          series: p.decodeIfPresent("series", readString),
+          runtimeArea: p.decodeIfPresent("runtime_area", readInt),
+          vectorsNotRead: p.decode("vectors_not_read", readArray(readInt)),
+          farCallsNotRead: p.decode("far_calls_not_read", readArray(readInt)),
+          farCallsPastEnd: p.decode("far_calls_past_end", readArray(readInt)),
+          windowCalls: p.decode(
+            "window_calls",
+            readArray((flow, place) => {
+              const f = Keyed.of(flow, place);
+              return { from: f.decode("from", readInt), to: f.decode("to", readInt) };
+            })
+          ),
+        };
+      }),
     };
   }) as Read<ECModuleFacts>,
 
@@ -384,6 +462,18 @@ export const ECModuleFacts = {
               end: facts.ram.end,
               from: facts.ram.from,
               doubt: facts.ram.doubt,
+            },
+      pages:
+        facts.pages === undefined
+          ? undefined
+          : {
+              built: facts.pages.built,
+              series: facts.pages.series,
+              runtime_area: facts.pages.runtimeArea,
+              vectors_not_read: facts.pages.vectorsNotRead,
+              far_calls_not_read: facts.pages.farCallsNotRead,
+              far_calls_past_end: facts.pages.farCallsPastEnd,
+              window_calls: facts.pages.windowCalls.map((f) => ({ from: f.from, to: f.to })),
             },
     };
   },

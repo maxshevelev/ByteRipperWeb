@@ -1,7 +1,7 @@
 {
-  "about": "The stage-10 (G143) tools of upstream's golden tool list, ByteRipperTests/AgentToolList.json at 28f560a1, copied verbatim and in its order. The golden was last written at b363e4f7, before e45f0c84; the Ghidra tools' definitions changed after it (ff2051dd, 20207afe, b6b7037e, a8dd976b among them), so every entry not yet served is in `fromSource`: refreshed from the Swift source at 28f560a1 as each is ported, by hand as upstream edits its golden. Refreshed so far: the descriptions of ghidra_type_uses (1992c7cc), ghidra_unpublished (0d24f90e, P16), ghidra_type_definition (1992c7cc) and ghidra_types (ff2051dd), ghidra_publish (67fd57fa, ff2051dd, P16), ghidra_take (b6b7037e) and ghidra_done (0d24f90e, P16), ghidra_sibling_transfer (a8dd976b, ff2051dd) and ghidra_type (ff2051dd); ghidra_ec_reapply's from 1f12efd7, the commit after 28f560a1 (a shorter eflash_data block grows). The library tools, the issue tools and ghidra_guid_add are unchanged since b363e4f7. ghidra_type_propose's schema is 20207afe's (a description as one text or an object of type name to text); the other board, proposal and catalogue tools are unchanged since b363e4f7. Every tool is served now: `fromSource` is empty. ghidra_guid_add and ghidra_type_library are listed as writes, and the texts of ghidra_function_create, ghidra_ec_reapply and ghidra_type's `size` and `display` are 69dc0ad3's, after 28f560a1 (the golden file there is not rewritten). The app says \"PC\" where upstream says \"Mac\" (the owner's decision of 2026-12-18); agentToolList.test.ts's PC_FOR_MAC lists each place, and the copy here keeps upstream's words. ghidra_create is the app's by a node (`GhidraNodeOpen`, `AgentGhidraTools`, 10j-2), as upstream's app serves it. `notInGolden` are G143 tools the golden lacks. agentToolList.test.ts compares what the app serves with this. ghidra_ec_reapply's words on switches are 9c562c5b's. ghidra_publish's words on types_agreed are 7af3bfa1's. code_query's words on `address` are ccc249c1's. ghidra_ec_reapply's words on gp references are f2eaac86's. After 1d24671e: ghidra_functions' on stack variables (83ad6af3) and ghidra_publish's on before_type_steps (744f7433). ghidra_type_propose's, ghidra_take's and ghidra_done's on agreed proposals are 6400e27f's. Upstream wrote its golden anew at f2d03e2a, and every tool here is that golden's word for word.",
+  "about": "The stage-10 (G143) tools of upstream's golden tool list, ByteRipperTests/AgentToolList.json at 28f560a1, copied verbatim and in its order. The golden was last written at b363e4f7, before e45f0c84; the Ghidra tools' definitions changed after it (ff2051dd, 20207afe, b6b7037e, a8dd976b among them), so every entry not yet served is in `fromSource`: refreshed from the Swift source at 28f560a1 as each is ported, by hand as upstream edits its golden. Refreshed so far: the descriptions of ghidra_type_uses (1992c7cc), ghidra_unpublished (0d24f90e, P16), ghidra_type_definition (1992c7cc) and ghidra_types (ff2051dd), ghidra_publish (67fd57fa, ff2051dd, P16), ghidra_take (b6b7037e) and ghidra_done (0d24f90e, P16), ghidra_sibling_transfer (a8dd976b, ff2051dd) and ghidra_type (ff2051dd); ghidra_ec_reapply's from 1f12efd7, the commit after 28f560a1 (a shorter eflash_data block grows). The library tools, the issue tools and ghidra_guid_add are unchanged since b363e4f7. ghidra_type_propose's schema is 20207afe's (a description as one text or an object of type name to text); the other board, proposal and catalogue tools are unchanged since b363e4f7. Every tool is served now: `fromSource` is empty. ghidra_guid_add and ghidra_type_library are listed as writes, and the texts of ghidra_function_create, ghidra_ec_reapply and ghidra_type's `size` and `display` are 69dc0ad3's, after 28f560a1 (the golden file there is not rewritten). The app says \"PC\" where upstream says \"Mac\" (the owner's decision of 2026-12-18); agentToolList.test.ts's PC_FOR_MAC lists each place, and the copy here keeps upstream's words. ghidra_create is the app's by a node (`GhidraNodeOpen`, `AgentGhidraTools`, 10j-2), as upstream's app serves it. `notInGolden` are G143 tools the golden lacks. agentToolList.test.ts compares what the app serves with this. ghidra_ec_reapply's words on switches are 9c562c5b's. ghidra_publish's words on types_agreed are 7af3bfa1's. code_query's words on `address` are ccc249c1's. ghidra_ec_reapply's words on gp references are f2eaac86's. After 1d24671e: ghidra_functions' on stack variables (83ad6af3) and ghidra_publish's on before_type_steps (744f7433). ghidra_type_propose's, ghidra_take's and ghidra_done's on agreed proposals are 6400e27f's. Upstream wrote its golden anew at f2d03e2a, and every tool here is that golden's word for word. The four description_ tools and ghidra_describe's text are the golden's at 433e9958d.",
   "upstream": "28f560a1",
-  "goldenWrittenAt": "f2d03e2a",
+  "goldenWrittenAt": "433e9958d",
   "notInGolden": [],
   "fromSource": [],
   "tools": [
@@ -400,7 +400,7 @@
             "type": "string"
           },
           "node": {
-            "description": "The PE32 or TE image node, e.g. \"0.6.4.0.0.199.3\" — or a node holding an ITE EC firmware image, made a module of kind EC.",
+            "description": "The PE32 or TE image node, e.g. \"0.6.4.0.0.199.3\" — or a node holding an ITE or ENE EC firmware image, made a module of kind EC.",
             "type": "string"
           }
         },
@@ -1911,7 +1911,7 @@
         "openWorldHint": false,
         "readOnlyHint": false
       },
-      "description": "Writes the module's description — Markdown, what the module is for, how it works and how it is built — kept in the project and published with the review as an object of its own, which the app shows beside the code. With `section`, `text` replaces the body of that `## ` section only (added at the end if missing, or beside the section `before` or `after` names; either alone moves the section); without it, `text` is the whole description. Empty `text` is refused; `delete: true`, without `text`, removes the section named, or the whole description, and the answer says which in `removed`. With `section`, `old_text` and `new_text` change one string inside that section without sending the rest; refused unless `old_text` occurs there exactly once. Up to 256 KiB. The answer names the sections and the size, not the text: `ghidra_description` reads it. `origin` says whose code the module is — the category the app shows beside the module's name: `edk2` (the code matches EDK2), `edk2_modified` (an EDK2 base with the vendor's changes, its FILE_GUID kept or not), `amd` (AGESA), `intel` (FSP or reference code), `vendor` (the firmware vendor's or the board maker's own; `vendor` names it), `unknown`; `confidence` is `established` when the code was compared with the source or the origin is named in the module's own bytes, `inferred` otherwise, and `unknown` takes none. A FILE_GUID alone does not establish it. Given alone it changes nothing else; null removes it. It is published with the review, and agrees with the origin line in `What it is`. It is an article for a service technician who does not program: plain prose, every abbreviation expanded in parentheses at its first mention, routines by what they do rather than by address; no function inventories, decompiler artefacts, revision history or review status — the app and the store hold those. Its sections, in this order, headed exactly so: `# <ModuleName>` and a short summary; `## What it is` (two to four short bullets: the origin in one line, what is unusual, and one line `Reviewed in: <machine>, board <board>`; no flash addresses, no dump file); `## What it does`; `## Execution flow` (the main chains as short ordered walks; the events it registers for, when each fires, what it does; each chain and event links its main function or two, helpers left out); `## Interactions`; `## Inside the module`; `## Failures` (codes, messages, what the bench sees); `## Known problems` (with their practical effect); `## Terms` (only the narrow terms specific to this module that the article uses, in full: what each is, where it sits, why it matters here; common terms a technician knows, such as BIOS, USB, CMOS, UEFI, Variable, stay out). A section with nothing to say yet is left out. Only what the module's own bytes prove is stated as a fact; what depends on the firmware around it — a file present or absent, who calls it, NVRAM — is written as a condition. A link `[Name](0xADDRESS)` is optional outside `Execution flow`; a sentence must read without it. Say what is not proven. Markdown: headings, paragraphs, `-` and `1.` lists, tables, fenced code, `code`, **bold**, *italic*, links. Without `verbose`, the answer leaves out the module's identity (module, project, program, language, image base).",
+      "description": "Writes the module's description — Markdown, what the module is for, how it works and how it is built — kept in the project and published with the review as an object of its own, which the app shows beside the code. With `section`, `text` replaces the body of that `## ` section only (added at the end if missing, or beside the section `before` or `after` names; either alone moves the section); without it, `text` is the whole description. Empty `text` is refused; `delete: true`, without `text`, removes the section named, or the whole description, and the answer says which in `removed`. With `section`, `old_text` and `new_text` change one string inside that section without sending the rest; refused unless `old_text` occurs there exactly once. Up to 256 KiB. The answer names the sections and the size, not the text: `ghidra_description` reads it. `origin` says whose code the module is — the category the app shows beside the module's name: `edk2` (the code matches EDK2), `edk2_modified` (an EDK2 base with the vendor's changes, its FILE_GUID kept or not), `amd` (AGESA), `intel` (FSP or reference code), `vendor` (the firmware vendor's or the board maker's own; `vendor` names it), `unknown`; `confidence` is `established` when the code was compared with the source or the origin is named in the module's own bytes, `inferred` otherwise, and `unknown` takes none. A FILE_GUID alone does not establish it. Given alone it changes nothing else; null removes it. It is published with the review, and agrees with the origin line in `What it is`. It is an article for a service technician who does not program: plain prose, narrow abbreviations (a vendor's or this technology's own, and the firmware phases DXE, PEI, SMM) expanded in parentheses at their first mention, common ones (ADC, PWM, SMBus, GPIO, USB) left bare, routines by what they do rather than by address; no function inventories, decompiler artefacts, revision history or review status — the app and the store hold those. Its sections, in this order, headed exactly so: `# <ModuleName>` and a short summary; `## What it is` (two to four short bullets: the origin in one line, what is unusual about the module itself, not its behaviour, which goes to `What it does`, and one line `Reviewed in: <machine>, board <board>`; no flash addresses, no dump file); `## What it does`; `## Execution flow` (the main chains as short ordered walks; the events it registers for, when each fires, what it does; each chain and event links its main function or two, helpers left out); `## Interactions`; `## Inside the module`; `## Failures` (codes, messages, what the bench sees); `## Known problems` (with their practical effect); `## Terms` (only the narrow terms specific to this module that the article uses, in full: what each is, where it sits, why it matters here; common terms a technician knows, such as BIOS, USB, CMOS, UEFI, Variable, stay out). A section with nothing to say yet is left out. Only what the module's own bytes prove is stated as a fact; what depends on the firmware around it — a file present or absent, who calls it, NVRAM — is written as a condition. A link `[Name](0xADDRESS)` is optional outside `Execution flow`; a sentence must read without it. Say what is not proven. Markdown: headings, paragraphs, `-` and `1.` lists, tables, fenced code, `code`, **bold**, *italic*, links. Without `verbose`, the answer leaves out the module's identity (module, project, program, language, image base).",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -2037,7 +2037,7 @@
         "openWorldHint": false,
         "readOnlyHint": false
       },
-      "description": "EC only: adds to a module created before these were part of creation the flash references past the image extent, their FlashRef_ labels and plates, the eflash_data block over the flash data area, and refs_past_extent in the facts; makes a shorter eflash_data block grow to the last flash address the code uses (block: grown, was_end), counting only a reference from an instruction the program holds (references_undecoded lists the others: once that code is decoded, call this again); removes a FlashRef_ label, its reference and plate an earlier rule made from a value the code never uses as an address, unless a review renamed it; on a Ghidra with nds32-standby-1 also disassembles the code after each standby and gives the functions it cut their whole body (standby_* in the answer); brings the register labels and the plates of single-interrupt ISRs the EC pass placed to the register and IRQ maps as they are now (IT8227E names from the firmware, IT8320 names marked unverified): a label is the pass's while it is IMPORTED and carries a name the map gives or gave that address (its # replaced: lines), a plate or a register's comment while it is word for word one the pass wrote; a label, plate or comment a review changed is kept and listed in `kept` (registers_renamed, registers_added, register_notes_refreshed, isr_plates_refreshed count the rest); on an 8051 module (ite-8051) only reads every Keil switch: the table after each call of ?C?CCASE/?C?ICASE made data, its targets decoded and the call a switch in its function (keil_case_* in the answer); where gp has one value, moves the references the analysis made to the bare displacement of a gp-relative instruction, or of an access through a pointer an addi.gp made, to the address reached, and adds the missing ones (gp_references; what a review made or cannot be settled stays, gp_references_kept with why; gp_loops lists the accesses whose pointer steps in a loop); gives each switch that lacks cases of its table those cases, and lists them as `ghidra_function_create` does (`switches`, `switches_not_recovered`); touches nothing else; safe to repeat. Without `verbose`, the answer leaves out the module's identity (module, project, program, language, image base).",
+      "description": "EC only: adds to a module created before these were part of creation the flash references past the image extent, their FlashRef_ labels and plates, the eflash_data block over the flash data area, and refs_past_extent in the facts; makes a shorter eflash_data block grow to the last flash address the code uses (block: grown, was_end), counting only a reference from an instruction the program holds (references_undecoded lists the others: once that code is decoded, call this again); removes a FlashRef_ label, its reference and plate an earlier rule made from a value the code never uses as an address, unless a review renamed it; on a Ghidra with nds32-standby-1 also disassembles the code after each standby and gives the functions it cut their whole body (standby_* in the answer); brings the register labels and the plates of single-interrupt ISRs the EC pass placed to the register and IRQ maps as they are now (IT8227E names from the firmware, IT8320 names marked unverified): a label is the pass's while it is IMPORTED and carries a name the map gives or gave that address (its # replaced: lines), a plate or a register's comment while it is word for word one the pass wrote; a label, plate or comment a review changed is kept and listed in `kept` (registers_renamed, registers_added, register_notes_refreshed, isr_plates_refreshed count the rest); on an 8051 module (ite-8051, ene-8051) only reads every Keil switch: the table after each call of ?C?CCASE/?C?ICASE made data, its targets decoded and the call a switch in its function (keil_case_* in the answer); where gp has one value, moves the references the analysis made to the bare displacement of a gp-relative instruction, or of an access through a pointer an addi.gp made, to the address reached, and adds the missing ones (gp_references; what a review made or cannot be settled stays, gp_references_kept with why; gp_loops lists the accesses whose pointer steps in a loop); gives each switch that lacks cases of its table those cases, and lists them as `ghidra_function_create` does (`switches`, `switches_not_recovered`); touches nothing else; safe to repeat. Without `verbose`, the answer leaves out the module's identity (module, project, program, language, image base).",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -3039,6 +3039,222 @@
       },
       "name": "ghidra_ticket_close",
       "title": "Close a module's review"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Where the modules' descriptions stand in a `language`: for each published module with an English description its `state` — `missing` (readers get no translation), `confirmed`, or `stale` (they have one, and the English has changed since) — and its `draft`, `draft` or `returned` (sent back with a note), when there is one. `missing`, `outdated` and `extra` name the sections that keep the text in work from being the present English one's. `english_sections` marks a description whose headings are not the fixed ones: it cannot be translated until its review puts them right. `states` counts the modules the other filters leave; `without_description` those with no published description, which are not listed. A list comes in pages: pass `next` back as `after`. `store_unreadable` marks a module of which a file cannot be read, and names it. It writes nothing. Without `verbose`, the answer leaves out the module's identity (module, project, program, language, image base).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "description": "The `next` of the page before.",
+            "type": "string"
+          },
+          "draft": {
+            "description": "Only modules with this draft; `none`: with no draft.",
+            "enum": ["none", "draft", "returned"],
+            "type": "string"
+          },
+          "kind": {
+            "description": "Only modules of this kind, as `ghidra_modules` gives it: `EC`, for one.",
+            "type": "string"
+          },
+          "language": {
+            "description": "The language of the translation.",
+            "enum": ["ru"],
+            "type": "string"
+          },
+          "limit": {
+            "description": "How many in a page: 1 to 200, default 50.",
+            "type": "integer"
+          },
+          "module": {
+            "description": "The module: the SHA-256 of its bytes, as `ghidra_modules` lists it.",
+            "type": "string"
+          },
+          "state": {
+            "description": "Only modules in this state.",
+            "enum": ["missing", "confirmed", "stale"],
+            "type": "string"
+          },
+          "verbose": {
+            "description": "The answer in full, as the server holds it: the identity of the module on every answer, and what the compact answer leaves out.",
+            "type": "boolean"
+          }
+        },
+        "required": ["language"],
+        "type": "object"
+      },
+      "name": "description_translations",
+      "title": "List the translated module descriptions"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Reads a module's description in English and in a `language`, section by section: the draft when there is one, else the confirmed text; `place` asks for either. Each section has its `english`, the `source` digest a write of it names, the translated `text`, and `made_from`, the digest it was translated from: another than `source` means the English has changed. `changes: true` adds the English lines taken out (`- `) and put in (`+ `) since; null when the earlier text is no longer kept. `draft` and `confirmed` give each text's `text_digest`, which a write names as `base` and a confirm as `text`, with its writers, the notes it was `returned` with, and its `missing`, `outdated` and `extra` sections. `english_digest` is the whole English text's. A description too long for one answer comes without its texts and `truncated: true`: read it by `section`; a section too long comes in parts, `next` passed back as `after`. Without `verbose`, the answer leaves out the module's identity (module, project, program, language, image base).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "description": "With `section`: the `next` of the part before.",
+            "type": "string"
+          },
+          "changes": {
+            "description": "With what the English has changed since, for each outdated section.",
+            "type": "boolean"
+          },
+          "language": {
+            "description": "The language of the translation.",
+            "enum": ["ru"],
+            "type": "string"
+          },
+          "module": {
+            "description": "The module: the SHA-256 of its bytes, as `ghidra_modules` lists it.",
+            "type": "string"
+          },
+          "place": {
+            "description": "Which text to read.",
+            "enum": ["draft", "confirmed"],
+            "type": "string"
+          },
+          "section": {
+            "description": "One section: `summary` (the title line and what stands before the first heading) or an English `## ` heading.",
+            "type": "string"
+          },
+          "verbose": {
+            "description": "The answer in full, as the server holds it: the identity of the module on every answer, and what the compact answer leaves out.",
+            "type": "boolean"
+          }
+        },
+        "required": ["module", "language"],
+        "type": "object"
+      },
+      "name": "description_translation",
+      "title": "Read a translated module description"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "description": "Writes a `section` of a module's translated description, or with no `section` the whole text, its `## ` headings in English and in the English order. It goes into the draft, which no reader sees until another agent confirms it; the first write over a confirmed text starts a draft from it. `source` is the digest of the English it was made from: the section's `source`, or `english_digest` for the whole. `base` is the `text_digest` of the text you read — the draft's, or the confirmed one's when there is no draft — and is left out only when there is neither. Code spans, link targets, hexadecimal numbers, GUIDs, fenced blocks, tables' rows and columns and the `###` headings' number and level are the English ones, or the write is refused with each difference, as it is when only one of the two has a title line; `warnings` name a title in other words, decimal numbers, repeats and lengths that differ, and paragraphs left in English. When only the English moved and the translation holds, write the same text with the new `source`. `delete: true` takes the `section` out, or drops the whole draft with none named. No lease is needed, and no revision is made. A write already there answers `unchanged`. Without `verbose`, the answer leaves out the module's identity (module, project, program, language, image base).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "agent": {
+            "description": "Your own name as an agent, e.g. \"Review Manager\" or \"Verifier · devex-macbook\": several agents share one token, and the board tells them apart by it. Use the same name every time.",
+            "type": "string"
+          },
+          "base": {
+            "description": "The `text_digest` of the text you read.",
+            "type": "string"
+          },
+          "delete": {
+            "description": "Take the section out, or drop the draft.",
+            "type": "boolean"
+          },
+          "dry_run": {
+            "description": "Check only: nothing is written.",
+            "type": "boolean"
+          },
+          "language": {
+            "description": "The language of the translation.",
+            "enum": ["ru"],
+            "type": "string"
+          },
+          "module": {
+            "description": "The module: the SHA-256 of its bytes, as `ghidra_modules` lists it.",
+            "type": "string"
+          },
+          "section": {
+            "description": "One section: `summary` (the title line and what stands before the first heading) or an English `## ` heading.",
+            "type": "string"
+          },
+          "source": {
+            "description": "The digest of the English it was made from.",
+            "type": "string"
+          },
+          "text": {
+            "description": "The translated text; a section's without its heading.",
+            "type": "string"
+          },
+          "verbose": {
+            "description": "The answer in full, as the server holds it: the identity of the module on every answer, and what the compact answer leaves out.",
+            "type": "boolean"
+          }
+        },
+        "required": ["module", "language", "agent"],
+        "type": "object"
+      },
+      "name": "description_translate",
+      "title": "Write a translated module description"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "description": "Decides on a translated description. `confirm` gives the draft to the readers: name `text`, the draft's `text_digest`, and `english`, the `english_digest`, both as you read them. Every section has to be there and of the present English, and an agent that wrote any of it cannot confirm it. `return` sends the draft back with a `note` saying what is wrong. `withdraw` takes a confirmed text found wrong from the readers, who get the English at once: name its `text_digest` as `text`, and why in `note`; it becomes a returned draft, or its note joins the draft there is. Any agent may return or withdraw, its author too. Read both texts whole before you confirm: the mechanical check knows nothing of the language. The answer gives the state, the open `warnings` and the `notes` the draft had been returned with. Without `verbose`, the answer leaves out the module's identity (module, project, program, language, image base).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "description": "What is decided.",
+            "enum": ["confirm", "return", "withdraw"],
+            "type": "string"
+          },
+          "agent": {
+            "description": "Your own name as an agent, e.g. \"Review Manager\" or \"Verifier · devex-macbook\": several agents share one token, and the board tells them apart by it. Use the same name every time.",
+            "type": "string"
+          },
+          "dry_run": {
+            "description": "Check only: nothing is written.",
+            "type": "boolean"
+          },
+          "english": {
+            "description": "For `confirm`: the `english_digest` you read.",
+            "type": "string"
+          },
+          "language": {
+            "description": "The language of the translation.",
+            "enum": ["ru"],
+            "type": "string"
+          },
+          "module": {
+            "description": "The module: the SHA-256 of its bytes, as `ghidra_modules` lists it.",
+            "type": "string"
+          },
+          "note": {
+            "description": "For `return` and `withdraw`: what is wrong, 1 to 2,000 characters.",
+            "type": "string"
+          },
+          "text": {
+            "description": "The `text_digest` of the text you read.",
+            "type": "string"
+          },
+          "verbose": {
+            "description": "The answer in full, as the server holds it: the identity of the module on every answer, and what the compact answer leaves out.",
+            "type": "boolean"
+          }
+        },
+        "required": ["module", "language", "agent", "action", "text"],
+        "type": "object"
+      },
+      "name": "description_translation_confirm",
+      "title": "Confirm, return or withdraw a translation"
     },
     {
       "annotations": {

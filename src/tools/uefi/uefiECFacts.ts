@@ -30,10 +30,15 @@ const byteHex = (value: number): string => `0x${value.toString(16).toUpperCase()
 export function uefiECFacts(firmware: ECFirmware, language: AppLanguage): UEFIECFact[] {
   const rows: UEFIECFact[] = [];
   rows.push({ label: LIn("Family", language), value: firmware.family.title });
-  rows.push({
-    label: LIn("ITE signature", language),
-    value: firmware.version ?? LIn("Not stated", language),
-  });
+  const notStated = LIn("Not stated", language);
+  const build = firmware.buildRecord;
+  if (build !== undefined) {
+    rows.push({ label: LIn("Name", language), value: firmware.version ?? notStated });
+    rows.push({ label: LIn("Chip series", language), value: build.series ?? notStated });
+    rows.push({ label: LIn("Build date", language), value: build.date });
+  } else {
+    rows.push({ label: LIn("ITE signature", language), value: firmware.version ?? notStated });
+  }
   const source =
     firmware.extentSource === "crt0"
       ? LIn("from the start-up code", language)

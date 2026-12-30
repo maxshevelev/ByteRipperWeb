@@ -55,6 +55,7 @@ contextBridge.exposeInMainWorld("byteripperDesktop", {
     onSettings: (callback) => listen("codeAnalysis:settings", callback),
     onChanged: (callback) => listen("codeAnalysis:changed", callback),
     onCatalogue: (callback) => listen("codeAnalysis:catalogue", () => callback()),
+    onTranslations: (callback) => listen("codeAnalysis:translations", () => callback()),
   },
   // The full path of a file the person opened — through the picker, the file input or a drop —
   // which a page is never told; and that file read again by it.

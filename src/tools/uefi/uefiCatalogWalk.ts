@@ -37,11 +37,11 @@ export interface UEFICatalogWalkResult {
 export const UEFICatalogWalk = {
   /**
    * Raised when what the walk finds changes: compositions are compared only at one walk version
-   * (CATALOG "Composition").
+   * (CATALOG "Composition"). 2: an ENE image is found (upstream's TOOL_CONTRACTS §18 W13).
    *
    * @upstream Modules/UEFITool/Sources/UEFITool/UEFICatalogWalk.swift#UEFICatalogWalk.version
    */
-  version: 1,
+  version: 2,
 
   /** @upstream Modules/UEFITool/Sources/UEFITool/UEFICatalogWalk.swift#UEFICatalogWalk.walk */
   walk(

@@ -13,6 +13,7 @@ import {
 } from "@/core/codeAnalysis/remoteStore";
 import { lastPathComponent, type StoreFiles } from "@/core/codeAnalysis/storeFiles";
 import { StoreMirror } from "@/core/codeAnalysis/storeMirror";
+import { serverAddressOf, TokenTransport } from "@/core/codeAnalysis/tokenTransport";
 import { L } from "@/core/localization/localization";
 
 /**
@@ -39,20 +40,45 @@ export type CodeAnalysisState =
   | { readonly kind: "unreachable"; readonly reason: string };
 
 /**
+ * Which server this machine reads: the one ByteRipper comes with, or one of the person's own.
+ *
+ * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.Choice
+ */
+export type CodeAnalysisChoice = "byteripper" | "own";
+
+/**
+ * The server ByteRipper comes with. The address goes in here once the public entrance's checks have
+ * ended (upstream's `Design/SERVER_ACCOUNTS.md` §9). A token is bound to the address it was entered
+ * for, so another address here asks everybody for a token anew.
+ *
+ * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.builtInServer
+ */
+export const BUILT_IN_SERVER: string | undefined = undefined;
+
+/**
  * The server's address and the store last copied, as the shell keeps them in its settings.
  *
  * @web-only upstream reads and writes `AppDefaults` under the keys `CodeAnalysisServer` and
  * `CodeAnalysisServerStore`; the shell's settings are its own, so they are injected
  */
 export interface CodeAnalysisSettings {
-  /** The server, `http://host:port`, as the person typed it; empty when none. */
+  /** The person's own server, `http://host:port`, as they typed it; empty when none. */
   serverAddress(): string;
-  /** The served store this machine last copied; undefined before the first connection. */
-  storeID(): string | undefined;
+  /**
+   * The store this machine last copied of the server `choice` names; undefined before the first
+   * connection to it. Another server's copy is not shown as this one's.
+   *
+   * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.storeKey
+   */
+  storeID(choice: CodeAnalysisChoice): string | undefined;
+  /** The person's choice of the server; undefined before one is made. */
+  serverChoice(): CodeAnalysisChoice | undefined;
+  /** Keeps that choice. */
+  setServerChoice(choice: CodeAnalysisChoice): void;
   /** Keeps the server's address. */
   setServerAddress(serverAddress: string): void;
-  /** Keeps the served store just connected to. */
-  setStoreID(storeID: string): void;
+  /** Keeps the served store just connected to, of the server `choice` names. */
+  setStoreID(storeID: string, choice: CodeAnalysisChoice): void;
   /** The server's last word on what an agent may be given; undefined when none is kept. */
   agentTools(): KeptAgentTools | undefined;
   /** Keeps that word, or with undefined forgets it. */
@@ -114,6 +140,9 @@ export interface CodeAnalysisNetwork {
 /** What the first half of `apply` read: the choice it made, and the pair it read as one. */
 interface Applying {
   readonly generation: number;
+  readonly choice: CodeAnalysisChoice;
+  /** Why the token kept is not sent, when one is kept and is not. */
+  readonly withheld: (() => string) | undefined;
   readonly lastStore: string | undefined;
   readonly server: { readonly url: string; readonly token: string } | undefined;
 }
@@ -144,6 +173,12 @@ export interface CodeAnalysisLocationListener {
    * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.catalogueMayHaveChanged
    */
   readonly catalogueMayHaveChanged?: () => void;
+  /**
+   * The feed told of the descriptions' translations, or all was copied again.
+   *
+   * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.translationsMayHaveChanged
+   */
+  readonly translationsMayHaveChanged?: () => void;
   /**
    * The server or its token is about to change — another address, a new token, the token removed —
    * before anything is changed: what still waits on the pair of before ends now.
@@ -179,6 +214,18 @@ export interface CodeAnalysisLocationOptions {
    * @upstream-differs a store the shell keeps the token in, not a file
    */
   readonly token: CodeAnalysisTokenStore;
+  /**
+   * The server ByteRipper comes with, and where its token is kept, beside the other: each choice
+   * keeps its own, so going from one to the other and back asks for none again. Left out in a
+   * build that has none, and only an address of the person's own is offered then. The address is
+   * shown nowhere: the server goes by its name (`serverName`).
+   *
+   * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.byteRipperServer
+   * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.byteRipperTokenFile
+   */
+  readonly byteRipper?:
+    | { readonly server: string; readonly token: CodeAnalysisTokenStore }
+    | undefined;
   /** The disk the mirrors are kept on. */
   readonly files: StoreFiles;
   /** @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.mirrorsRoot */
@@ -195,6 +242,28 @@ export interface CodeAnalysisLocationOptions {
    */
   readonly log?: ((text: string) => void) | undefined;
 }
+
+/** A token, and the address it was given for: none where an earlier build kept it alone. */
+interface KeptToken {
+  readonly address?: string;
+  readonly token: string;
+}
+
+const refusal = (text: string): RemoteStoreFailure =>
+  new RemoteStoreFailure({ kind: "unexpected", text });
+
+/** @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.tokenInTheClear */
+const tokenInTheClear = (): string =>
+  L(
+    "Over http:// the token is sent only to a local network's address, to a Tailscale address (100.x.y.z) or to a short name such as bserver, not to a name with a dot. Enter the address with https://, the short name or the IP address, and the token again."
+  );
+
+/**
+ * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.tokenIsForAnother
+ * @upstream-differs "this PC" for "this Mac" (the owner's decision, 2026-12-18)
+ */
+const tokenIsForAnother = (): string =>
+  L("The token on this PC was given for another address. Enter the token for this server.");
 
 /** A signal the location aborts: what cancels one of its loops and every call it is making. */
 class Cancellation implements StoreSignal {
@@ -308,6 +377,7 @@ const FEED_WAIT = 25;
 export class CodeAnalysisLocation {
   private readonly settings: CodeAnalysisSettings;
   private readonly token: CodeAnalysisTokenStore;
+  private readonly byteRipper: CodeAnalysisLocationOptions["byteRipper"];
   private readonly files: WatchedFiles;
   /** @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.mirrorsRoot */
   readonly mirrorsRoot: string;
@@ -325,6 +395,8 @@ export class CodeAnalysisLocation {
   private currentRemote: RemoteStore | undefined;
   private currentMirror: StoreMirror | undefined;
   private following: Cancellation | undefined;
+  /** The choice whose server is followed. */
+  private followingChoice: CodeAnalysisChoice = "own";
   private listening: Cancellation | undefined;
   private heartbeatWatch = new HeartbeatWatch();
   private stopHeartbeatTimer: (() => void) | undefined;
@@ -350,6 +422,7 @@ export class CodeAnalysisLocation {
   constructor(options: CodeAnalysisLocationOptions) {
     this.settings = options.settings;
     this.token = options.token;
+    this.byteRipper = options.byteRipper;
     this.mirrorsRoot = options.mirrorsRoot;
     this.files = new WatchedFiles(options.files, options.mirrorsRoot);
     this.transport = options.transport;
@@ -357,10 +430,7 @@ export class CodeAnalysisLocation {
     this.network = options.network;
     this.log = options.log;
     // Until `apply` has read the token: with a server named, not that none is.
-    this.currentAccess =
-      CodeAnalysisLocation.serverURL(this.settings.serverAddress()) === undefined
-        ? { kind: "local" }
-        : { kind: "unknown" };
+    this.currentAccess = this.chosenURL === undefined ? { kind: "local" } : { kind: "unknown" };
   }
 
   /**
@@ -498,14 +568,61 @@ export class CodeAnalysisLocation {
     this.tell((listener) => listener.storeChanged?.(modules));
   }
 
+  /** Whether this build comes with a server, and the choice is offered. */
+  get offersByteRipper(): boolean {
+    return this.byteRipper !== undefined;
+  }
+
   /**
-   * The server this machine connects to and its token; undefined without either.
+   * The person's choice. Before one is made, an address in the settings, one an earlier build kept
+   * above all, stays the server; without one it is the ByteRipper server.
+   *
+   * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.choice
+   */
+  get choice(): CodeAnalysisChoice {
+    if (this.byteRipper === undefined) return "own";
+    return this.settings.serverChoice() ?? (this.serverAddress === "" ? "byteripper" : "own");
+  }
+
+  /** @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.chosenURL */
+  private get chosenURL(): string | undefined {
+    return this.choice === "byteripper"
+      ? this.byteRipper?.server
+      : CodeAnalysisLocation.serverURL(this.serverAddress);
+  }
+
+  /**
+   * What the app calls the server: a person's own by its address.
+   *
+   * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.serverName
+   */
+  get serverName(): string {
+    return this.choice === "byteripper" ? L("ByteRipper server") : this.serverAddress;
+  }
+
+  /** @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.kept */
+  private kept(choice: CodeAnalysisChoice): CodeAnalysisTokenStore {
+    return choice === "byteripper" && this.byteRipper !== undefined
+      ? this.byteRipper.token
+      : this.token;
+  }
+
+  /**
+   * The server this machine connects to and its token; undefined without either, where the token
+   * was given for another server, and where it would travel in the clear (`TokenTransport`).
    *
    * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.server
    * @upstream-differs asynchronous, the token being read through a promise
    */
-  async server(): Promise<{ readonly url: string; readonly token: string } | undefined> {
-    return this.serially(() => this.currentServer());
+  async server(): Promise<
+    { readonly url: string; readonly token: string; readonly hidesAddress?: boolean } | undefined
+  > {
+    return this.serially(async () => {
+      const server = await this.currentServer();
+      return server !== undefined && this.choice === "byteripper"
+        ? { ...server, hidesAddress: true }
+        : server;
+    });
   }
 
   /**
@@ -523,14 +640,16 @@ export class CodeAnalysisLocation {
   private async currentServer(): Promise<
     { readonly url: string; readonly token: string } | undefined
   > {
-    const url = CodeAnalysisLocation.serverURL(this.serverAddress);
-    if (url === undefined) return undefined;
-    const token = await this.readToken().catch(() => undefined);
-    return token === undefined || token === "" ? undefined : { url, token };
+    const url = this.chosenURL;
+    if (url === undefined || !TokenTransport.allows(url)) return undefined;
+    const pair = await this.keptToken(this.choice);
+    return pair === undefined || !CodeAnalysisLocation.isFor(pair, url)
+      ? undefined
+      : { url, token: pair.token };
   }
 
   /**
-   * The server, `http://host:port`, as the person typed it.
+   * The person's own server, `http://host:port`, as they typed it.
    *
    * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.serverAddress
    */
@@ -600,14 +719,26 @@ export class CodeAnalysisLocation {
     this.stopWatchingTheConnection();
     this.currentRemote = undefined;
     this.currentMirror = undefined;
-    const lastStore = this.settings.storeID();
+    const choice = this.choice;
+    const lastStore = this.settings.storeID(choice);
+    const url = this.chosenURL;
+    // A token an earlier build kept has no address yet: it has been used with this one. The
+    // ByteRipper server's always has one, and without it is entered anew.
+    if (choice === "own" && url !== undefined) await this.adopt(url).catch(() => undefined);
     const server = await this.currentServer();
+    const withheld =
+      server !== undefined || url === undefined || (await this.keptToken(choice)) === undefined
+        ? undefined
+        : TokenTransport.allows(url)
+          ? tokenIsForAnother
+          : tokenInTheClear;
     if (generation === this.generation) this.restoreAccess(server);
-    return { generation, lastStore, server };
+    return { generation, choice, lastStore, server, withheld };
   }
 
   /** The second half of `apply`. */
-  private async applied({ generation, lastStore, server }: Applying): Promise<void> {
+  private async applied(applying: Applying): Promise<void> {
+    const { generation, choice, lastStore, server, withheld } = applying;
     if (generation !== this.generation) return;
     if (server === undefined) {
       const copy =
@@ -618,10 +749,11 @@ export class CodeAnalysisLocation {
       if (generation !== this.generation) return;
       if (copy !== undefined) StoreMirror.readAsCopy(copy);
       this.setRoot(copy);
-      this.setState({ kind: "local" });
+      if (withheld === undefined) this.setState({ kind: "local" });
+      else this.setReasoned("refused", withheld);
       return;
     }
-    const remote = new RemoteStore(server.url, server.token, this.transport);
+    const remote = new RemoteStore(server.url, server.token, this.transport, this.serverName);
     const mirror = new StoreMirror(remote, this.files, this.mirrorsRoot, (word) =>
       this.told(word, generation, server)
     );
@@ -630,14 +762,16 @@ export class CodeAnalysisLocation {
     this.setState({ kind: "connecting" });
     // The mirror of the store this machine last copied is read at once, so the badges do not wait
     // on the network — or on a server that is off. It is registered first: a panel restored at
-    // launch reads it before the connection, and must find a mirror.
-    if (lastStore !== undefined) {
-      try {
-        this.setRoot(mirror.register(lastStore));
-      } catch {
-        // A stored name that is not a store's: nothing to read until the server names one.
-      }
+    // launch reads it before the connection, and must find a mirror. With none copied yet nothing is
+    // read, not the copy of the server used before: that one would go on asking that server.
+    let root: string | undefined;
+    try {
+      root = lastStore === undefined ? undefined : mirror.register(lastStore);
+    } catch {
+      // A stored name that is not a store's: nothing to read until the server names one.
     }
+    this.setRoot(root);
+    this.followingChoice = choice;
     this.startFollowing(mirror);
     this.watchTheConnection(remote);
   }
@@ -659,7 +793,7 @@ export class CodeAnalysisLocation {
   private startFollowing(mirror: StoreMirror): void {
     const signal = new Cancellation();
     this.following = signal;
-    void this.follow(mirror, signal);
+    void this.follow(mirror, signal, this.followingChoice);
   }
 
   /** @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.watchTheConnection */
@@ -804,54 +938,83 @@ export class CodeAnalysisLocation {
   }
 
   /**
-   * Connects to `server` with `token`, or with the one already kept. The address and the token
-   * change as one, after every call that waits on the pair of before was told
+   * Reads the other server, with the token kept for it. With none, only what this machine has
+   * copied from it is shown, and it is not asked.
+   *
+   * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.choose
+   */
+  async choose(choice: CodeAnalysisChoice): Promise<void> {
+    const applying = await this.serially(async () => {
+      if (this.byteRipper === undefined || choice === this.choice) return undefined;
+      this.tell((listener) => listener.serverChanging?.());
+      this.settings.setServerChoice(choice);
+      return this.applying();
+    });
+    if (applying !== undefined) await this.applied(applying);
+  }
+
+  /**
+   * Connects to the ByteRipper server with `token`, or with the one kept.
+   *
+   * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.connectToByteRipper
+   */
+  async connectToByteRipper(token?: string): Promise<void> {
+    const server = this.byteRipper?.server;
+    if (server !== undefined) await this.connectTo("byteripper", server, token);
+  }
+
+  /**
+   * Connects to the person's own `server` with `token`, or with the one already kept for it. The
+   * address and the token change as one, after every call that waits on the pair of before was told
    * (`serverChanging`); an address or a token refused changes nothing.
    *
    * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.connect
    * @upstream-differs refuses an address that holds a user and a password, or a port that is no
    * number, which the platform's `fetch` refuses to send to, and a token a request's header cannot
-   * carry; the change is one step of the changes of the server (`serially`)
+   * carry; the change is one step of the changes of the server (`serially`); a token that could not
+   * be kept leaves the earlier one, the file being replaced whole
    */
   async connect(server: string, token?: string): Promise<void> {
+    if (
+      CodeAnalysisLocation.serverURL(server) === undefined ||
+      !CodeAnalysisLocation.isSendableAddress(server)
+    ) {
+      throw refusal(L("The server's address is not of the form http://host:port."));
+    }
+    await this.connectTo("own", trimWhitespace(server), token);
+  }
+
+  private async connectTo(
+    choice: CodeAnalysisChoice,
+    url: string,
+    token: string | undefined
+  ): Promise<void> {
     const applying = await this.serially(async () => {
-      if (
-        CodeAnalysisLocation.serverURL(server) === undefined ||
-        !CodeAnalysisLocation.isSendableAddress(server)
-      ) {
-        throw new RemoteStoreFailure({
-          kind: "unexpected",
-          text: L("The server's address is not of the form http://host:port."),
-        });
-      }
+      if (!TokenTransport.allows(url)) throw refusal(tokenInTheClear());
       const given = token === undefined || token.trim() === "" ? undefined : token.trim();
       if (given !== undefined && !CodeAnalysisLocation.isSendableToken(given)) {
-        throw new RemoteStoreFailure({
-          kind: "unexpected",
-          text: L("The token holds characters a request cannot carry."),
-        });
+        throw refusal(L("The token holds characters a request cannot carry."));
       }
-      const address = trimWhitespace(server);
-      // The token the settings' server has — or, none, the one kept for the address typed: what a
-      // crash between the two writes left kept is the token of the server it was given for.
-      const kept =
-        (await this.readToken().catch(() => undefined)) ??
-        (await this.readToken(address).catch(() => undefined));
-      if (given === undefined && (kept === undefined || kept === "")) {
-        throw new RemoteStoreFailure({ kind: "unexpected", text: L("Enter the server's token.") });
+      const kept = await this.keptToken(choice);
+      if (given === undefined) {
+        if (kept === undefined) throw refusal(L("Enter the server's token."));
+        if (!CodeAnalysisLocation.isFor(kept, url)) throw refusal(tokenIsForAnother());
       }
-      if (address !== this.serverAddress || (given !== undefined && given !== kept)) {
+      if (
+        choice !== this.choice ||
+        (choice === "own" && url !== this.serverAddress) ||
+        (given !== undefined && given !== kept?.token)
+      ) {
         this.tell((listener) => listener.serverChanging?.());
       }
-      // The token is kept with the address it is now for, before the address: a crash between
-      // the two leaves a token no longer the server's of the settings, which is then sent nowhere.
-      const keeping = given ?? kept;
-      if (keeping !== undefined) await this.writeToken(keeping, address);
-      const sent = await this.readToken(address).catch(() => undefined);
-      if (sent === undefined || sent === "") {
-        throw new RemoteStoreFailure({ kind: "unexpected", text: L("Enter the server's token.") });
+      // The token is kept with its address before the address: a crash between the two leaves a
+      // token no longer the server's of the settings, which is then sent nowhere.
+      if (given !== undefined) await this.writeToken(given, url, choice);
+      if ((await this.keptToken(choice)) === undefined) {
+        throw refusal(L("Enter the server's token."));
       }
-      this.settings.setServerAddress(address);
+      if (choice === "own") this.settings.setServerAddress(url);
+      if (this.byteRipper !== undefined) this.settings.setServerChoice(choice);
       return this.applying();
     });
     await this.applied(applying);
@@ -912,18 +1075,23 @@ export class CodeAnalysisLocation {
    * @upstream-differs also tells the listeners what the mirror's copy changed, which upstream's
    * folder watch finds by itself; a failure that is not the server's goes whole to the log
    */
-  private async follow(mirror: StoreMirror, signal: Cancellation): Promise<void> {
+  private async follow(
+    mirror: StoreMirror,
+    signal: Cancellation,
+    choice: CodeAnalysisChoice
+  ): Promise<void> {
     let pause = 2;
     while (!signal.aborted) {
       try {
         const store = await mirror.connect(signal);
         if (signal.aborted) return;
         const storeID = lastPathComponent(store.root);
-        this.settings.setStoreID(storeID);
+        this.settings.setStoreID(storeID, choice);
         this.setRoot(store.root);
         this.heartbeatWatch.connected(this.clock.now());
         this.setState({ kind: "connected", store: storeID });
         this.storeChanged(undefined);
+        this.tell((listener) => listener.translationsMayHaveChanged?.());
         await mirror.collectGarbage().catch((error: unknown) => {
           this.log?.(`collecting the mirror's garbage failed: ${errorText(error)}`);
         });
@@ -935,6 +1103,9 @@ export class CodeAnalysisLocation {
           if (modules.length > 0) this.storeChanged(modules);
           // The feed started over, or brought a registry: the copy changed, and no list says what.
           else if (this.files.changes !== before) this.storeChanged(undefined);
+          if (mirror.translationsMayHaveChanged) {
+            this.tell((listener) => listener.translationsMayHaveChanged?.());
+          }
           if (mirror.catalogueMayHaveChanged) {
             this.tell((listener) => listener.catalogueMayHaveChanged?.());
           }
@@ -951,10 +1122,12 @@ export class CodeAnalysisLocation {
           this.settings.setAgentTools(undefined);
           this.setAccess({ kind: "told", tools: "none" });
         }
-        const state = CodeAnalysisLocation.stateFor(error);
-        if (state.kind === "refused" || state.kind === "unreachable") {
-          this.setReasoned(state.kind, () => CodeAnalysisLocation.describe(error));
-        } else this.setState(state);
+        const reason = (): string => {
+          const state = CodeAnalysisLocation.stateFor(error, choice);
+          return state.kind === "refused" || state.kind === "unreachable" ? state.reason : "";
+        };
+        const { kind } = CodeAnalysisLocation.stateFor(error, choice);
+        if (kind === "refused" || kind === "unreachable") this.setReasoned(kind, reason);
         await this.sleep(pause, signal);
         pause = Math.min(pause * 2, 60);
       }
@@ -966,11 +1139,8 @@ export class CodeAnalysisLocation {
    * out of reach, and a 403 names the right the token lacks.
    *
    * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.state
-   * @upstream-differs a redirect to another origin is a refusal too: the server answered, and
-   * not as the server named in Settings — `follow` asks it again after its pause, as after any
-   * refusal
    */
-  static stateFor(error: unknown): CodeAnalysisState {
+  static stateFor(error: unknown, choice: CodeAnalysisChoice = "own"): CodeAnalysisState {
     if (
       error instanceof RemoteStoreFailure &&
       error.reason.kind === "refused" &&
@@ -978,6 +1148,13 @@ export class CodeAnalysisLocation {
         error.reason.status === 403 ||
         isRedirect(error.reason.status))
     ) {
+      // The person can enter the right address only for a server of their own.
+      if (choice === "byteripper" && isRedirect(error.reason.status)) {
+        return {
+          kind: "refused",
+          reason: L("The server redirects to another address, and the token is not sent there."),
+        };
+      }
       return { kind: "refused", reason: CodeAnalysisLocation.describe(error) };
     }
     return { kind: "unreachable", reason: CodeAnalysisLocation.describe(error) };
@@ -1043,8 +1220,7 @@ export class CodeAnalysisLocation {
    * be read (`storeUnreadable`), which upstream describes in the error's own words, is said in
    * general words: those words name the mirror's folder, and every page is told the reason. The
    * whole text goes to the log. The store's other refusals (a name it will not use, a damaged
-   * object) name no file and are told as they are; a redirect to another origin is told with
-   * where it points (`REDIRECTED`)
+   * object) name no file and are told as they are
    */
   static describe(error: unknown): string {
     if (
@@ -1063,14 +1239,9 @@ export class CodeAnalysisLocation {
       case "refused":
         if (reason.status === 401) return L("The server does not accept the token.");
         if (isRedirect(reason.status)) {
-          return reason.redirect === undefined
-            ? L(
-                "The analysis server redirects this call to another address: if that address is your server's, enter it in Settings ▸ Code Analysis."
-              )
-            : L(
-                "The analysis server redirects this call to another address: if that address is your server's, enter it in Settings ▸ Code Analysis. It points to %1$@.",
-                reason.redirect
-              );
+          return L(
+            "The server redirects to another address, and the token is not sent there. Enter the server's own address."
+          );
         }
         if (reason.status === 403 && reason.rights.length === 1) {
           return L("The token lacks the %1$@ right.", reason.rights[0] ?? "");
@@ -1121,18 +1292,37 @@ export class CodeAnalysisLocation {
   }
 
   /**
-   * Whether this machine keeps a token — for whichever address: what **Remove Token…** removes.
-   * The one sent is the token kept for the settings' server (`readToken`).
+   * Whether this machine keeps a token for the server chosen — for whichever address: what
+   * **Remove Token…** removes. The one sent is for the server's own (`isFor`).
    *
    * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.hasToken
    * @upstream-differs asynchronous, the token being read through a promise
    */
-  async hasToken(): Promise<boolean> {
-    const text = await this.token.read().catch(() => undefined);
-    if (text === undefined) return false;
-    const { token } = CodeAnalysisLocation.keptPair(text);
-    if (token !== "") this.secrets.add(token);
-    return token !== "";
+  async hasToken(choice: CodeAnalysisChoice = this.choice): Promise<boolean> {
+    return (await this.keptToken(choice)) !== undefined;
+  }
+
+  /**
+   * Whether this machine keeps a token for the ByteRipper server.
+   *
+   * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.hasByteRipperToken
+   */
+  async hasByteRipperToken(): Promise<boolean> {
+    if (this.byteRipper === undefined) return false;
+    const pair = await this.keptToken("byteripper");
+    return pair !== undefined && CodeAnalysisLocation.isFor(pair, this.byteRipper.server);
+  }
+
+  /**
+   * The address the token of the person's own server was given for (`serverAddressOf`), for the tab
+   * to tell whether the address typed has one; undefined when none is kept, or none is known.
+   *
+   * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.hasToken
+   * @upstream-differs the address itself, for the page to compare what is typed with
+   */
+  async tokenAddress(): Promise<string | undefined> {
+    const address = (await this.keptToken("own"))?.address;
+    return address === undefined ? undefined : serverAddressOf(address);
   }
 
   /**
@@ -1144,40 +1334,79 @@ export class CodeAnalysisLocation {
    */
   async removeToken(): Promise<void> {
     const applying = await this.serially(async () => {
-      if (await this.hasToken()) this.tell((listener) => listener.serverChanging?.());
-      await this.token.remove();
+      const choice = this.choice;
+      if (await this.hasToken(choice)) this.tell((listener) => listener.serverChanging?.());
+      await this.kept(choice).remove();
       return this.applying();
     });
     await this.applied(applying);
   }
 
   /**
-   * The token kept for `address` — the server's of the settings unless told — trimmed; undefined
-   * when none is, or when the one kept was given for another address.
+   * The token kept for the server chosen, whatever address it was given for.
    *
    * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.readToken
-   * @upstream-differs read with the address it was kept for, and only for that address
    */
-  async readToken(address: string = this.serverAddress): Promise<string | undefined> {
-    const text = await this.token.read();
+  async readToken(): Promise<string | undefined> {
+    return (await this.keptToken(this.choice))?.token;
+  }
+
+  /**
+   * What is kept for `choice`: the token and the address it was given for; undefined when there is
+   * none, or it cannot be read.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/KeptServerToken.swift#KeptServerToken
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/KeptServerToken.swift#KeptServerToken.read
+   * @upstream-differs one sealed value holds the two, where upstream keeps two files side by side
+   */
+  private async keptToken(choice: CodeAnalysisChoice): Promise<KeptToken | undefined> {
+    const text = await this.kept(choice)
+      .read()
+      .catch(() => undefined);
     if (text === undefined) return undefined;
-    const kept = CodeAnalysisLocation.keptPair(text);
+    const pair = CodeAnalysisLocation.keptPair(text);
+    if (pair.token === "") return undefined;
     // The token kept is cut out of every text, the server's or not.
-    if (kept.token !== "") this.secrets.add(kept.token);
-    if (kept.address !== undefined && kept.address !== trimWhitespace(address)) return undefined;
-    return kept.token;
+    this.secrets.add(pair.token);
+    return pair;
+  }
+
+  /**
+   * Whether the token may be sent to `url`.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/KeptServerToken.swift#KeptServerToken.isFor
+   */
+  private static isFor(kept: KeptToken, url: string): boolean {
+    return (
+      kept.address !== undefined &&
+      serverAddressOf(kept.address) !== undefined &&
+      serverAddressOf(kept.address) === serverAddressOf(url)
+    );
+  }
+
+  /**
+   * Gives a token without an address the one the app has been using it with.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/KeptServerToken.swift#KeptServerToken.adopt
+   */
+  private async adopt(url: string): Promise<void> {
+    const kept = await this.keptToken("own");
+    if (kept === undefined || kept.address !== undefined) return;
+    await this.writeToken(kept.token, url, "own");
   }
 
   /**
    * Keeps the token, trimmed, with the address it is given for.
    *
-   * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.writeToken
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/KeptServerToken.swift#KeptServerToken.write
    * @upstream-differs through the injected store, which keeps it encrypted, where upstream
-   * writes a file of mode 0600 with a line end; and the address with it (`keptText`)
+   * writes two files of mode 0600; the two as one value (`keptText`)
    */
-  async writeToken(token: string, address: string): Promise<void> {
+  private async writeToken(token: string, url: string, choice: CodeAnalysisChoice): Promise<void> {
+    const address = serverAddressOf(url);
+    if (address === undefined) throw refusal(`${url}: no address of a server`);
     if (token.trim() !== "") this.secrets.add(token.trim());
-    await this.token.write(CodeAnalysisLocation.keptText(trimWhitespace(address), token.trim()));
+    await this.kept(choice).write(CodeAnalysisLocation.keptText(address, token.trim()));
   }
 
   /**
@@ -1193,11 +1422,11 @@ export class CodeAnalysisLocation {
 
   /**
    * `keptText` read back. A token an earlier build kept alone has no line end in it, and no
-   * address: it is the server's of the settings, as it was.
+   * address: `adopt` gives it the settings' server's.
    *
    * @web-only the reading of `keptText`, the earlier form included
    */
-  static keptPair(text: string): { readonly address?: string; readonly token: string } {
+  static keptPair(text: string): KeptToken {
     const end = text.indexOf("\n");
     const token = end < 0 ? "" : text.slice(end + 1).trim();
     if (end < 0 || token === "") return { token: text.trim() };

@@ -109,7 +109,7 @@ const u64 = (bytes: Uint8Array, offset: number): bigint => {
 /**
  * An ITE EC image (module kind `EC`): the reset vector's NDS32 `j` at 0 and the signature's six
  * 0xA5 at 0x80, or an 8051's `LJMP` at 0 and the signature at 0x40; or either jump and the text
- * `ITE EC-V` at 0x50.
+ * `ITE EC-V` at 0x50; or an ENE 8051 image.
  *
  * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ModuleLayout.swift#ModuleLayout.isECFlash
  */
@@ -122,6 +122,20 @@ export function isECFlash(bytes: Uint8Array): boolean {
     bytes[base + 0xe] === 0x55 &&
     bytes[base + 0xf] === 0x55;
   const first = bytes[0];
+  // An ENE image: the build record, and half of the interrupts' places.
+  if (
+    (first === 0x02 || first === 0x80) &&
+    bytes.length >= 0x0f90 &&
+    bytes[0x0f82] === 0 &&
+    bytes[0x0f83] === 0 &&
+    bytes[0x0f85] === 0x20
+  ) {
+    let jumps = 0;
+    for (let number = 0; number < 32; number++) {
+      if (bytes[0x8003 + 8 * number] === 0x02) jumps += 1;
+    }
+    if (jumps >= 16) return true;
+  }
   if (first !== 0x48 && first !== 0x02) return false;
   // The second form: the text the BIOS's flash routine also takes.
   return (

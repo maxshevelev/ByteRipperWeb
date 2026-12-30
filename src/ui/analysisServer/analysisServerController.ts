@@ -62,7 +62,9 @@ export interface AnalysisServerSnapshot {
 
 /** What a test stands in for: the shell, the connection and the pauses. */
 export interface AnalysisServerDependencies {
-  readonly bridge: () => Pick<CodeAnalysisBridge, "request" | "onCatalogue"> | undefined;
+  readonly bridge: () =>
+    | Pick<CodeAnalysisBridge, "request" | "onCatalogue" | "onTranslations">
+    | undefined;
   readonly location: Pick<Store<CodeAnalysisSnapshot>, "getSnapshot" | "subscribe">;
   /** A module read as its Code panel opens (`CodeAnalyses.catalogModule`). */
   readonly read: (module: string, call: string) => Promise<CatalogModuleOpened>;
@@ -145,6 +147,12 @@ export class AnalysisServerController {
    * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.pendingChoice
    */
   private pendingChoice: string | undefined;
+  /**
+   * The server the catalogue on screen was read from.
+   *
+   * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.rootsServer
+   */
+  private rootsServer: string | undefined;
   /** @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.card */
   private card: AnalysisServerCard | undefined;
   /**
@@ -180,6 +188,8 @@ export class AnalysisServerController {
   private readonly stop: () => void;
   /** @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.catalogueObserver */
   private readonly stopHearing: (() => void) | undefined;
+  /** @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.translationsObserver */
+  private readonly stopHearingTranslations: (() => void) | undefined;
 
   constructor(deps: AnalysisServerDependencies) {
     this.deps = deps;
@@ -209,6 +219,9 @@ export class AnalysisServerController {
       this.catalogueMayHaveChanged();
       this.session.openWaitingPanels();
     });
+    this.stopHearingTranslations = deps.bridge()?.onTranslations(() => {
+      this.reloadCardDescription();
+    });
     this.showState();
   }
 
@@ -218,6 +231,7 @@ export class AnalysisServerController {
     this.session.dropWaitingPanels();
     this.stop();
     this.stopHearing?.();
+    this.stopHearingTranslations?.();
     this.retry?.();
     this.feedRead?.();
     for (const reading of [...this.branches, ...(this.loading ? [this.loading] : [])]) {
@@ -323,9 +337,29 @@ export class AnalysisServerController {
     return JSON.stringify([status?.state, status?.doubtful]);
   }
 
+  /** The server the settings read now; undefined while none is known, or none has a token. */
+  private serverRead(): string | undefined {
+    const { settings, status } = this.deps.location.getSnapshot();
+    if (settings === undefined || status === undefined || status.state.kind === "local") {
+      return undefined;
+    }
+    return settings.choice === "byteripper" ? "byteripper" : `own ${settings.serverAddress}`;
+  }
+
   /** @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.locationChanged */
   private locationChanged(): void {
     const wasShowingTree = this.message === undefined;
+    // Another server's boards are not this one's, nor are their ids.
+    const server = this.serverRead();
+    if (server !== undefined && server !== this.rootsServer) {
+      if (this.rootsServer !== undefined) {
+        if (this.loading !== undefined) this.cancel(this.loading);
+        this.loading = undefined;
+        this.catalogueShown = false;
+        this.swap([], new Set());
+      }
+      this.rootsServer = server;
+    }
     if (this.isConnected) this.retryPause = 2;
     else this.catalogueShown = false;
     this.showState();
@@ -710,8 +744,35 @@ export class AnalysisServerController {
           listed: ids !== undefined && this.showsListed(asked) ? { ids, roots } : this.card.listed,
         };
         this.draw();
+        this.reloadCardDescription();
       });
     });
+  }
+
+  /**
+   * The translations of the chosen module's description, as the server has them now.
+   *
+   * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.reloadCardDescription
+   */
+  private reloadCardDescription(): void {
+    const kind = this.card?.node.kind;
+    const bridge = this.deps.bridge();
+    // Before the card's own read has answered there is nothing to put another text in place of.
+    if (kind?.kind !== "module" || this.card?.read === undefined || bridge === undefined) return;
+    const { module } = kind.module;
+    const reading = this.begin();
+    this.cardReads.push(reading);
+    void bridge
+      .request({ op: "catalogDescription", module, call: reading.call })
+      .then((description) => {
+        const { card } = this;
+        if (reading.cancelled || card?.read === undefined) return;
+        this.card = { ...card, read: { ...card.read, description } };
+        this.draw();
+      })
+      // What the card shows stays.
+      .catch(() => undefined)
+      .finally(reading.end);
   }
 
   /**

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { teModule } from "@/core/codeAnalysis/codeAnalysisTesting";
 import { CodeArtifact } from "@/core/codeAnalysis/codeArtifact";
 import { CodeModel } from "@/core/codeAnalysis/codeModel";
+import { DescriptionTexts } from "@/core/codeAnalysis/descriptionTexts";
 import {
   type AnalysisManifest,
   AnalysisStats,
@@ -309,13 +310,15 @@ describe("the module's description", () => {
   // @upstream ByteRipperApp/Pane/CodeAnalysisStore.swift#CodePaneView.loadModuleDescription
   it("opens on the description for a screen with no place, once read", async () => {
     const { view } = describedPane();
-    view.loadModuleDescription(async () => "# Module\n\nText.", { showsC: true });
+    view.loadModuleDescription(async () => DescriptionTexts.make("# Module\n\nText."), {
+      showsC: true,
+    });
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(view.showsDescription).toBe(true);
 
     // A screen with a place to return to keeps the code; so does the reader's own choice.
     const { view: placed } = describedPane();
-    placed.loadModuleDescription(async () => "# Module", {
+    placed.loadModuleDescription(async () => DescriptionTexts.make("# Module"), {
       showsC: true,
       selectedFunction: 1,
     });
@@ -324,7 +327,7 @@ describe("the module's description", () => {
     expect(placed.hasDescription).toBe(true);
 
     const { view: chosen } = describedPane();
-    chosen.loadModuleDescription(async () => "# Module", { showsC: true });
+    chosen.loadModuleDescription(async () => DescriptionTexts.make("# Module"), { showsC: true });
     chosen.modeChanged(false);
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(chosen.showsDescription).toBe(false);

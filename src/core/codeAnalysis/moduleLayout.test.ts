@@ -153,6 +153,25 @@ describe("a module's layout", () => {
     expect(new ModuleLayout(data).format).toBe("flat");
   });
 
+  // An ENE image, told by its build record and its interrupts' places; without either it is no
+  // module.
+  // @upstream Packages/CodeAnalysis/Tests/CodeAnalysisTests/ModuleLayoutTests.swift#ModuleLayoutTests.testAnENEImageIsFlatFromZero
+  it("reads an ENE image as flat from zero", () => {
+    const data = new Uint8Array(0x9000).fill(0xff);
+    data[0] = 0x02;
+    data.set([0x00, 0x00, 0x06, 0x20], 0x0f82);
+    for (let number = 0; number < 16; number++) data[0x8003 + 8 * number] = 0x02;
+    expect(new ModuleLayout(data).format).toBe("flat");
+    data[0] = 0x80;
+    expect(new ModuleLayout(data).format).toBe("flat");
+    const few = data.slice();
+    few[0x8003] = 0x22;
+    expect(() => new ModuleLayout(few)).toThrow();
+    data[0x0f85] = 0x19;
+    expect(() => new ModuleLayout(data)).toThrow();
+    expect(() => new ModuleLayout(data.subarray(0, 0x1000))).toThrow();
+  });
+
   // @upstream Packages/CodeAnalysis/Tests/CodeAnalysisTests/ModuleLayoutTests.swift#ModuleLayoutTests.testATEImageMapsAnAddressToItsBody
   it("maps a TE image's address to its body", () => {
     const module = teImage([text(0x1000, 0x40, 0x240, 0x40)]);

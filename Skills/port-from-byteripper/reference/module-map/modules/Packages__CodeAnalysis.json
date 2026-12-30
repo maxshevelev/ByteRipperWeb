@@ -21,7 +21,8 @@
     "Stage 2e (G136, review): a failure that is not the server's is described in general words (CodeAnalysisLocation.describe, @upstream-differs) and logged whole in the main process; the main process is told the page's language and says the state again in it (relocalize, web-only); RemoteStore bounds a heartbeat line, and a part — a frame of objects/parts or a part read from disk — inflates to 128 MiB at most (web-only: the main process serves every window); ContentStore re-fetches a mirrored object or part whose file is damaged, once, and holds a StoreGate (web-only) while it fetches, which StoreMirror.collectGarbage holds alone; StoreMirror.register refuses a store id Windows cannot make a folder of (isPortableName, storeFiles.ts), ContentStore.libraryHistory refuses such an id and ContentStore.mirror leaves out an analysis with such a recipe; a collection asked for goes before the reads asked for after it, and a read takes the gate once (no nesting); a body larger than the transport takes is unexpected; a part or a root a collection took between a composite read's fetch and its read is fetched again once (partFile, indexedRoot), a mirror's copy (mirror, mirrorGuids, mirrorRegisters, mirrorLibrary) holds the gate so a collection's sweep of empty folders cannot take what it wrote, and an object whole on disk is read without waiting on a collection; DEFLATE, CRC-32 and SHA-256 go through an installable StoreCodec (storeCodec.ts, web-only), Node's in the shell.",
     "CASServiceTests' mirror halves of testTheRegisterRegistryIsServedAndAMirrorFollowsIt, testTheServerMakesTheCodeIndexAndAMirrorReadsIt and testAMirrorKeepsOnlyTheFunctionsAskedFor are ported in storeMirror.test.ts, anchored with @upstream-differs; their server halves stay with CASService in notApplicable. The shell keeps no local store (the owner's decision, 2026-12-18): revisionProblem and analysisProblem take no onServer and say only the server's words, and upstream's \"this Mac\" is \"this PC\".",
     "Stage 8g2 (G141): the reader's half of the library. LibraryView (libraryView.ts) and the reading half of LibraryCode (libraryCode.ts: instructions, callees, placedCallees, listing) are ported with LibraryIndex.holders, bytesDiffer, globalsDiffer, quoted, variant, takenOutRecord and code; ContentStore reads an artifact, a function, an artifact to show and functions through the registry, and a page in the shell does the same over IPC (libraryIndex, object), since it decodes the artifact text itself (state/codeAnalysisIndex.ts, @upstream-differs). LibraryIndex's coded keys are the server's: same_body, taken_out, source_changes. LibraryCode.build/bind/targets/calls and LibraryViewTests' offering, taking-out and restoring tests are the publish side's, n/a; calleeID, bodyKey and callees wait for LibraryEntryReview. CodeArtifact.TypeDefinition gains shared and library, CodeNodes a library's types (Node.library, unnamedLibrary, library(of:), revision(of:)) and byteCount.",
-    "Stage 8k1 (G141): LibraryEntryReview (libraryEntryReview.ts) — an entry object's gaps in the words a function's gaps use, the temporaries the C prints, the placeholder and undefined-type rules; hasPlaceholderReturn stays in codeArtifact.ts beside reviewGapsByEntry and is re-exported. Its three LibraryRegistryTests (the entry's gaps, the analysis' gaps by entry, the temporaries) are ported in storeRegistries.test.ts. Upstream reads it in the agent's code_query (temporaries, with_temporaries) and in GhidraHost; the Code panel shows none of it. The web's code_query is the agent's code tools' (G143). LibraryIndex.calleeID, bodyKey and callees are the publish's and the identity rule's (LibraryIdentity), n/a."
+    "Stage 8k1 (G141): LibraryEntryReview (libraryEntryReview.ts) — an entry object's gaps in the words a function's gaps use, the temporaries the C prints, the placeholder and undefined-type rules; hasPlaceholderReturn stays in codeArtifact.ts beside reviewGapsByEntry and is re-exported. Its three LibraryRegistryTests (the entry's gaps, the analysis' gaps by entry, the temporaries) are ported in storeRegistries.test.ts. Upstream reads it in the agent's code_query (temporaries, with_temporaries) and in GhidraHost; the Code panel shows none of it. The web's code_query is the agent's code tools' (G143). LibraryIndex.calleeID, bodyKey and callees are the publish's and the identity rule's (LibraryIdentity), n/a.",
+    "The translations' store (0fd1337b3) is the server's: ContentStore+Translations, ModuleTranslations and TranslationCheck beyond what the reader takes, with ModuleTranslationsTests and StoredTranslationsTests, are n/a. Of ModuleTranslations the client has only the three words of DescriptionTranslation.State, a filter of the agent's list (ghidraRequests.ts)."
   ],
   "files": {
     "Models.swift": "src/core/codeAnalysis/models.ts",
@@ -98,7 +99,26 @@
     "Sources/CodeAnalysis/CodeArtifact+MemoryReferences.swift": "src/core/codeAnalysis/codeArtifactMemoryReferences.ts",
     "Sources/CodeAnalysis/CatalogClient.swift": "src/core/codeAnalysis/catalogClient.ts",
     "Sources/CodeAnalysis/CatalogAnswer.swift": "src/core/codeAnalysis/catalogClient.ts",
-    "Tests/CodeAnalysisTests/CatalogClientTests.swift": "src/core/codeAnalysis/catalogClient.test.ts"
+    "Tests/CodeAnalysisTests/CatalogClientTests.swift": "src/core/codeAnalysis/catalogClient.test.ts",
+    "Sources/CodeAnalysis/TokenTransport.swift": "src/core/codeAnalysis/tokenTransport.ts",
+    "Tests/CodeAnalysisTests/TokenTransportTests.swift": "src/core/codeAnalysis/tokenTransport.test.ts",
+    "Sources/CodeAnalysis/KeptServerToken.swift": [
+      "src/core/codeAnalysis/codeAnalysisLocation.ts",
+      "src/core/codeAnalysis/tokenTransport.ts"
+    ],
+    "Tests/CodeAnalysisTests/KeptServerTokenTests.swift": [
+      "src/core/codeAnalysis/codeAnalysisLocation.test.ts",
+      "src/core/codeAnalysis/tokenTransport.test.ts"
+    ],
+    "Sources/CodeAnalysis/DescriptionTexts.swift": [
+      "src/core/codeAnalysis/descriptionTexts.ts",
+      "src/core/codeAnalysis/contentStore.ts"
+    ],
+    "Sources/CodeAnalysis/ServedTranslations.swift": [
+      "src/core/codeAnalysis/servedTranslations.ts",
+      "src/core/codeAnalysis/contentStore.ts"
+    ],
+    "Sources/CodeAnalysis/DescriptionSections.swift": "src/core/codeAnalysis/descriptionSections.ts"
   },
   "unported": {
     "Packages/CodeAnalysis/Sources/CodeAnalysis/CodeAnalysisIndex.swift#CodeAnalysisPaths.defaultRoot": "n/a — the store on this Mac that a skill writes; the shell keeps no store of its own, and its mirror's place is the main process's (codeAnalysisPaths.mirrorsRoot)",
@@ -450,6 +470,22 @@
     "Packages/CodeAnalysis/Sources/CodeAnalysis/ContentStore+Served.swift#ContentStore.namesPresent": "n/a — the server's reading of its own store; the client reads a served store",
     "Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.uncached": "n/a — a URLSession without the system's cache; the shell's fetch asks with no-store",
     "Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#ServerPatience.longestBlocking": "n/a — bounds a wait that holds a thread; no call here does",
-    "Packages/CodeAnalysis/Tests/CodeAnalysisTests/LibraryRegistryTests.swift#LibraryRegistryTests.testTwoShortFunctionsOfTheSameBytesJoinEachItsOwnEntry": "n/a — tests the library registry's publish, the server's"
+    "Packages/CodeAnalysis/Tests/CodeAnalysisTests/LibraryRegistryTests.swift#LibraryRegistryTests.testTwoShortFunctionsOfTheSameBytesJoinEachItsOwnEntry": "n/a — tests the library registry's publish, the server's",
+    "Packages/CodeAnalysis/Sources/CodeAnalysis/Models.swift#ECModuleFacts.Pages.CodingKeys": "n/a — an object literal; the keys are written where it is encoded (models.ts)",
+    "Packages/CodeAnalysis/Sources/CodeAnalysis/KeptServerToken.swift#KeptServerToken.addressFile": "n/a — the shell keeps token and address together in one sealed file (desktop/codeAnalysis.cjs, safeTokenStore)",
+    "Packages/CodeAnalysis/Sources/CodeAnalysis/KeptServerToken.swift#KeptServerToken.file": "n/a — the shell keeps token and address together in one sealed file (desktop/codeAnalysis.cjs, safeTokenStore)",
+    "Packages/CodeAnalysis/Sources/CodeAnalysis/KeptServerToken.swift#KeptServerToken.init": "n/a — the shell keeps token and address together in one sealed file (desktop/codeAnalysis.cjs, safeTokenStore)",
+    "Packages/CodeAnalysis/Sources/CodeAnalysis/KeptServerToken.swift#KeptServerToken.remove": "n/a — the shell keeps token and address together in one sealed file (desktop/codeAnalysis.cjs, safeTokenStore)",
+    "Packages/CodeAnalysis/Sources/CodeAnalysis/TokenTransport.swift#TokenTransport.refusal": "n/a — the command line's words; the app says its own (tokenInTheClear)",
+    "Packages/CodeAnalysis/Sources/CodeAnalysis/StoreReading.swift#StoreReading": "n/a — keeps blocking reads off Swift's threads; the client's reads are asynchronous",
+    "Packages/CodeAnalysis/Sources/CodeAnalysis/StoreReading.swift#StoreReading.*": "n/a — keeps blocking reads off Swift's threads; the client's reads are asynchronous",
+    "Packages/CodeAnalysis/Tests/CodeAnalysisTests/TokenTransportTests.swift#TokenTransportTests.testTheCommandLineSendsNoTokenInTheClear": "n/a — the byteripper-cas command line",
+    "Packages/CodeAnalysis/Tests/CodeAnalysisTests/KeptServerTokenTests.swift#KeptServerTokenTests.testTheCommandLineSendsTheKeptTokenToItsAddressAlone": "n/a — the byteripper-cas command line",
+    "Packages/CodeAnalysis/Sources/CodeAnalysis/ServedStoreProtocol.swift#ServedStoreProtocol.Translations.init": "n/a — the server makes the list; the copy decodes it",
+    "Packages/CodeAnalysis/Sources/CodeAnalysis/DescriptionSections.swift#DescriptionSections.Section.init": "n/a — a plain object here",
+    "Packages/CodeAnalysis/Sources/CodeAnalysis/DescriptionSections.swift#DescriptionSections.starts": "n/a — where a write's change is told of, the server's half",
+    "Packages/CodeAnalysis/Sources/CodeAnalysis/ServedTranslations.swift#ContentStore.servedTranslations": "n/a — what the server answers from its records",
+    "Packages/CodeAnalysis/Sources/CodeAnalysis/ServedTranslations.swift#ServedTranslations.Language.CodingKeys": "n/a — the keys stand in the decoder",
+    "Packages/CodeAnalysis/Sources/CodeAnalysis/ServedTranslations.swift#ServedTranslations.init": "n/a — a plain object here"
   }
 }

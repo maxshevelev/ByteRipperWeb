@@ -107,6 +107,7 @@ describe("GhidraRemote", () => {
     await client.releaseModule(MODULE, "agent", true);
     await client.library(MODULE, { action: "apply" });
     await client.tickets({ action: "reviewer", agent: "A/1", module: MODULE.hex });
+    await client.translations({ action: "list", language: "ru", limit: 5 });
     await client.myIssues(10);
     await client.confirmIssue("i1", true, undefined);
     await client.confirmIssue("i1", false, "still a/b");
@@ -134,6 +135,7 @@ describe("GhidraRemote", () => {
       `POST /ghidra/v1/${m}/release?by=agent&discard=1 3600 []`,
       `POST /ghidra/v1/${m}/library 1800 [{"action":"apply"}]`,
       `POST /ghidra/v1/tickets 30 [{"action":"reviewer","agent":"A\\/1","module":"${MODULE.hex}"}]`,
+      'POST /ghidra/v1/translations 60 [{"action":"list","language":"ru","limit":5}]',
       "GET /ghidra/v1/issues/mine?limit=10 20",
       'POST /ghidra/v1/issues/i1/confirm 20 [{"works":true}]',
       'POST /ghidra/v1/issues/i1/confirm 20 [{"works":false,"note":"still a\\/b"}]',
@@ -286,6 +288,9 @@ describe("GhidraRemote", () => {
     const reads = (client: GhidraRemote) => [
       () => client.tickets({ action: "list" }),
       () => client.tickets({ action: "read", module: MODULE.hex }),
+      () => client.translations({ action: "list", language: "ru" }),
+      () => client.translations({ action: "read", language: "ru", module: MODULE.hex }),
+      () => client.translations({ action: "write", language: "ru", dryRun: true }),
       () => client.typeProposals({ action: "list" }),
       () => client.typeProposals({ action: "read", id: "p1" }),
       () => client.catalog(encodeUtf8("{}")),
@@ -305,6 +310,8 @@ describe("GhidraRemote", () => {
       () => client.tickets({ action: "reply", id: "r1", text: "t" }),
       () => client.tickets({ action: "close", module: MODULE.hex }),
       () => client.tickets({ action: "reviewer", agent: "a", module: MODULE.hex }),
+      () => client.translations({ action: "write", language: "ru", dryRun: false }),
+      () => client.translations({ action: "withdraw", language: "ru", module: MODULE.hex }),
       () => client.typeProposals({ action: "propose", module: MODULE.hex }),
       () => client.typeProposals({ action: "vote", id: "p1", choice: "agree" }),
       () => client.typeProposals({ action: "withdraw", id: "p1" }),
@@ -333,7 +340,7 @@ describe("GhidraRemote", () => {
         expect(message.endsWith(fail === timedOut ? OUTCOME_UNKNOWN : NOT_SENT)).toBe(true);
       }
       expect(broken.requests.every((request) => request.method === "POST")).toBe(true);
-      expect(broken.requests).toHaveLength(31);
+      expect(broken.requests).toHaveLength(36);
     }
   });
 
@@ -434,45 +441,12 @@ describe("GhidraRemote", () => {
     expect(across.startsWith(`${"w".repeat(REFUSAL_BYTES - 5)}[tok`)).toBe(true);
   });
 
-  it("follows no redirect: a 3xx is refused, naming the server's address it points to", async () => {
-    const moving = (status: number, redirect: string | undefined) =>
-      remote(() => ({
-        status,
-        redirect,
-        bytes: async () => new Uint8Array(),
-        chunks: async function* () {},
-      }));
-    for (const status of [301, 302, 303, 307, 308]) {
-      // The path asked, after another prefix: the address to enter is what comes before it.
-      const moved = moving(
-        status,
-        `https://ann:pw@new.invalid/analysis/ghidra/v1/modules/${MODULE.hex}/lease?token=${TOKEN}`
-      );
-      for (const call of [() => moved.remote.takeModule(MODULE)]) {
-        const refusal = (await failure(call())) as GhidraHostError;
-        expect(refusal.kind).toBe("refused");
-        expect(refusal.status).toBe(status);
-        expect(refusal.message).toBe(`${REDIRECTED} It points to https://new.invalid/analysis.`);
-      }
-      // Another path: the target as it is, without credentials or token.
-      const elsewhere = moving(status, `http://ann:pw@portal.invalid/login?next=${TOKEN}`);
-      expect(((await failure(elsewhere.remote.listModules())) as Error).message).toBe(
-        `${REDIRECTED} It points to http://portal.invalid/login?next=[token].`
-      );
+  it("follows no redirect: a 3xx is refused, and names no address", async () => {
+    for (const status of [301, 302, 303, 304, 307, 308]) {
+      const moved = remote(() => answer(status, ""));
+      const refusal = (await failure(moved.remote.takeModule(MODULE))) as GhidraHostError;
+      expect(refusal).toMatchObject({ kind: "refused", status, message: REDIRECTED });
     }
-    expect(REDIRECTED).toBe(
-      "The analysis server redirects this call to another address: if that address is your server's, enter it in Settings ▸ Code Analysis."
-    );
-    const relative = moving(307, "/other/ghidra/v1/modules");
-    expect(((await failure(relative.remote.listModules())) as Error).message).toBe(
-      `${REDIRECTED} It points to http://bench.invalid:8080/other.`
-    );
-    const unnamed = remote(() => answer(302, ""));
-    expect(((await failure(unnamed.remote.listModules())) as Error).message).toBe(REDIRECTED);
-    // Another 3xx is an ordinary refusal.
-    const proxied = moving(304, "http://portal.invalid/");
-    const refusal = (await failure(proxied.remote.listModules())) as GhidraHostError;
-    expect(refusal).toMatchObject({ kind: "refused", status: 304, message: "redirected" });
   });
 
   it("says a call that changes something was not sent when no connection was made", async () => {
@@ -939,5 +913,22 @@ describe("CurrentGhidraBackend", () => {
     const reason = new Error("withdrawn");
     signal.cancel(reason);
     expect(await slow).toBe(reason);
+  });
+});
+
+describe("a server whose address is not the person's", () => {
+  // @web-only `URLSession`'s words name no host; the system's here do
+  it("is out of reach by the failure's code alone", async () => {
+    const transport = async () => {
+      throw Object.assign(new Error("getaddrinfo ENOTFOUND built-in.invalid"), {
+        code: "ENOTFOUND",
+      });
+    };
+    const told = (hidden: boolean) =>
+      new GhidraRemote("https://built-in.invalid", "t", transport, hidden)
+        .listModules()
+        .then(String, (error: Error) => error.message);
+    expect(await told(false)).toContain("built-in.invalid");
+    expect(await told(true)).toBe("the analysis server cannot be reached: ENOTFOUND");
   });
 });

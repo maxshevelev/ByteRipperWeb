@@ -1888,6 +1888,8 @@ function ecImageFields(node: UEFINode, image: UEFIImage, reader: ImageReader): D
   if (found.vendor.kind === "ite") {
     fields.push(field(L("Vendor"), "ITE"));
     fields.push(field("ITE identification", found.vendor.identification));
+  } else if (found.vendor.kind === "ene") {
+    fields.push(field(L("Vendor"), "ENE"));
   } else {
     // Microchip's format, which says nothing of whose chip it is: the format is
     // named, the vendor is not.
