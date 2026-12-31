@@ -254,7 +254,7 @@ describe("the wizard of Clear ME", () => {
           refusal: {
             kind: "noOEMConfiguration",
             isDamaged: false,
-            cause: { kind: "generation", major: 13 },
+            cause: { kind: "missing", paths: ["home/a/x"] },
           },
         },
       })

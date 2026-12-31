@@ -75,6 +75,15 @@ export function numbered(
   return Uint8Array.from([...table, ...values]);
 }
 
+/**
+ * CSME 13 and 14 name a setting by its number; every one here is the OEM's.
+ *
+ * @upstream Packages/MEFirmware/Tests/MEFirmwareTests/OEMSettingsFileTests.swift#OEMSettingsFileTests.numbered
+ */
+export const numberedOEM = (
+  ...settings: readonly (readonly [id: number, value: readonly number[]])[]
+): Uint8Array => numbered(settings.map(([id, value]) => ({ id, options: 1, value })));
+
 /** A running file: its path under `home`, and its value; none is an encrypted file. */
 export type RunningFile = readonly [path: string, value: readonly number[] | undefined];
 

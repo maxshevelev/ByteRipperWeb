@@ -182,6 +182,7 @@
     "Sources/MEFirmware/FileSystem/EOMSetting.swift": "src/firmware/me/fileSystem/eomSetting.ts",
     "Tests/MEFirmwareTests/DescriptorUnlockerTests.swift": "src/firmware/me/cleaning/descriptorUnlocker.test.ts",
     "Sources/MEFirmware/Cleaning/OEMSettingsFile.swift": "src/firmware/me/cleaning/oemSettingsFile.ts",
+    "Sources/MEFirmware/Cleaning/NumberedSettings.swift": "src/firmware/me/cleaning/numberedSettings.ts",
     "Sources/MEFirmware/Data/IntelConfigurations.swift": "src/firmware/me/data/intelConfigurations.ts",
     "Tests/MEFirmwareTests/IntelConfigurationsTests.swift": "src/firmware/me/data/intelConfigurations.test.ts",
     "Tests/MEFirmwareTests/OEMSettingsFileTests.swift": "src/firmware/me/cleaning/oemSettingsFile.test.ts",

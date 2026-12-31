@@ -46,6 +46,7 @@ import {
   homeFiles,
   intelStream,
   numbered,
+  numberedOEM,
   OTHER_VARIANT,
 } from "@/firmware/me/testing/meSettingsFiles";
 
@@ -240,7 +241,7 @@ describe("Clean ME Region", () => {
     expect(refusal(usedRegion(factory, 14, 2, [file(6, INTEL), file(9, [1])]))).toEqual({
       kind: "noOEMConfiguration",
       isDamaged: false,
-      cause: { kind: "generation", major: 14 },
+      cause: { kind: "unreadable" },
     });
     expect(refusal(usedRegion(factory, 14, 2, [file(7, OEM), file(9, [1])]))).toEqual({
       kind: "damagedFileSystem",
@@ -479,6 +480,35 @@ describe("a file the reader gives", () => {
     expect(unfit(dump, new Uint8Array(0x4000).fill(0xff))).toEqual({ kind: "noRegion" });
     const packed = concat(new Uint8Array(8), tagBytes("_AMIPFAT"), new Uint8Array(0x4000));
     expect(unfit(dump, packed)).toEqual({ kind: "biosGuard" });
+  });
+
+  // As on 11 and 12: what the running files do not tell comes from the source.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MERegionCleanerTests.swift#MERegionCleanerTests.testALostFile7OfANumberedVolumeIsMadeAgain
+  it("completes a file 7 of a numbered volume made again", () => {
+    const of = (pins: number, port: number) =>
+      numberedOEM([0x1001_0000, [pins]], [0x1007_0000, [port]]);
+    const intel = of(1, 1);
+    const tail = new Array<number>(0x28).fill(0x77);
+    const factoryOf = (oem: Uint8Array) =>
+      factoryRegion(14, 2, { files: [file(6, intel), file(7, oem)], named: intel });
+    const factory = factoryOf(of(9, 1));
+    const dump = usedRegion(factory, 14, 2, [
+      file(6, intel),
+      file(20, [9, ...tail]),
+      file(30, [5, 5, ...tail]),
+    ]);
+    const outcome = cleanMeRegion(dump, undefined);
+    expect(same(applied(outcome, dump), factory)).toBe(true);
+    expect(outcome.configuration).toEqual({
+      ...KEPT_CONFIGURATION,
+      isOEMRebuilt: true,
+      unread: ["home/pavp/hdcp_ports"],
+    });
+
+    const source = readSettingsSource(factoryOf(of(4, 3)));
+    const joined = cleanMeRegion(dump, undefined, { source });
+    expect(same(applied(joined, dump), factoryOf(of(9, 3)))).toBe(true);
+    expect(joined.configuration.source?.settings).toEqual(["home/pavp/hdcp_ports"]);
   });
 
   // The place of a descriptor is searched for, but not without end.

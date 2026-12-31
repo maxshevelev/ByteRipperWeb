@@ -1,4 +1,10 @@
 import { tag, u16, u32 } from "@/firmware/me/bytes";
+import {
+  type NumberedSetting,
+  SETTINGS_BY_NUMBER,
+  SETTINGS_BY_PATH,
+  settingFileIndex,
+} from "@/firmware/me/cleaning/numberedSettings";
 import { homeDirectory, type MFSLowLevelFile } from "@/firmware/me/fileSystem/mfs";
 import type { MFSHomeRecord } from "@/firmware/me/models/fileSystemFacts";
 
@@ -16,7 +22,7 @@ import type { MFSHomeRecord } from "@/firmware/me/models/fileSystemFacts";
 /** @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/OEMSettingsFile.swift#OEMSettingsFile.Row */
 export interface SettingsRow {
   /**
-   * The path, or the file's number from CSME 13 on. A folder's ends in "/".
+   * The path; the number where CSME 13 or 14 has one that is not known. A folder's ends in "/".
    *
    * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/OEMSettingsFile.swift#OEMSettingsFile.Row.key
    */
@@ -105,9 +111,10 @@ export function settingsRows(file: Uint8Array, major: number): SettingsRow[] | u
   for (let index = 0; index < count; index++) {
     const at = 4 + index * length;
     const bytes = file.slice(at, at + length);
-    let key = u32(bytes, 0).toString(16);
+    const known = isNamed ? undefined : SETTINGS_BY_NUMBER.get(u32(bytes, 0));
+    let key = known?.path ?? u32(bytes, 0).toString(16);
     let isFolder = false;
-    let isEncrypted = false;
+    let isEncrypted = known?.isEncrypted ?? false;
     const options = u16(bytes, isNamed ? 16 : 10);
     const size = u16(bytes, isNamed ? 18 : 8);
     const offset = u32(bytes, isNamed ? 24 : 4);
@@ -248,7 +255,7 @@ export function isOneVariant(
  * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/OEMSettingsFile.swift#OEMSettingsFile.NotRebuilt
  */
 export class SettingsNotRebuilt extends Error {
-  readonly reason: "generation" | "unreadable" | { readonly missing: readonly string[] };
+  readonly reason: "unreadable" | { readonly missing: readonly string[] };
 
   constructor(reason: SettingsNotRebuilt["reason"]) {
     super(typeof reason === "string" ? reason : "missing");
@@ -258,9 +265,9 @@ export class SettingsNotRebuilt extends Error {
 }
 
 /**
- * The file 7 a board of CSME 11 or 12 was built with, as far as its running files in `/home` tell.
- * `old` is the file 6 of the volume, `own` the firmware's. Throws where the running files do not
- * read, or one is gone: all 59 dumps upstream has at hand have every setting that is not encrypted.
+ * The file 7 a board was built with, as far as its running files tell. `old` is the file 6 of the
+ * volume, `own` the firmware's. Throws where the running files do not read, or one is gone: all 90
+ * dumps upstream has at hand have every setting that is not encrypted.
  *
  * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/OEMSettingsFile.swift#OEMSettingsFile.rebuilt
  */
@@ -272,40 +279,12 @@ export function rebuiltSettings(options: {
   readonly platform: number;
 }): WrittenSettings {
   const { files, major, platform } = options;
-  if (major !== 11 && major !== 12) throw new SettingsNotRebuilt("generation");
-  const home = homeDirectory({ files, variant: "CSME", major, minor: 0, platform });
-  const before = settingsRows(options.old, major);
-  const after = settingsRows(options.own, major);
-  if (home === undefined || before === undefined || after === undefined) {
-    throw new SettingsNotRebuilt("unreadable");
-  }
-  const running = new Map<
-    string,
-    { readonly isEncrypted: boolean; readonly content: Uint8Array | undefined }
-  >();
-  const contents = new Map<number, MFSLowLevelFile>();
-  for (const file of files) if (!contents.has(file.index)) contents.set(file.index, file);
-  const walk = (entries: readonly MFSHomeRecord[], path: string) => {
-    for (const entry of entries) {
-      const key = `${path}/${entry.name}`;
-      if (entry.isFolder) {
-        walk(entry.children, key);
-        continue;
-      }
-      // A file nothing was written into has a row and either no content or its integrity table alone.
-      const file = contents.get(entry.fileIndex);
-      const isLost =
-        file === undefined
-          ? entry.integrityProtection
-          : !file.intact ||
-            (entry.size === 0 && file.content.length > 0 && entry.integrity === undefined);
-      running.set(key, {
-        isEncrypted: entry.encryptionProtection,
-        content: isLost ? undefined : (file?.content.slice(0, entry.size) ?? EMPTY),
-      });
-    }
-  };
-  walk(home.entries, "home");
+  const before = readableRows(settingsRows(options.old, major), platform);
+  const after = readableRows(settingsRows(options.own, major), platform);
+  if (before === undefined || after === undefined) throw new SettingsNotRebuilt("unreadable");
+  const running =
+    major < 13 ? namedFiles(files, major, platform) : numberedFiles(before, files, platform);
+  if (running === undefined) throw new SettingsNotRebuilt("unreadable");
 
   const settings = before.filter((row) => !row.isFolder && row.isOEM && !row.isEncrypted);
   if (settings.length === 0) throw new SettingsNotRebuilt("unreadable");
@@ -334,12 +313,13 @@ export function rebuiltSettings(options: {
         ? new Uint8Array(4)
         : row.value;
     }
-    if (CHANGING.has(row.key)) uncertain.push(row.key);
+    // The last was seen on one board of 13, and on none of 11 and 12.
+    if (CHANGING.has(row.key) || (major >= 13 && row.key === TRACE)) uncertain.push(row.key);
     if (STATE.has(row.key)) {
       if (AMT_STATE.has(row.key) && !same(file.content, defaults.get(row.key))) isAMTUsed = true;
       return row.value;
     }
-    const { content } = file;
+    const content = file.content === undefined ? undefined : asBuilt(file.content, row);
     // Empty where Intel has a value: known of the clock profiles and of `csme_pins` alone,
     // elsewhere it may be a lost file.
     const isReadable =
@@ -365,10 +345,156 @@ export function rebuiltSettings(options: {
       STATE.has(row.key) ||
       file.content === undefined
       ? []
-      : [{ row, value: file.content }];
+      : [{ row, value: asBuilt(file.content, row) }];
   });
   const dropped = droppedSettings(read, { defaults, after, major, isRunning: true });
   return { stream, dropped, unread, lost, uncertain, isAMTUsed };
+}
+
+/**
+ * A running file. No content where it is lost or damaged.
+ *
+ * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/OEMSettingsFile.swift#OEMSettingsFile.Running
+ */
+interface RunningSetting {
+  readonly isEncrypted: boolean;
+  readonly content: Uint8Array | undefined;
+}
+
+/** The first of two files of one index counts. */
+function byIndex(files: readonly MFSLowLevelFile[]): Map<number, MFSLowLevelFile> {
+  const out = new Map<number, MFSLowLevelFile>();
+  for (const file of files) if (!out.has(file.index)) out.set(file.index, file);
+  return out;
+}
+
+/**
+ * The running files of CSME 11 and 12, which has them in folders, by path.
+ *
+ * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/OEMSettingsFile.swift#OEMSettingsFile.named
+ */
+function namedFiles(
+  files: readonly MFSLowLevelFile[],
+  major: number,
+  platform: number
+): Map<string, RunningSetting> | undefined {
+  const home = homeDirectory({ files, variant: "CSME", major, minor: 0, platform });
+  if (home === undefined) return undefined;
+  const running = new Map<string, RunningSetting>();
+  const contents = byIndex(files);
+  const walk = (entries: readonly MFSHomeRecord[], path: string) => {
+    for (const entry of entries) {
+      const key = `${path}/${entry.name}`;
+      if (entry.isFolder) {
+        walk(entry.children, key);
+        continue;
+      }
+      // A file nothing was written into has a row and either no content or its integrity table alone.
+      const file = contents.get(entry.fileIndex);
+      const isLost =
+        file === undefined
+          ? entry.integrityProtection
+          : !file.intact ||
+            (entry.size === 0 && file.content.length > 0 && entry.integrity === undefined);
+      running.set(key, {
+        isEncrypted: entry.encryptionProtection,
+        content: isLost ? undefined : (file?.content.slice(0, entry.size) ?? EMPTY),
+      });
+    }
+  };
+  walk(home.entries, "home");
+  return running;
+}
+
+/**
+ * How long the integrity table behind a running file of CSME 13 and 14 is: longer on 14.5 and, for
+ * most settings, on platform 0x11 of 13.
+ */
+function integrityLength(setting: NumberedSetting, platform: number): number {
+  if (platform === 5) return 0x34;
+  return platform === 0x11 && !setting.isShortOn11 ? 0x38 : 0x28;
+}
+
+/**
+ * Those of 13 and 14, where a setting's number says which file it is.
+ *
+ * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/OEMSettingsFile.swift#OEMSettingsFile.numbered
+ */
+function numberedFiles(
+  settings: readonly SettingsRow[],
+  files: readonly MFSLowLevelFile[],
+  platform: number
+): Map<string, RunningSetting> {
+  const contents = byIndex(files);
+  const running = new Map<string, RunningSetting>();
+  for (const row of settings) {
+    const setting = SETTINGS_BY_PATH.get(row.key);
+    const index = setting === undefined ? undefined : settingFileIndex(setting, platform);
+    const file = index === undefined ? undefined : contents.get(index);
+    if (setting === undefined || file === undefined) continue;
+    const length = file.content.length - integrityLength(setting, platform);
+    running.set(row.key, {
+      isEncrypted: row.isEncrypted,
+      content: file.intact && length >= 0 ? file.content.slice(0, length) : undefined,
+    });
+  }
+  return running;
+}
+
+/** @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/OEMSettingsFile.swift#OEMSettingsFile.readable */
+const readableRows = (
+  rows: SettingsRow[] | undefined,
+  platform: number
+): SettingsRow[] | undefined =>
+  platform !== 0x11
+    ? rows
+    : rows?.map((row) =>
+        SETTINGS_BY_PATH.get(row.key)?.isReadableOn11 ? { ...row, isEncrypted: false } : row
+      );
+
+/**
+ * A running value without what the engine has added to it.
+ *
+ * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/OEMSettingsFile.swift#OEMSettingsFile.asBuilt
+ */
+function asBuilt(content: Uint8Array, row: SettingsRow): Uint8Array {
+  if (row.key === LANES) return withoutAppendix(content);
+  if (row.key === SELF_TEST && content.length === 4) {
+    // Bit 15: the test has run.
+    const setting = content.slice();
+    setting[1] = (setting[1] ?? 0) & 0x7f;
+    return setting;
+  }
+  // Seven bytes of settings, fifteen where AMT has run.
+  if (row.key === "home/amt/skip_rtfd/ncsi" && row.value.length > 0) {
+    return content.slice(0, row.value.length);
+  }
+  return content;
+}
+
+/**
+ * The table of the high-speed lanes as the factory wrote it: the engine appends to it, and notes in
+ * the head where its part begins and a checksum.
+ *
+ * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/OEMSettingsFile.swift#OEMSettingsFile.withoutAppendix
+ */
+export function withoutAppendix(lanes: Uint8Array): Uint8Array {
+  if (lanes.length < 28 || lanes[10] !== 12) return lanes;
+  // The field is two bytes further on in the longer of the two heads.
+  const field = lanes[8] === 0x0f ? 18 : 20;
+  const low = lanes[field + 1] ?? 0;
+  if ((low & 0xf) !== 0xa) return lanes;
+  const length = ((((lanes[field] ?? 0) << 4) | (low >> 4)) + 11) * 4;
+  if (length >= lanes.length) return lanes;
+  const out = lanes.slice(0, length);
+  const head = [...out.subarray(0, 28)];
+  head.splice(2, 2, 0xff, 0xff);
+  head[10] = 8;
+  head.fill(0, field);
+  head[field + 1] = 0x0f;
+  // `length` is 44 at the least, so the head always lies inside.
+  out.set(head);
+  return out;
 }
 
 /**
@@ -433,6 +559,10 @@ const STATE: ReadonlySet<string> = new Set([
   "home/mca/eom",
 ]);
 const RULES = "home/policy/cfgmgr/cfg_rules";
+/** @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/OEMSettingsFile.swift#OEMSettingsFile.trace */
+const TRACE = "home/ish_srv/trace_config";
+/** @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/OEMSettingsFile.swift#OEMSettingsFile.lanes */
+const LANES = "home/chipsetinit/mphytbl";
 const PINS = "home/gpio/csme_pins";
 const SELF_TEST = "home/policy/Bist/auto_config";
 /**
@@ -440,12 +570,7 @@ const SELF_TEST = "home/policy/Bist/auto_config";
  *
  * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/OEMSettingsFile.swift#OEMSettingsFile.changing
  */
-const CHANGING: ReadonlySet<string> = new Set([
-  RULES,
-  "home/chipsetinit/mphytbl",
-  "home/icc/mphytbl",
-  "home/mca/eom",
-]);
+const CHANGING: ReadonlySet<string> = new Set([RULES, LANES, "home/icc/mphytbl", "home/mca/eom"]);
 /**
  * A rule: number (4 bytes), access (3), length of the value (1), value (4). 999 numbers a place that
  * is not in use; which are, differs between builds.
@@ -455,11 +580,15 @@ const CHANGING: ReadonlySet<string> = new Set([
 const RULE_LENGTH = 12;
 const UNUSED_RULE = 999;
 /**
- * The rules whose value is the engine's own finding, not a setting.
+ * The rules whose value is the engine's own finding, not a setting. No OEM has set one of them on
+ * any image upstream has at hand.
  *
  * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/OEMSettingsFile.swift#OEMSettingsFile.runningRules
  */
+const runningRules = (major: number): ReadonlySet<number> =>
+  major < 13 ? RUNNING_RULES : NUMBERED_RUNNING_RULES;
 const RUNNING_RULES: ReadonlySet<number> = new Set([0, 1, 2, 29, 31, 32]);
+const NUMBERED_RUNNING_RULES: ReadonlySet<number> = new Set([...RUNNING_RULES, 48, 49]);
 
 /**
  * `value` for `row`, whose default was `old` in the file 6 it was made for. Nothing where it does
@@ -474,7 +603,7 @@ function mergedValue(
   major: number,
   isRunning: boolean
 ): Uint8Array | undefined {
-  if (isRules(row, major)) {
+  if (isRules(row)) {
     // One file of many settings: each is judged by itself.
     const set = ruleValues(value);
     const before = old === undefined ? new Map<number, Rule>() : ruleValues(old);
@@ -487,7 +616,7 @@ function mergedValue(
       const setting = set.get(number);
       if (
         number === UNUSED_RULE ||
-        (isRunning && RUNNING_RULES.has(number)) ||
+        (isRunning && runningRules(major).has(number)) ||
         setting === undefined
       ) {
         continue;
@@ -497,12 +626,6 @@ function mergedValue(
       if (!same(setting.value, before.get(number)?.value)) out.set(setting.value, at + 8);
     }
     return out;
-  }
-  if (isRunning && row.key === SELF_TEST && value.length === 4) {
-    // Bit 15: the test has run.
-    const setting = value.slice();
-    setting[1] = (setting[1] ?? 0) & 0x7f;
-    return same(setting, old) ? row.value : setting;
   }
   return same(value, old) ? unset(row) : value;
 }
@@ -530,7 +653,7 @@ function droppedSettings(
       if (row.isFolder || !row.isOEM || same(value, old)) return false;
       const place = places.get(row.key);
       if (place === undefined) return true;
-      if (!isRules(row, major)) return false;
+      if (!isRules(row)) return false;
       const set = ruleValues(value);
       const known = ruleValues(place);
       if (set === undefined || known === undefined) return false;
@@ -539,7 +662,7 @@ function droppedSettings(
         const was = before.get(number);
         return (
           !known.has(number) &&
-          !(isRunning && RUNNING_RULES.has(number)) &&
+          !(isRunning && runningRules(major).has(number)) &&
           (was === undefined || !same(was.access, rule.access) || !same(was.value, rule.value))
         );
       });
@@ -552,8 +675,9 @@ function droppedSettings(
  *
  * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/OEMSettingsFile.swift#OEMSettingsFile.isRules
  */
-const isRules = (row: SettingsRow, major: number): boolean =>
-  major < 13 ? row.key === RULES : (Number.parseInt(row.key, 16) & 0xff_ffff) === 0x09_0100;
+const isRules = (row: SettingsRow): boolean =>
+  row.key === RULES ||
+  (/^[0-9a-f]+$/.test(row.key) && (Number.parseInt(row.key, 16) & 0xff_ffff) === 0x09_0100);
 
 interface Rule {
   readonly access: Uint8Array;

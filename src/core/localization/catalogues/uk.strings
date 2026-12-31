@@ -2720,10 +2720,10 @@
 "System Integrator ID for Intel Services" = "System Integrator ID для Intel Services";
 "Reserved ID, not used" = "Резервний ID, не використовується";
 "ME features: AMT, the MEBx menu and others" = "Функції ME: AMT, меню MEBx та інші";
+"Trace settings of the sensor hub (ISH)" = "Налаштування трасування сенсорного хаба (ISH)";
 "Parameters of the PCH's high-speed lanes" = "Параметри високошвидкісних ліній PCH";
 "Whether the first boot closes End of Manufacturing" = "Чи закривати End of Manufacturing під час першого ввімкнення";
 "Purpose unknown" = "Призначення невідоме";
-"For CSME %1$@, restoring it from the MFS working files is not supported." = "Для CSME %1$@ відновлення з робочих файлів MFS не підтримується.";
 "It cannot be restored from the MFS working files: they cannot be read." = "Відновити його з робочих файлів MFS неможливо: вони не читаються.";
 "It cannot be restored from the MFS working files; missing: %1$@." = "Відновити його з робочих файлів MFS неможливо: немає файлів %1$@.";
 "No ME region with a readable MFS in this file" = "У файлі немає ME-регіону, MFS якого можна прочитати";

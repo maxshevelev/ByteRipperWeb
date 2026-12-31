@@ -204,8 +204,8 @@ export const foreignIntel = (): string =>
   );
 
 /**
- * By the file's name, as the Configuration tab heads it, or by the number a file goes by from CSME 13
- * on.
+ * By the file's name, as the Configuration tab heads it, or by the number where CSME 13 or 14 has one
+ * that is not known.
  *
  * @upstream Modules/MEATool/Sources/MEATool/MEACleaning.swift#MEACleaning.name
  */
@@ -240,6 +240,8 @@ export function settingPurpose(name: string): string {
       return L("ME features: AMT, the MEBx menu and others");
     case "mphytbl":
       return L("Parameters of the PCH's high-speed lanes");
+    case "trace_config":
+      return L("Trace settings of the sensor hub (ISH)");
     case "eom":
       return L("Whether the first boot closes End of Manufacturing");
     default:
@@ -252,11 +254,6 @@ export function settingPurpose(name: string): string {
 /** @upstream Modules/MEATool/Sources/MEATool/MEACleaning.swift#MEACleaning.explanation */
 export function causeExplanation(cause: RefusalCause): string {
   switch (cause.kind) {
-    case "generation":
-      return L(
-        "For CSME %1$@, restoring it from the MFS working files is not supported.",
-        String(cause.major)
-      );
     case "unreadable":
       return L("It cannot be restored from the MFS working files: they cannot be read.");
     case "missing":

@@ -6,6 +6,6 @@
     "  python3 Skills/port-from-byteripper/scripts/port_report.py --set-base <sha>"
   ],
   "sourceRepo": "https://github.com/maxshevelev/ByteRipper",
-  "baseCommit": "b9e713257cc84de42b6e9f626b19c7475e5bd663",
-  "baselineNote": "A Keil C51 switch prints the values of its table (2026-12-31)"
+  "baseCommit": "561e108ab7a4f5e5cec80eefaa5c3bfa94365520",
+  "baselineNote": "The tests on copies of kept projects run again: they take the module, count revisions in their own store and bring the registry along (2026-12-31)"
 }

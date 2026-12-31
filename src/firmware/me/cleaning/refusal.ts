@@ -55,10 +55,6 @@ export type CleaningRefusal =
  * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.Refusal.Cause
  */
 export type RefusalCause =
-  | /** It is worked out for CSME 11 and 12 alone. */ {
-      readonly kind: "generation";
-      readonly major: number;
-    }
   | { readonly kind: "unreadable" }
   | /** These are gone, by path. */ { readonly kind: "missing"; readonly paths: readonly string[] };
 

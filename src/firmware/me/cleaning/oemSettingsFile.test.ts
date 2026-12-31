@@ -4,6 +4,7 @@ import {
   rebuiltSettings,
   SettingsNotRebuilt,
   settingsRows,
+  withoutAppendix,
 } from "@/firmware/me/cleaning/oemSettingsFile";
 import { bundledIntelConfigurations } from "@/firmware/me/data/intelConfigurations";
 import type { MFSLowLevelFile } from "@/firmware/me/fileSystem/mfs";
@@ -13,6 +14,7 @@ import {
   type NamedSetting,
   named,
   numbered,
+  numberedOEM,
   type RunningFile,
 } from "@/firmware/me/testing/meSettingsFiles";
 
@@ -64,7 +66,9 @@ describe("file 7 for another file 6", () => {
     expect(dropped(oem, old, list([1, 1, [1]], [2, 1, [2]], [3, 0, [3]]))).toEqual(["3"]);
     const file = (...of: [number, number][]) => list([RULES, 1, rules(of)]);
     const own = file([6, 0], [999, 0]);
-    expect(dropped(file([6, 0], [7, 5]), file([6, 0], [7, 1]), own)).toEqual(["10090100"]);
+    expect(dropped(file([6, 0], [7, 5]), file([6, 0], [7, 1]), own)).toEqual([
+      "home/policy/cfgmgr/cfg_rules",
+    ]);
     expect(dropped(file([6, 4], [7, 1]), file([6, 0], [7, 1]), own)).toEqual([]);
   });
 
@@ -357,5 +361,120 @@ describe("file 7 from the running files", () => {
     const result = rebuilt(files, intel);
     expect(values(result?.stream, 12)).toEqual({ "home/a/x": [2], "home/a/y": [1] });
     expect(result?.unread).toEqual(["home/a/y"]);
+  });
+
+  /** A low-level file with its integrity table behind it. */
+  const withTable = (index: number, content: number[], table: number): MFSLowLevelFile => ({
+    index,
+    content: Uint8Array.from([...content, ...new Array<number>(table).fill(0x77)]),
+    extents: [],
+    intact: true,
+  });
+
+  // The integrity table behind the content is of a length of its own.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/OEMSettingsFileTests.swift#OEMSettingsFileTests.testTheRunningSettingsOfNumberedFilesAreTaken
+  it.each([
+    [13, 1, 0x28, 0x28],
+    [13, 0x11, 0x38, 0x28],
+    [14, 2, 0x28, 0x28],
+    [14, 5, 0x34, 0x34],
+  ])("takes the running settings of CSME %i, platform %i", (major, platform, long, short) => {
+    const three = (one: number, five: number, last: number) =>
+      rules([
+        [1, one],
+        [5, five],
+        [48, last],
+      ]);
+    const intel = numberedOEM(
+      [0x1001_0000, [1, 1]],
+      [0x1002_0000, [0]],
+      [0x1009_0300, [1, 0, 0, 0]],
+      [0x1007_0000, [1]],
+      [RULES, three(0, 0, 0)]
+    );
+    const files = [
+      withTable(20, [9], long),
+      withTable(90, [1], long),
+      withTable(79, [7, 0x80, 0, 0], short),
+      withTable(30, [2], short),
+      withTable(70, three(8, 8, 1), long),
+    ];
+    const make = (files: MFSLowLevelFile[]) =>
+      rebuiltSettings({ files, old: intel, own: intel, major, platform });
+    const result = make(files);
+    const isReadable = platform === 0x11;
+    expect(values(result.stream, major)).toEqual({
+      "home/gpio/csme_pins": [9],
+      "home/mca/eom": [0],
+      "home/policy/Bist/auto_config": [7, 0, 0, 0],
+      "home/pavp/hdcp_ports": [isReadable ? 2 : 1],
+      "home/policy/cfgmgr/cfg_rules": three(0, 8, 0),
+    });
+    expect(result.unread).toEqual(isReadable ? [] : ["home/pavp/hdcp_ports"]);
+    expect(result.uncertain).toEqual(["home/mca/eom", "home/policy/cfgmgr/cfg_rules"]);
+    expect(() => make(files.slice(1))).toThrow(
+      expect.objectContaining({ reason: { missing: ["home/gpio/csme_pins"] } })
+    );
+  });
+
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/OEMSettingsFileTests.swift#OEMSettingsFileTests.testTheTraceSettingsAreNamedFromCSME13On
+  it("names the trace settings from CSME 13 on", () => {
+    const file6 = numberedOEM([0x1000_2600, [1]]);
+    const files = [withTable(262, [4], 0x28)];
+    const result = rebuiltSettings({ files, old: file6, own: file6, major: 13, platform: 1 });
+    expect(result.uncertain).toEqual(["home/ish_srv/trace_config"]);
+    const intel = named([["ish_srv/trace_config", 1, 0, [1]]]);
+    expect(rebuilt(running(["ish_srv/trace_config", [4]]), intel)?.uncertain).toEqual([]);
+  });
+
+  // Head and length as on a CSME 14 board: 4608 bytes built, 5076 running.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/OEMSettingsFileTests.swift#OEMSettingsFileTests.testWhatTheEngineAppendsToTheLanesIsTakenOff
+  it("takes off what the engine appends to the lanes", () => {
+    const built = new Uint8Array(4608).fill(5);
+    built.set([0xff, 0xff], 2);
+    built[10] = 8;
+    built.set([0, 0x0f, 0, 0, 0, 0, 0, 0], 20);
+    const running = new Uint8Array(5076).fill(6);
+    running.set(built);
+    running.set([243, 32], 2);
+    running[10] = 12;
+    running.set([71, 90, 0, 15], 20);
+    expect(withoutAppendix(running)).toEqual(built);
+    expect(withoutAppendix(built)).toEqual(built);
+    expect(withoutAppendix(Uint8Array.of(1, 2))).toEqual(Uint8Array.of(1, 2));
+    // The head of a CSME 13 board, 3992 bytes built.
+    const short = new Uint8Array(3992).fill(5);
+    short.set([0xff, 0xff], 2);
+    short.set([0x0f, 0, 8], 8);
+    short.set([0, 0x0f, 0, 0, 0, 0, 0, 0, 0, 0], 18);
+    const used = new Uint8Array(3992 + 384).fill(6);
+    used.set(short);
+    used.set([218, 192], 2);
+    used[10] = 12;
+    used.set([61, 186, 0, 15], 18);
+    expect(withoutAppendix(used)).toEqual(short);
+    running[20] = 0xff;
+    expect(withoutAppendix(running), "a place outside the file").toEqual(running);
+  });
+
+  // What the engine adds is no change by the OEM, so it is not told as lost.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/OEMSettingsFileTests.swift#OEMSettingsFileTests.testWhatTheEngineAddedIsNotADroppedSetting
+  it("does not name as dropped what the engine added", () => {
+    const kept: NamedSetting[] = [
+      ["a/x", 1, 0, [1]],
+      ["a/y", 1, 0, [1]],
+    ];
+    const old = named([
+      ...kept,
+      ["policy/Bist/auto_config", 1, 0, [1, 0, 0, 0]],
+      ["amt/skip_rtfd/ncsi", 1, 0, [7, 7]],
+    ]);
+    const files = running(
+      ["a/x", [1]],
+      ["a/y", [1]],
+      ["policy/Bist/auto_config", [1, 0x80, 0, 0]],
+      ["amt/skip_rtfd/ncsi", [7, 7, 9, 9]]
+    );
+    expect(rebuilt(files, old, named(kept))?.dropped).toEqual([]);
   });
 });

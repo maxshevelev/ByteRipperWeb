@@ -2721,10 +2721,10 @@
 "System Integrator ID for Intel Services" = "System Integrator ID für Intel Services";
 "Reserved ID, not used" = "Reservierte ID, nicht verwendet";
 "ME features: AMT, the MEBx menu and others" = "ME-Funktionen: AMT, das MEBx-Menü und andere";
+"Trace settings of the sensor hub (ISH)" = "Trace-Einstellungen des Sensor-Hubs (ISH)";
 "Parameters of the PCH's high-speed lanes" = "Parameter der Hochgeschwindigkeits-Lanes des PCH";
 "Whether the first boot closes End of Manufacturing" = "Ob der erste Start End of Manufacturing schließt";
 "Purpose unknown" = "Zweck unbekannt";
-"For CSME %1$@, restoring it from the MFS working files is not supported." = "Für CSME %1$@ wird die Wiederherstellung aus den MFS-Arbeitsdateien nicht unterstützt.";
 "It cannot be restored from the MFS working files: they cannot be read." = "Aus den MFS-Arbeitsdateien lässt sie sich nicht wiederherstellen: Sie sind nicht lesbar.";
 "It cannot be restored from the MFS working files; missing: %1$@." = "Aus den MFS-Arbeitsdateien lässt sie sich nicht wiederherstellen; es fehlen: %1$@.";
 "No ME region with a readable MFS in this file" = "Keine ME-Region mit lesbarem MFS in dieser Datei";

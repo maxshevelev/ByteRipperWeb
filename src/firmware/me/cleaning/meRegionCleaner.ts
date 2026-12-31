@@ -365,11 +365,9 @@ function oemSettings(
     if (source === undefined) {
       const { reason } = error;
       const cause: RefusalCause =
-        reason === "generation"
-          ? { kind: "generation", major }
-          : reason === "unreadable"
-            ? { kind: "unreadable" }
-            : { kind: "missing", paths: reason.missing };
+        reason === "unreadable"
+          ? { kind: "unreadable" }
+          : { kind: "missing", paths: reason.missing };
       const { isOEMDamaged: isDamaged } = configuration;
       throw new CleaningRefused({ kind: "noOEMConfiguration", isDamaged, cause });
     }
