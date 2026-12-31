@@ -102,8 +102,9 @@ never one the window has gone past, its things counted over every tab, its bytes
 tab's. The window is the app's page in its restore part, in the app's language and theme, given
 how the restore stands and nothing else; it comes up at the first word of a tab whose record has
 anything in it — a workspace with nothing in it shows none — and every other window is held, its
-menus too, until it goes. It goes by itself once every tab is through, before any tab says what
-did not open (`workspace:restore-shown`), and it never stays: a tab whose page has gone, does not
+menus too, until it goes — on macOS under a clear window over the whole of it, as Electron's way to
+disable one lays a grey sheet below its title bar. It goes by itself once every tab is through,
+before any tab says what did not open (`workspace:restore-shown`), and it never stays: a tab whose page has gone, does not
 answer or is closed, and a restore that failed, count as through, a quit takes it down, and no word
 from any tab for a minute (`RESTORE_STALL_MS`) takes it down too, as does a page of its own that
 does not load or has not drawn itself in a few seconds. Once down it does not come back in the same

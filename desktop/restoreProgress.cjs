@@ -103,6 +103,63 @@ function combine(tracks, floor = 0) {
 }
 
 /**
+ * Holds `other` out of reach on macOS, and answers what frees it. Electron's `setEnabled(false)`
+ * lays a half-seen sheet over the window there, which hangs below its title bar: a grey plate out
+ * of its place. So a clear window lies over the whole of it instead, its buttons included, and takes
+ * what is pressed, and the window cannot take the keys. Nothing is dimmed, as upstream's modal
+ * window dims nothing.
+ *
+ * @upstream-differs a clear window over each, where upstream runs the app modal for its panel
+ */
+function holdUnderGlass(BaseWindow, other) {
+  const glass = new BaseWindow({
+    ...other.getBounds(),
+    parent: other,
+    frame: false,
+    transparent: true,
+    hasShadow: false,
+    focusable: false,
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    show: false,
+  });
+  // Said outright: a window lets presses through where it is clear, unless it was told.
+  glass.setIgnoreMouseEvents(false);
+  other.setFocusable(false);
+  const cover = () => {
+    if (!glass.isDestroyed() && !other.isDestroyed()) glass.setBounds(other.getBounds());
+  };
+  // A window not shown yet is not brought up by what lies over it.
+  const show = () => {
+    cover();
+    if (!glass.isDestroyed()) glass.showInactive();
+  };
+  if (other.isVisible()) show();
+  other.on("show", show);
+  other.on("resize", cover);
+  other.on("move", cover);
+  return () => {
+    if (!glass.isDestroyed()) glass.destroy();
+    if (other.isDestroyed()) return;
+    other.removeListener("show", show);
+    other.removeListener("resize", cover);
+    other.removeListener("move", cover);
+    other.setFocusable(true);
+  };
+}
+
+/** Holds `other` out of reach, and answers what frees it. */
+function holdDisabled(other) {
+  other.setEnabled(false);
+  return () => {
+    if (!other.isDestroyed()) other.setEnabled(true);
+  };
+}
+
+/**
  * The window over the app: a page of the app's in its restore part, over every other window,
  * which are held out of reach until it goes — each made meanwhile too. Shown at once.
  *
@@ -121,6 +178,7 @@ function combine(tracks, floor = 0) {
  * @param deps.onFail its page did not load, went, or has not drawn itself in `readyMs`: the window
  *   is not left holding the others while it shows nothing
  * @param deps.readyMs how long the page may take (`RESTORE_READY_MS`)
+ * @param deps.platform the system, whose windows are held in its own way
  * @returns `{ update(state), close() }`
  */
 function restoreWindow({
@@ -134,6 +192,7 @@ function restoreWindow({
   onQuit,
   onFail,
   readyMs = RESTORE_READY_MS,
+  platform = process.platform,
 }) {
   const window = new BrowserWindow({
     // Until its page says what it comes to (`fit`).
@@ -157,11 +216,10 @@ function restoreWindow({
     },
   });
   window.setAlwaysOnTop(true, "modal-panel");
-  const held = [];
+  const frees = [];
   const hold = (other) => {
     if (other === window || other.isDestroyed() || !other.isEnabled()) return;
-    other.setEnabled(false);
-    held.push(other);
+    frees.push(platform === "darwin" ? holdUnderGlass(BaseWindow, other) : holdDisabled(other));
   };
   for (const other of BaseWindow.getAllWindows()) hold(other);
   const made = (_event, other) => hold(other);
@@ -224,7 +282,7 @@ function restoreWindow({
       ipcMain.removeListener("restore:ready", ready);
       // The others free first: a window destroyed while they are held hands the focus to another
       // program on Windows.
-      for (const other of held) if (!other.isDestroyed()) other.setEnabled(true);
+      for (const free of frees) free();
       if (!window.isDestroyed()) window.destroy();
     },
   };

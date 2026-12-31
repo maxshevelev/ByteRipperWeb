@@ -1,5 +1,6 @@
 // The restore of every tab taken together for the one window over the app (restoreProgress.cjs).
 const assert = require("node:assert/strict");
+const { EventEmitter } = require("node:events");
 const test = require("node:test");
 const { combine, standingOf, track } = require("../restoreProgress.cjs");
 
@@ -131,6 +132,7 @@ test("the window over the app holds every other until it goes, and shows once it
   alreadyHeld.enabled = false;
   let quits = 0;
   const shown = restoreWindow({
+    platform: "win32",
     BrowserWindow: Win,
     app,
     ipcMain,
@@ -177,7 +179,14 @@ test("the window over the app is as large as its page at the app's zoom", () => 
   const { restoreWindow } = require("../restoreProgress.cjs");
   const { Win, app, ipcMain } = fakeElectron();
   const tab = new Win();
-  const shown = restoreWindow({ BrowserWindow: Win, app, ipcMain, url: "u", preload: "p" });
+  const shown = restoreWindow({
+    platform: "win32",
+    BrowserWindow: Win,
+    app,
+    ipcMain,
+    url: "u",
+    preload: "p",
+  });
   const popup = Win.getAllWindows().at(-1);
   const fit = (height, sender = popup.webContents) =>
     ipcMain.emit("restore:fit", { sender }, height);
@@ -201,6 +210,7 @@ test("a window whose page does not load, goes or does not draw itself is given u
     new Win();
     let failed = 0;
     const shown = restoreWindow({
+      platform: "win32",
       BrowserWindow: Win,
       app,
       ipcMain,
@@ -221,6 +231,7 @@ test("a window whose page does not load, goes or does not draw itself is given u
   const { Win, app, ipcMain } = fakeElectron();
   let failed = 0;
   restoreWindow({
+    platform: "win32",
     BrowserWindow: Win,
     app,
     ipcMain,
@@ -238,7 +249,14 @@ test("the others are free before the window over the app is destroyed", () => {
   const { restoreWindow } = require("../restoreProgress.cjs");
   const { Win, app, ipcMain } = fakeElectron();
   const tab = new Win();
-  const shown = restoreWindow({ BrowserWindow: Win, app, ipcMain, url: "u", preload: "p" });
+  const shown = restoreWindow({
+    platform: "win32",
+    BrowserWindow: Win,
+    app,
+    ipcMain,
+    url: "u",
+    preload: "p",
+  });
   const popup = Win.getAllWindows().at(-1);
   let tabFreeAtDestroy;
   const destroy = popup.destroy.bind(popup);
@@ -248,4 +266,88 @@ test("the others are free before the window over the app is destroyed", () => {
   };
   shown.close();
   assert.equal(tabFreeAtDestroy, true);
+});
+
+// A disabled window has a half-seen sheet hung below its title bar on macOS.
+test("on macOS every other window is held under a clear one of its own size", () => {
+  const { restoreWindow } = require("../restoreProgress.cjs");
+  const { Win, app, ipcMain } = fakeElectron();
+  const glasses = [];
+  class Glass {
+    constructor(options) {
+      this.options = options;
+      this.shown = 0;
+      this.destroyed = false;
+      glasses.push(this);
+    }
+    static getAllWindows() {
+      return Win.getAllWindows();
+    }
+    setIgnoreMouseEvents(on) {
+      this.ignores = on;
+    }
+    setBounds(bounds) {
+      this.bounds = bounds;
+    }
+    showInactive() {
+      this.shown += 1;
+    }
+    isDestroyed() {
+      return this.destroyed;
+    }
+    destroy() {
+      this.destroyed = true;
+    }
+  }
+  const windowAt = (bounds, visible) => {
+    const events = new EventEmitter();
+    return Object.assign(new Win(), {
+      visible,
+      place: bounds,
+      getBounds() {
+        return this.place;
+      },
+      setFocusable(on) {
+        this.focusable = on;
+      },
+      events,
+      on: events.on.bind(events),
+      removeListener: events.removeListener.bind(events),
+    });
+  };
+  const seen = windowAt({ x: 10, y: 20, width: 800, height: 600 }, true);
+  const unseen = windowAt({ x: 0, y: 0, width: 400, height: 300 }, false);
+  const shown = restoreWindow({
+    BrowserWindow: Win,
+    BaseWindow: Glass,
+    app,
+    ipcMain,
+    url: "u",
+    preload: "p",
+    platform: "darwin",
+  });
+  assert.equal(glasses.length, 2);
+  assert.deepEqual(
+    glasses.map((one) => [one.options.parent, one.options.transparent, one.ignores, one.shown]),
+    [
+      [seen, true, false, 1],
+      [unseen, true, false, 0],
+    ]
+  );
+  assert.deepEqual(glasses[0].bounds, seen.place);
+  assert.deepEqual([seen.enabled, seen.focusable, unseen.focusable], [true, false, false]);
+  // The windows are placed while the restore runs.
+  seen.place = { x: 50, y: 60, width: 900, height: 700 };
+  seen.events.emit("resize");
+  assert.deepEqual(glasses[0].bounds, seen.place);
+  unseen.events.emit("show");
+  assert.equal(glasses[1].shown, 1);
+
+  shown.close();
+  assert.ok(glasses.every((one) => one.destroyed));
+  assert.deepEqual([seen.focusable, unseen.focusable], [true, true]);
+  assert.deepEqual(
+    ["show", "resize", "move"].map((name) => seen.events.listenerCount(name)),
+    [0, 0, 0]
+  );
 });
