@@ -345,6 +345,12 @@ export class AnalysisServerController {
     return this.deps.location.getSnapshot().status?.state.kind === "connected";
   }
 
+  /** The server is out of reach, or being reached: it may be back in a moment. */
+  private get isAway(): boolean {
+    const kind = this.deps.location.getSnapshot().status?.state.kind;
+    return kind === "unreachable" || kind === "connecting";
+  }
+
   /**
    * The server, or with none set the copy on this PC, says what there is; while it is being
    * reached, its list is being copied or it is out of reach, nobody does.
@@ -373,7 +379,6 @@ export class AnalysisServerController {
 
   /** @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.locationChanged */
   private locationChanged(): void {
-    const wasShowingTree = this.message === undefined;
     // Another server's boards are not this one's, nor are their ids.
     const server = this.serverRead();
     if (server !== undefined && server !== this.rootsServer) {
@@ -392,16 +397,23 @@ export class AnalysisServerController {
     if (
       this.isConnected &&
       this.loading === undefined &&
-      (!wasShowingTree || this.roots.length === 0)
+      (!this.catalogueShown || this.roots.length === 0)
     ) {
       this.loadCatalogue();
     }
     if (this.isConnected && this.storeHasAnswered) this.session.openWaitingPanels();
   }
 
-  /** @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.showState */
+  /**
+   * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.showState
+   * @upstream-differs a tree on screen stays while its server is out of reach or being reached again,
+   * the top line saying so: upstream puts the state in its place, and draws it anew a moment later
+   */
   private showState(): void {
-    if (!this.isConnected) this.showMessage({ kind: "connection" });
+    if (this.isAway && this.message === undefined && this.roots.length > 0) {
+      if (this.loading !== undefined) this.cancel(this.loading);
+      this.loading = undefined;
+    } else if (!this.isConnected) this.showMessage({ kind: "connection" });
     else if (this.message !== undefined && this.roots.length > 0) this.showTree();
   }
 
@@ -566,7 +578,7 @@ export class AnalysisServerController {
     // A tree on screen stays as it is, branches, choice and scroll, while the read is tried again:
     // a blip of the network does not take the person's place away. Only a read with nothing to
     // show puts up the reason.
-    if (!this.catalogueShown) {
+    if (this.message !== undefined || this.roots.length === 0) {
       this.roots = [];
       this.showMessage({ kind: "failure", failure });
     }
@@ -635,6 +647,11 @@ export class AnalysisServerController {
   private loadModules(node: CatalogTreeNode): void {
     const bridge = this.deps.bridge();
     if (node.children !== undefined || node.isLoading) return;
+    if (this.isAway) {
+      // Read with the catalogue once the server is back, the branch open as it is.
+      node.loadingChild ??= new CatalogTreeNode({ kind: "placeholder", failure: undefined });
+      return;
+    }
     if (bridge === undefined || !this.isConnected) return;
     node.isLoading = true;
     node.loadingChild = new CatalogTreeNode({ kind: "placeholder", failure: undefined });

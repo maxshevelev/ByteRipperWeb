@@ -221,6 +221,16 @@ class Heart {
     for (const stream of this.streams) stream.push(encodeUtf8("data: beat\n\n"));
   }
 
+  /** On the stream opened last alone, the ones before it dead. */
+  beatOnNewest(): void {
+    this.streams.at(-1)?.push(encodeUtf8("data: beat\n\n"));
+  }
+
+  /** On the stream opened first alone. */
+  beatOnOldest(): void {
+    this.streams[0]?.push(encodeUtf8("data: beat\n\n"));
+  }
+
   stop(): void {
     const streams = this.streams;
     this.streams = [];
@@ -1064,6 +1074,7 @@ describe("CodeAnalysisLocation", () => {
   });
 
   // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testALateHeartbeatIsADoubtThenALostConnection
+  // @upstream-differs a second stream is opened beside the quiet one, and the next beat comes on both
   it("takes a late heartbeat for a doubt, then for a lost connection", async () => {
     const { heart, clock, location, states } = await setUp();
     await location.connect(ADDRESS, "secret");
@@ -1077,6 +1088,7 @@ describe("CodeAnalysisLocation", () => {
     expect(location.isServerDoubtful).toBe(true);
     expect(states.at(-1)).toEqual({ kind: "connected", store: "store-one" });
 
+    await until("a second stream", () => heart.listeners === 2);
     heart.beat();
     await until("the next beat", () => !location.isServerDoubtful);
 
@@ -1088,6 +1100,122 @@ describe("CodeAnalysisLocation", () => {
     expect(location.isServerDoubtful).toBe(false);
     // The feed connects again at once: the server is up, and the heartbeat said otherwise.
     await until("connecting again", connected(location));
+    location.close();
+  });
+
+  // @web-only a stream through a relay may die without a word, all else going on
+  it("opens a new stream for one gone quiet, and does not lose the connection for it", async () => {
+    const { server, heart, clock, location, states } = await setUp();
+    const heartbeats = (): number =>
+      server.requests.filter((request) => pathOf(request) === "heartbeat").length;
+    await location.connect(ADDRESS, "secret");
+    await until("the connection", connected(location));
+    await until("the heartbeat", () => heart.listeners === 1);
+    heart.beat();
+    await until("a turn", () => true);
+    // Each stream beats once, as the server does when asked, and is dead from then on.
+    for (let stream = 2; stream <= 6; stream++) {
+      clock.advance(HeartbeatWatch.doubtfulAfter);
+      await until("a second stream", () => heartbeats() === stream && heart.listeners === 2);
+      heart.beatOnNewest();
+      await until("the first let go", () => heart.listeners === 1);
+      expect(location.isServerDoubtful).toBe(false);
+    }
+    expect(location.state.kind).toBe("connected");
+    expect(states.filter((state) => state.kind === "unreachable")).toEqual([]);
+    location.close();
+    expect(heart.listeners).toBe(0);
+  });
+
+  // @web-only a relay that holds the beats back hands them over late on any stream
+  it("keeps a stream whose beats come late together, and opens others ever more seldom", async () => {
+    const { server, heart, clock, location, states } = await setUp();
+    const heartbeats = (): number =>
+      server.requests.filter((request) => pathOf(request) === "heartbeat").length;
+    await location.connect(ADDRESS, "secret");
+    await until("the connection", connected(location));
+    await until("the heartbeat", () => heart.listeners === 1);
+    const settled = async () => {
+      for (let turn = 0; turn < 100; turn++) await Promise.resolve();
+    };
+    for (let second = 1; second <= 240; second++) {
+      clock.advance(1);
+      await settled();
+      expect(heart.listeners).toBeLessThanOrEqual(2);
+      if (second % 12 === 0) heart.beatOnOldest();
+      await settled();
+    }
+    expect(states.filter((state) => state.kind === "unreachable")).toEqual([]);
+    expect(heart.listeners).toBe(1);
+    expect(heartbeats()).toBeLessThanOrEqual(8);
+    location.close();
+  });
+
+  // @web-only the poll asked again may bring nothing: what the one cut had copied is news all the same
+  it("tells of what a poll copied before it was cut", async () => {
+    const { server, feed, heart, clock, location, changes } = await setUp();
+    await location.connect(ADDRESS, "secret");
+    await until("the connection", connected(location));
+    await until("the heartbeat", () => heart.listeners === 1);
+    await until("the feed's long poll", () => feed.polls === 1);
+    heart.beat();
+    const usual = server.override;
+    let cut = false;
+    server.override = (request) => {
+      if (pathOf(request) !== "library" || cut) return usual?.(request);
+      cut = true;
+      return answer(502);
+    };
+    await writeAnalysis(server.store, module("new"), recipe, artifact(1));
+    const told = changes.length;
+    server.changes = {
+      store: server.storeID,
+      epoch: "another",
+      seq: server.seq,
+      modules: [],
+      resync: true,
+    };
+    feed.answer();
+    await until("the cut", () => cut);
+    for (let turn = 0; turn < 200; turn++) await Promise.resolve();
+    expect(location.state.kind).toBe("connected");
+    expect(changes.length).toBe(told);
+    clock.advance(2);
+    await until("the poll asked again", () => feed.polls === 1);
+    feed.answer();
+    await until("the word of it", () => changes.length > told);
+    expect(changes.at(-1)).toBeUndefined();
+    location.close();
+  });
+
+  // @web-only a long poll through a relay may be cut while the server beats
+  it("asks the feed again when a poll is cut while the server is heard, a few times", async () => {
+    const { server, feed, heart, clock, location } = await setUp();
+    const hellos = (): number =>
+      server.requests.filter((request) => pathOf(request) === "hello").length;
+    await location.connect(ADDRESS, "secret");
+    await until("the connection", connected(location));
+    await until("the heartbeat", () => heart.listeners === 1);
+    await until("the feed's long poll", () => feed.polls === 1);
+    const before = hellos();
+    const settled = async () => {
+      for (let turn = 0; turn < 200; turn++) await Promise.resolve();
+    };
+    for (let cut = 1; cut <= 3; cut++) {
+      heart.beat();
+      await settled();
+      feed.fail(new Error("The network connection was lost."));
+      await settled();
+      expect(location.state.kind).toBe("connected");
+      clock.advance(2);
+      await until("the next poll", () => feed.polls === 1);
+    }
+    expect(hellos()).toBe(before);
+    // Cut every time, it is a lost connection whatever beats.
+    heart.beat();
+    await settled();
+    feed.fail(new Error("The network connection was lost."));
+    await until("the loss", () => location.state.kind === "unreachable");
     location.close();
   });
 
@@ -1145,24 +1273,27 @@ describe("CodeAnalysisLocation", () => {
   });
 
   // @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.listen
-  it("asks a busy server for its heartbeat again soon, and does not call it an older one", async () => {
-    const { server, clock, location } = await setUp();
-    const usual = server.override;
-    let busy = true;
-    server.override = (request) =>
-      busy && pathOf(request) === "heartbeat" ? answer(503) : usual?.(request);
-    const heartbeats = (): number =>
-      server.requests.filter((request) => pathOf(request) === "heartbeat").length;
-    await location.connect(ADDRESS, "secret");
-    await until("the connection", connected(location));
-    await until("the refusal", () => heartbeats() === 1);
-    await until("a turn", () => true);
-    expect(location.serverHasNoHeartbeat).toBe(false);
-    busy = false;
-    clock.advance(5);
-    await until("asking again", () => heartbeats() === 2);
-    location.close();
-  });
+  it.each([429, 502, 503, 504])(
+    "asks for the heartbeat again soon after a %i, and does not call the server an older one",
+    async (status) => {
+      const { server, clock, location } = await setUp();
+      const usual = server.override;
+      let busy = true;
+      server.override = (request) =>
+        busy && pathOf(request) === "heartbeat" ? answer(status) : usual?.(request);
+      const heartbeats = (): number =>
+        server.requests.filter((request) => pathOf(request) === "heartbeat").length;
+      await location.connect(ADDRESS, "secret");
+      await until("the connection", connected(location));
+      await until("the refusal", () => heartbeats() === 1);
+      await until("a turn", () => true);
+      expect(location.serverHasNoHeartbeat).toBe(false);
+      busy = false;
+      clock.advance(5);
+      await until("asking again", () => heartbeats() === 2);
+      location.close();
+    }
+  );
 
   // @web-only upstream's backoff, which no upstream test measures: 2 s, doubled after each failure, up to a minute
   it("waits longer after each failure, up to a minute", async () => {

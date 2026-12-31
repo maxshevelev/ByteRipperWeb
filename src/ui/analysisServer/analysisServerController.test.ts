@@ -492,20 +492,23 @@ describe("the analysis server's tree", () => {
   });
 
   // @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.locationChanged
-  it("puts the connection's state in the tree's place, and reads again once it is back", async () => {
+  // @upstream-differs the tree stays while its server is out of reach
+  it("keeps the tree while the server is away, and reads it again in place once it is back", async () => {
     const { server, tab, connection, names, message, row } = await opened();
     tab.choose(row("M0").key);
     server.modules = 2;
     connection({ kind: "connecting" });
-    expect(message()).toEqual({ kind: "connection" });
+    expect(message()).toBeUndefined();
+    expect(names()).toEqual(["NM-D711", "H1CN56WW", "M0"]);
     // The pointer brings the tab forward meanwhile: nothing is asked of a server out of reach.
     const before = server.asked.length;
     tab.refresh();
     expect(server.asked.length).toBe(before);
     connection({ kind: "unreachable", reason: "no answer" });
-    expect(message()).toEqual({ kind: "connection" });
+    expect(message()).toBeUndefined();
+    expect(names()).toEqual(["NM-D711", "H1CN56WW", "M0"]);
     connection({ kind: "connected", store: "s" });
-    // The tree is back at once, and is the server's a moment later, the choice kept.
+    // The tree is the server's a moment later, never gone meanwhile, the choice kept.
     expect(message()).toBeUndefined();
     await settle();
     expect(names()).toEqual(["NM-D711", "H1CN56WW", "M0", "M1"]);
@@ -514,6 +517,49 @@ describe("the analysis server's tree", () => {
     const read = server.asked.length;
     connection({ kind: "connected", store: "s" }, true);
     expect(server.asked.length).toBe(read);
+  });
+
+  // @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.showState
+  it("shows no tree to a server that refuses the token, nor with none set", async () => {
+    for (const state of [{ kind: "refused", reason: "no" }, { kind: "local" }] as const) {
+      const { tab, connection, message } = await opened();
+      connection({ kind: "unreachable", reason: "no answer" });
+      expect(message()).toBeUndefined();
+      connection(state);
+      expect(message()).toEqual({ kind: "connection" });
+      tab.close();
+    }
+  });
+
+  it("says that a branch opened while the server is away waits to be read", async () => {
+    const { server, tab, connection, row, names } = setUp();
+    tab.refresh();
+    await settle();
+    connection({ kind: "unreachable", reason: "no answer" });
+    const asked = server.asked.length;
+    tab.toggle(row("NM-D711"));
+    tab.toggle(row("H1CN56WW"));
+    expect(server.asked.length).toBe(asked);
+    expect(tab.store.getSnapshot().rows.at(-1)?.node.kind.kind).toBe("placeholder");
+    connection({ kind: "connected", store: "s" });
+    await settle();
+    expect(names()).toEqual(["NM-D711", "H1CN56WW", "M0"]);
+  });
+
+  // The way back may fail too: the place in the tree is kept.
+  it("keeps the tree when the read after a lost connection fails", async () => {
+    const { server, connection, names, message, pauses } = await opened();
+    connection({ kind: "unreachable", reason: "no answer" });
+    server.refusal = { ok: false, failure: { kind: "other", message: "down" } };
+    connection({ kind: "connected", store: "s" });
+    await settle();
+    expect(message()).toBeUndefined();
+    expect(names()).toEqual(["NM-D711", "H1CN56WW", "M0"]);
+    server.refusal = undefined;
+    server.modules = 2;
+    pauses.at(-1)?.run();
+    await settle();
+    expect(names()).toEqual(["NM-D711", "H1CN56WW", "M0", "M1"]);
   });
 
   // @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.locationChanged
@@ -766,7 +812,7 @@ describe("the analysis server's tree", () => {
     connection({ kind: "unreachable", reason: "gone" });
     server.release();
     await settle();
-    expect(message()).toEqual({ kind: "connection" });
+    expect(message()).toBeUndefined();
     expect(names()).toEqual(["NM-D711", "H1CN56WW", "M0"]);
   });
 

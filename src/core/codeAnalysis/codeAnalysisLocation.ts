@@ -370,6 +370,29 @@ const errorText = (error: unknown): string =>
 /** How long the feed's long poll waits for a change, in seconds. */
 const FEED_WAIT = 25;
 
+/** How often in a row the feed's poll may fail while the server is heard, before it is a lost connection. */
+const FEED_HICCUPS = 3;
+
+/** A failure of the way to the server, or a server too busy to answer; not its word on anything. */
+const isPassing = (error: unknown): boolean =>
+  error instanceof RemoteStoreFailure &&
+  (error.reason.kind === "unreachable" ||
+    (error.reason.kind === "refused" && [429, 502, 503, 504].includes(error.reason.status)));
+
+/** How long to go without another stream after one opened beside a quiet one brought nothing, in seconds. */
+const SPARE_PAUSE = { first: 8, longest: 60 };
+
+/** One stream of the server's heartbeat. */
+interface HeartbeatStream {
+  readonly signal: Cancellation;
+  /** When it was last heard, or opened if not heard yet. */
+  quietSince: Date;
+  /** Whether a beat came of it. */
+  heard: boolean;
+  /** Its end: refused, cut, or let go. */
+  ended: Promise<void>;
+}
+
 /**
  * Where the app reads its code analyses: a `byteripper-server`, through a mirror on this machine.
  * There is no mode to choose: with the server's address and a token the app is connected; without
@@ -412,6 +435,12 @@ export class CodeAnalysisLocation {
   private listening: Cancellation | undefined;
   private heartbeatWatch = new HeartbeatWatch();
   private stopHeartbeatTimer: (() => void) | undefined;
+  /** The heartbeat's stream, and the one opened beside it once it went quiet. */
+  private stream: HeartbeatStream | undefined;
+  private spare: HeartbeatStream | undefined;
+  /** No other spare before this moment, and how long after the next one that brings nothing. */
+  private noSpareBefore: Date | undefined;
+  private sparePause = SPARE_PAUSE.first;
   private stopNetworkWatch: (() => void) | undefined;
   private hasNetwork = true;
   private readonly writer: string | undefined;
@@ -901,6 +930,7 @@ export class CodeAnalysisLocation {
     const tick = (): void => {
       this.stopHeartbeatTimer = this.clock.after(1, () => {
         if (listening.aborted) return;
+        this.replaceQuietStream(remote, listening);
         this.checkHeartbeat(this.clock.now());
         tick();
       });
@@ -917,6 +947,12 @@ export class CodeAnalysisLocation {
   private stopWatchingTheConnection(): void {
     this.listening?.cancel();
     this.listening = undefined;
+    this.stream?.signal.cancel();
+    this.stream = undefined;
+    this.spare?.signal.cancel();
+    this.spare = undefined;
+    this.noSpareBefore = undefined;
+    this.sparePause = SPARE_PAUSE.first;
     this.stopHeartbeatTimer?.();
     this.stopHeartbeatTimer = undefined;
     this.stopNetworkWatch?.();
@@ -947,27 +983,105 @@ export class CodeAnalysisLocation {
    * the token; a busy one sooner.
    *
    * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.listen
+   * @upstream-differs a stream gone quiet is replaced by a new one (`replaceQuietStream`), and a relay's
+   * 502 or 504 is asked again as soon as a busy server's 503
    */
   private async listen(remote: RemoteStore, signal: Cancellation): Promise<void> {
     while (!signal.aborted) {
+      this.stream ??= this.openStream(remote, signal);
+      const { stream } = this;
+      let failure: unknown;
       try {
-        await remote.listenToHeartbeat(() => {
-          if (!signal.aborted) this.heartbeatHeard();
-        }, signal);
+        await stream.ended;
       } catch (error) {
-        if (signal.aborted) return;
-        if (error instanceof RemoteStoreFailure && error.reason.kind === "refused") {
-          const status = error.reason.status;
-          if (status === 404) {
-            this.heartbeatWatch.serverHasNoHeartbeat();
-            this.checkHeartbeat(this.clock.now());
-          }
-          await this.sleep(status === 429 || status === 503 ? 5 : 60, signal);
-          continue;
+        failure = error;
+      }
+      if (signal.aborted) return;
+      // The one beside it was heard, and stands in its place.
+      if (this.stream !== stream) continue;
+      this.stream = this.spare;
+      this.spare = undefined;
+      if (this.stream !== undefined) continue;
+      if (failure instanceof RemoteStoreFailure && failure.reason.kind === "refused") {
+        if (failure.reason.status === 404) {
+          this.heartbeatWatch.serverHasNoHeartbeat();
+          this.checkHeartbeat(this.clock.now());
         }
+        await this.sleep(isPassing(failure) ? 5 : 60, signal);
+        continue;
       }
       await this.sleep(2, signal);
     }
+  }
+
+  /** @web-only a beat counts whichever of the two streams brings it */
+  private openStream(remote: RemoteStore, listening: Cancellation): HeartbeatStream {
+    const stream: HeartbeatStream = {
+      signal: new Cancellation(),
+      quietSince: this.clock.now(),
+      heard: false,
+      ended: Promise.resolve(),
+    };
+    stream.ended = remote.listenToHeartbeat(() => {
+      if (listening.aborted || stream.signal.aborted) return;
+      stream.quietSince = this.clock.now();
+      stream.heard = true;
+      if (this.spare === stream) {
+        const quiet = this.stream;
+        this.stream = stream;
+        this.spare = undefined;
+        this.sparePause = SPARE_PAUSE.first;
+        quiet?.signal.cancel();
+      } else if (this.spare !== undefined) {
+        // Only late: a relay may hold beats back and hand them over together.
+        this.dropSpare();
+      }
+      this.heartbeatHeard();
+    }, stream.signal);
+    return stream;
+  }
+
+  /**
+   * Opens a second stream beside one on which a beat is late, and lets the first go once the second
+   * is heard: a way through a relay can die without a word, and waiting on it would find the server
+   * lost again and again while it answers everything else. The first is kept until then, since a
+   * relay that holds beats back would hold back the new stream's too. A second one that brings
+   * nothing is let go, the next one tried later each time: the server counts them.
+   *
+   * @web-only upstream waits on the same stream until its request times out, a minute later
+   */
+  private replaceQuietStream(remote: RemoteStore, listening: Cancellation): void {
+    if (this.stream === undefined) return;
+    const now = this.clock.now();
+    const quiet = (stream: HeartbeatStream): number =>
+      (now.getTime() - stream.quietSince.getTime()) / 1000;
+    if (this.spare !== undefined) {
+      if (quiet(this.spare) >= HeartbeatWatch.lostAfter) this.dropSpare();
+      return;
+    }
+    if (quiet(this.stream) < HeartbeatWatch.doubtfulAfter) return;
+    if (this.noSpareBefore !== undefined && now < this.noSpareBefore) return;
+    const spare = this.openStream(remote, listening);
+    this.spare = spare;
+    const over = (): void => {
+      if (this.spare === spare) this.dropSpare();
+    };
+    spare.ended.then(over, over);
+  }
+
+  private dropSpare(): void {
+    this.spare?.signal.cancel();
+    this.spare = undefined;
+    this.noSpareBefore = new Date(this.clock.now().getTime() + this.sparePause * 1000);
+    this.sparePause = Math.min(this.sparePause * 2, SPARE_PAUSE.longest);
+  }
+
+  /** Whether the server beats now, on a stream that is open. */
+  private get isHeard(): boolean {
+    const { stream } = this;
+    if (stream === undefined || !stream.heard) return false;
+    const quiet = (this.clock.now().getTime() - stream.quietSince.getTime()) / 1000;
+    return quiet < HeartbeatWatch.doubtfulAfter;
   }
 
   /** @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.heartbeatHeard */
@@ -1168,7 +1282,8 @@ export class CodeAnalysisLocation {
    *
    * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.follow
    * @upstream-differs also tells the listeners what the mirror's copy changed, which upstream's
-   * folder watch finds by itself; a failure that is not the server's goes whole to the log
+   * folder watch finds by itself; a failure that is not the server's goes whole to the log; and a
+   * poll that fails while the server beats is asked again, the connection not lost for it
    */
   private async follow(
     mirror: StoreMirror,
@@ -1190,13 +1305,30 @@ export class CodeAnalysisLocation {
           this.log?.(`collecting the mirror's garbage failed: ${errorText(error)}`);
         });
         pause = 2;
+        let hiccups = 0;
+        // Not taken anew for a poll asked again: what the one cut had copied is told of too.
+        let before = this.files.changes;
         while (!signal.aborted) {
-          const before = this.files.changes;
-          const modules = await mirror.follow(FEED_WAIT, signal);
+          let modules: readonly SHA256Digest[];
+          try {
+            modules = await mirror.follow(FEED_WAIT, signal);
+          } catch (error) {
+            if (signal.aborted) return;
+            // A long poll cut on its way is no lost connection while the server is heard. The mirror
+            // stands where it stood, so the next poll brings what this one would have.
+            hiccups += 1;
+            // Another store served from here on is connected to, not polled.
+            const moved = mirror.servedStoreID !== storeID;
+            if (moved || hiccups > FEED_HICCUPS || !isPassing(error) || !this.isHeard) throw error;
+            await this.sleep(2, signal);
+            continue;
+          }
+          hiccups = 0;
           if (signal.aborted) return;
           if (modules.length > 0) this.storeChanged(modules);
           // The feed started over, or brought a registry: the copy changed, and no list says what.
           else if (this.files.changes !== before) this.storeChanged(undefined);
+          before = this.files.changes;
           if (mirror.translationsMayHaveChanged) {
             this.tell((listener) => listener.translationsMayHaveChanged?.());
           }
