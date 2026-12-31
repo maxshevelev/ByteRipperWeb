@@ -58,11 +58,12 @@ export class StoreMirror {
   private readonly agentTools: (word: string | undefined) => void;
 
   /**
-   * Whether the server said, as it was last connected to, that it gives no module's own bytes.
+   * Told whether the server gives a module's own bytes, as each `hello` brings it, before anything
+   * is copied; undefined from a server that predates the word.
    *
-   * @web-only the owner's decision of 2026-12-31; agreed with upstream, which does not have it yet
+   * @web-only the owner's decision of 2026-12-31; upstream's `6a007bf6`, past the baseline
    */
-  withholdsModules = false;
+  private readonly givesModules: (word: boolean | undefined) => void;
 
   /**
    * @param mirrorsRoot the folder holding one mirror per served store.
@@ -73,8 +74,10 @@ export class StoreMirror {
     remote: RemoteStore,
     files: StoreFiles,
     mirrorsRoot: string,
-    agentTools: (word: string | undefined) => void = () => undefined
+    agentTools: (word: string | undefined) => void = () => undefined,
+    givesModules: (word: boolean | undefined) => void = () => undefined
   ) {
+    this.givesModules = givesModules;
     this.agentTools = agentTools;
     this.remote = remote;
     this.files = files;
@@ -95,7 +98,7 @@ export class StoreMirror {
   async connect(signal?: StoreSignal): Promise<ContentStore> {
     const hello = await this.remote.hello(signal);
     this.agentTools(hello.agentTools);
-    this.withholdsModules = hello.givesModules === false;
+    this.givesModules(hello.givesModules);
     // Given up meanwhile for another server: its store may be the same one, and must go on asking
     // that other.
     if (signal?.aborted === true) throw signal.reason ?? new Error("The connection was given up.");
@@ -169,7 +172,7 @@ export class StoreMirror {
     if (changes.resync || changes.epoch !== epoch) {
       // Started again, perhaps as another build: what it said of itself is asked again.
       if (changes.epoch !== epoch) {
-        this.withholdsModules = (await this.remote.hello(signal)).givesModules === false;
+        this.givesModules((await this.remote.hello(signal)).givesModules);
       }
       await this.syncAll(store, signal);
       this.epoch = changes.epoch;

@@ -15,6 +15,7 @@ import {
   resetWindowLaunchForTesting,
 } from "@/platform/desktop/desktopWindows";
 import { bookmarksIn, bookmarksStore, marksFor } from "@/state/bookmarksStore";
+import type { CodeAnalysisSnapshot } from "@/state/codeAnalysisStore";
 import { codeBadge, showsCode } from "@/state/codeScreen";
 import { EMPTY_DOCK } from "@/state/fragmentDock";
 import {
@@ -254,6 +255,7 @@ describe("the menu over a tab with no files", () => {
 function reader() {
   const readings: { module: string; answer: (read: CatalogModuleOpened) => void }[] = [];
   const cancelled: string[] = [];
+  const location = createStore<CodeAnalysisSnapshot>({ available: false } as never);
   const tab = new AnalysisServerController({
     bridge: () =>
       ({
@@ -263,12 +265,12 @@ function reader() {
         onCatalogue: () => () => undefined,
         onTranslations: () => () => undefined,
       }) as never,
-    location: createStore({ available: false } as never),
+    location,
     read: (module) => new Promise((answer) => readings.push({ module, answer })),
     readPanel: async () => ({ atHand: false }),
     after: () => () => undefined,
   });
-  return { tab, readings, cancelled };
+  return { tab, readings, cancelled, location };
 }
 
 const alert = () => workspaceStore.getSnapshot().alert;
@@ -347,6 +349,27 @@ describe("Open with Code", () => {
       });
       expect(dock().panels).toEqual([]);
     }
+  });
+
+  /** @web-only upstream has it untested, in `AnalysisServerViewController.showState` */
+  it("lets its reading go, with no error, once the server says it gives no modules", async () => {
+    const { tab, readings, cancelled, location } = reader();
+    const says = (word: object) =>
+      location.update(
+        (state) =>
+          ({ ...state, status: { state: { kind: "connected", store: "s" }, ...word } }) as never
+      );
+    says({});
+    tab.openCode("a".repeat(64));
+    says({ withholdsModules: true });
+    expect(cancelled).toHaveLength(1);
+    expect(tab.store.getSnapshot().openingModule).toBeUndefined();
+    readings[0]?.answer({ ok: false, failure: { kind: "noBytes" } });
+    await settled();
+    expect(alert()).toBeUndefined();
+    tab.openCode("a".repeat(64));
+    expect(readings).toHaveLength(1);
+    tab.close();
   });
 
   /** @upstream ByteRipperTests/AnalysisServerDockTests.swift#AnalysisServerDockTests.testClosingTheTabLetsItsPanelsAndAReadingGo */

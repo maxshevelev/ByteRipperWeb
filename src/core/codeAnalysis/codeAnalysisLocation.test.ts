@@ -421,29 +421,39 @@ describe("CodeAnalysisLocation", () => {
     location.close();
   });
 
-  // @web-only the owner's decision of 2026-12-31; upstream does not have it yet
+  // @web-only the owner's decision of 2026-12-31; upstream's `6a007bf6`, past the baseline
   it("takes the server's word that it gives no modules, and only that", async () => {
     const { server, location } = await setUp();
     const says = async (word: boolean | undefined) => {
       server.givesModules = word;
       await location.connect(ADDRESS, "secret");
       await until("the connection", () => location.state.kind === "connected");
-      return location.withholdsModules;
+      return location.givesModules;
     };
-    expect(location.withholdsModules).toBe(false);
-    expect(await says(false)).toBe(true);
-    expect(await says(true)).toBe(false);
-    expect(await says(undefined)).toBe(false);
+    expect(location.givesModules).toBe(true);
+    expect(await says(false)).toBe(false);
+    expect(await says(true)).toBe(true);
+    expect(await says(false)).toBe(false);
+    expect(await says(undefined)).toBe(true);
+    // Another server's word is not this one's, and is let go under no "connected".
+    expect(await says(false)).toBe(false);
+    const heard: [string, boolean][] = [];
+    location.subscribe({
+      stateChanged: () => heard.push([location.state.kind, location.givesModules]),
+    });
+    await location.apply();
+    expect(heard).toContainEqual(["connecting", true]);
+    expect(heard).not.toContainEqual(["connected", true]);
     location.close();
   });
 
-  // @web-only the owner's decision of 2026-12-31; upstream does not have it yet
+  // @web-only the owner's decision of 2026-12-31; upstream's `6a007bf6`, past the baseline
   it("asks a server started again between two polls whether it gives modules, and says so", async () => {
     const { server, feed, location } = await setUp();
     await location.connect(ADDRESS, "secret");
     await until("the connection", connected(location));
     const heard: boolean[] = [];
-    location.subscribe({ stateChanged: () => heard.push(location.withholdsModules) });
+    location.subscribe({ stateChanged: () => heard.push(location.givesModules) });
     const restart = async (epoch: string) => {
       await until("the poll", () => feed.polls === 1);
       server.epoch = epoch;
@@ -458,7 +468,7 @@ describe("CodeAnalysisLocation", () => {
     server.givesModules = true;
     await restart("epoch-four");
     await until("the other word", () => heard.length === 2);
-    expect(heard).toEqual([true, false]);
+    expect(heard).toEqual([false, true]);
     expect(location.state.kind).toBe("connected");
     location.close();
   });

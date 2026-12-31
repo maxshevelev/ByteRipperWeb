@@ -197,7 +197,7 @@ export interface CodeAnalysisStatus {
   readonly hasMirror: boolean;
   /** Which of the tools of the code an agent is given (`CodeAnalysisLocation.agentAccess`). */
   readonly agentAccess: AgentAccess;
-  /** There when the server gives no module's own bytes (`CodeAnalysisLocation.withholdsModules`). */
+  /** There when the server gives no module's own bytes (`CodeAnalysisLocation.givesModules`). */
   readonly withholdsModules?: true;
 }
 
@@ -959,7 +959,7 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
     serverHasNoHeartbeat: location.serverHasNoHeartbeat,
     hasMirror: location.root !== undefined,
     agentAccess: location.agentAccess,
-    ...(location.withholdsModules ? { withholdsModules: true } : {}),
+    ...(location.givesModules ? {} : { withholdsModules: true }),
   });
 
   const settings = async (): Promise<CodeAnalysisShownSettings> => ({

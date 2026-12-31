@@ -601,13 +601,22 @@ export class CodeAnalysisLocation {
   }
 
   /**
-   * Whether the server read gives no module's own bytes, by its own word: its modules are read in
-   * the catalogue, not opened. A server that does not say is taken to give them.
+   * Whether the server gives out modules' own bytes, by its word in `hello`: where it does not, a
+   * module's code opens only from a dump that holds it, and nothing offers to open it without one.
+   * True until a server says otherwise.
    *
-   * @web-only the owner's decision of 2026-12-31; agreed with upstream, which does not have it yet
+   * @web-only the owner's decision of 2026-12-31; upstream's `6a007bf6`, past the baseline
    */
-  get withholdsModules(): boolean {
-    return this.currentMirror?.withholdsModules === true;
+  get givesModules(): boolean {
+    return this.currentGivesModules;
+  }
+
+  private currentGivesModules = true;
+
+  private setGivesModules(gives: boolean): void {
+    if (gives === this.currentGivesModules) return;
+    this.currentGivesModules = gives;
+    this.tell((listener) => listener.stateChanged?.());
   }
 
   /** @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.kept */
@@ -761,15 +770,25 @@ export class CodeAnalysisLocation {
       this.setRoot(copy);
       if (withheld === undefined) this.setState({ kind: "local" });
       else this.setReasoned("refused", withheld);
+      this.setGivesModules(true);
       return;
     }
     const remote = new RemoteStore(server.url, server.token, this.transport, this.serverName);
-    const mirror = new StoreMirror(remote, this.files, this.mirrorsRoot, (word) =>
-      this.told(word, generation, server)
+    const mirror = new StoreMirror(
+      remote,
+      this.files,
+      this.mirrorsRoot,
+      (word) => this.told(word, generation, server),
+      (word) => {
+        if (generation === this.generation) this.setGivesModules(word ?? true);
+      }
     );
     this.currentRemote = remote;
     this.currentMirror = mirror;
     this.setState({ kind: "connecting" });
+    // After the state of this server is set: its change is told of, and under the last one's it
+    // would pass for a connection.
+    this.setGivesModules(true);
     // The mirror of the store this machine last copied is read at once, so the badges do not wait
     // on the network — or on a server that is off. It is registered first: a panel restored at
     // launch reads it before the connection, and must find a mirror. With none copied yet nothing is
@@ -1108,13 +1127,8 @@ export class CodeAnalysisLocation {
         pause = 2;
         while (!signal.aborted) {
           const before = this.files.changes;
-          const withheld = mirror.withholdsModules;
           const modules = await mirror.follow(FEED_WAIT, signal);
           if (signal.aborted) return;
-          // Told with the state, which a server started again between two polls does not change.
-          if (mirror.withholdsModules !== withheld) {
-            this.tell((listener) => listener.stateChanged?.());
-          }
           if (modules.length > 0) this.storeChanged(modules);
           // The feed started over, or brought a registry: the copy changed, and no list says what.
           else if (this.files.changes !== before) this.storeChanged(undefined);

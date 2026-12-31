@@ -189,6 +189,8 @@ export class AnalysisServerController {
   private opening: Reading | undefined;
   private openingModule: string | undefined;
   private heard: string | undefined;
+  /** `offersCode` as the card was last shown with it. */
+  private offered = true;
   private readonly stop: () => void;
   /** @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.catalogueObserver */
   private readonly stopHearing: (() => void) | undefined;
@@ -211,7 +213,14 @@ export class AnalysisServerController {
       stateIsKnown: () => stateIsKnown(deps.location),
     });
     this.heard = this.said();
+    this.offered = this.offersCode;
     this.stop = deps.location.subscribe(() => {
+      if (this.offersCode !== this.offered) {
+        this.offered = this.offersCode;
+        // What is being opened would end in an error about the bytes.
+        if (!this.offered) this.stopOpening();
+        this.showCard();
+      }
       // The store changes for a settings' answer and a mirror's change too: those are not the
       // connection's.
       const now = this.said();
@@ -265,6 +274,7 @@ export class AnalysisServerController {
    * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.open
    */
   openCode(module: string): void {
+    if (!this.offersCode) return;
     if (raiseCatalogueCode(module)) {
       this.stopOpening();
       return;
@@ -298,6 +308,14 @@ export class AnalysisServerController {
           "problem"
         );
       });
+  }
+
+  /**
+   * Whether a module's code can be asked for from the catalogue at all: not where the server gives
+   * out no modules.
+   */
+  private get offersCode(): boolean {
+    return this.deps.location.getSnapshot().status?.withholdsModules !== true;
   }
 
   /**

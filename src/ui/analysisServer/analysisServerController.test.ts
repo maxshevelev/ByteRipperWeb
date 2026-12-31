@@ -896,6 +896,28 @@ describe("the card of the node chosen", () => {
     expect(card()?.listed).toBeUndefined();
   });
 
+  // @web-only upstream has it untested, in `AnalysisServerViewController.showState`
+  it("is read again when the server's word on its modules' bytes changes", async () => {
+    const { server, tab, row, card, cardPause, location } = await opened();
+    server.opening = { ...server.opening, opens: "noBytes" };
+    tab.choose(row("M0").key);
+    await cardPause();
+    expect(card()?.read?.opens).toBe("noBytes");
+    server.opening = { ...server.opening, opens: "ready" };
+    const says = (word: object) =>
+      location.update(
+        ({ status, ...rest }) => ({ ...rest, status: { ...status, ...word } }) as never
+      );
+    says({ withholdsModules: true });
+    await cardPause();
+    expect(card()?.read?.opens).toBe("ready");
+    expect(server.cardAsked.filter((one) => one.op === "catalogModule")).toHaveLength(2);
+    // The same word again reads nothing.
+    says({ withholdsModules: true });
+    expect(card()?.read?.opens).toBe("ready");
+    tab.close();
+  });
+
   it("asks only what this PC holds while the server is away", async () => {
     const { server, tab, row, card, cardPause, connection } = await opened();
     tab.choose(row("M0").key);

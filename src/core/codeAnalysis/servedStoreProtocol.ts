@@ -103,7 +103,7 @@ export interface Hello {
    * answers for them as for an object the store does not have. Undefined from a server that
    * predates it.
    *
-   * @web-only the owner's decision of 2026-12-31; agreed with upstream, which does not have it yet
+   * @web-only the owner's decision of 2026-12-31; upstream's `6a007bf6`, past the baseline
    */
   readonly givesModules?: boolean | undefined;
 }
