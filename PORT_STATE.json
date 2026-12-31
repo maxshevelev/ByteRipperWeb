@@ -6,6 +6,6 @@
     "  python3 Skills/port-from-byteripper/scripts/port_report.py --set-base <sha>"
   ],
   "sourceRepo": "https://github.com/maxshevelev/ByteRipper",
-  "baseCommit": "561e108ab7a4f5e5cec80eefaa5c3bfa94365520",
-  "baselineNote": "The tests on copies of kept projects run again: they take the module, count revisions in their own store and bring the registry along (2026-12-31)"
+  "baseCommit": "3aeac660322971872f9c78fa3e0a5016cc12f680",
+  "baselineNote": "A late heartbeat or one failed poll is no server lost, and the server's tree stays while it is away (2026-12-31)"
 }

@@ -118,7 +118,8 @@
       "src/core/codeAnalysis/servedTranslations.ts",
       "src/core/codeAnalysis/contentStore.ts"
     ],
-    "Sources/CodeAnalysis/DescriptionSections.swift": "src/core/codeAnalysis/descriptionSections.ts"
+    "Sources/CodeAnalysis/DescriptionSections.swift": "src/core/codeAnalysis/descriptionSections.ts",
+    "Sources/CodeAnalysis/HeartbeatStreams.swift": "src/core/codeAnalysis/heartbeatStreams.ts"
   },
   "unported": {
     "Packages/CodeAnalysis/Sources/CodeAnalysis/CodeAnalysisIndex.swift#CodeAnalysisPaths.defaultRoot": "n/a — the store on this Mac that a skill writes; the shell keeps no store of its own, and its mirror's place is the main process's (codeAnalysisPaths.mirrorsRoot)",

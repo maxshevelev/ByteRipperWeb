@@ -492,7 +492,7 @@ describe("the analysis server's tree", () => {
   });
 
   // @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.locationChanged
-  // @upstream-differs the tree stays while its server is out of reach
+  // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheTreeStaysWhileTheServerIsAway
   it("keeps the tree while the server is away, and reads it again in place once it is back", async () => {
     const { server, tab, connection, names, message, row } = await opened();
     tab.choose(row("M0").key);
@@ -544,6 +544,22 @@ describe("the analysis server's tree", () => {
     connection({ kind: "connected", store: "s" });
     await settle();
     expect(names()).toEqual(["NM-D711", "H1CN56WW", "M0"]);
+  });
+
+  // @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.loadCatalogue
+  it("shows no kept tree once the catalogue is refused to the token, or is none", async () => {
+    for (const failure of [
+      { kind: "other", message: "no right", refusesToken: true },
+      { kind: "noCatalogue" },
+    ] as const) {
+      const { server, tab, connection, message } = await opened();
+      connection({ kind: "unreachable", reason: "no answer" });
+      server.refusal = { ok: false, failure };
+      connection({ kind: "connected", store: "s" });
+      await settle();
+      expect(message()).toEqual({ kind: "failure", failure });
+      tab.close();
+    }
   });
 
   // The way back may fail too: the place in the tree is kept.

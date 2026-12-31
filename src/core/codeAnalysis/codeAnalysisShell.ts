@@ -389,7 +389,8 @@ export type CatalogFailure =
   | { readonly kind: "noCatalogue" }
   /** The firmware asked about is no longer there. */
   | { readonly kind: "gone" }
-  | { readonly kind: "other"; readonly message: string };
+  /** Any other reason; `refusesToken` where the server answered 401 or 403. */
+  | { readonly kind: "other"; readonly message: string; readonly refusesToken?: true };
 
 /** How a question about the catalogue was answered. @web-only */
 export type CatalogRead<T> =
@@ -1063,7 +1064,10 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
     if (error instanceof SyntaxError) return { kind: "other", message: "the answer is not JSON" };
     const told = error instanceof DecodingError ? error.message : codeAnalysisPublicError(error);
     if (told !== errorText(error)) log(`the catalogue could not be read: ${errorText(error)}`);
-    return { kind: "other", message: location.redact(told) };
+    const message = location.redact(told);
+    return error instanceof GhidraHostError && (error.status === 401 || error.status === 403)
+      ? { kind: "other", message, refusesToken: true }
+      : { kind: "other", message };
   };
 
   location.subscribe({

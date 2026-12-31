@@ -77,13 +77,14 @@ the token as well (`SERVER_HEADLESS_PLAN.md` decision 4 upstream).
   mirror damaged in part is therefore trusted until that list changes; deleting
   its folder copies everything again.
 - **A way that falters is not a server lost.** Through a relay a stream can go
-  quiet, or a long poll be cut, while the server answers everything else. A
-  heartbeat late by the watch's own measure is asked for on a second stream,
-  and the first let go only once the second is heard, since a relay may also
-  hold beats back; a second one that brings nothing is tried ever later. The
-  feed's poll is asked again, three times in a row at most, while beats arrive.
-  Where the connection is lost all the same, the Analysis Server tab keeps its
-  tree, says so in its top line, and reads the catalogue again in place.
+  quiet, or a long poll be cut, while the server answers everything else. Shortly
+  before a late heartbeat would be a doubt, a second stream is opened beside the
+  first, which is let go only once the second is heard, since a relay may also
+  hold beats back; a second one that brings nothing is tried ever later
+  (`HeartbeatStreams`). The feed's poll is asked again, three times in a row at
+  most, while beats arrive. Where the connection is lost all the same, the
+  Analysis Server tab keeps its tree, says so in its top line, and reads the
+  catalogue again in place.
 - **Offline, the mirror is read as it is.** A lost connection costs the new
   analyses, never the ones already fetched.
 - **Long work stays cancellable and shows progress.** That covers a full sync

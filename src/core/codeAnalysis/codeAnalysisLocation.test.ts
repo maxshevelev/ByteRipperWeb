@@ -1188,7 +1188,7 @@ describe("CodeAnalysisLocation", () => {
     location.close();
   });
 
-  // @web-only a long poll through a relay may be cut while the server beats
+  // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testAPollThatFailsInPassingIsNoLostServer
   it("asks the feed again when a poll is cut while the server is heard, a few times", async () => {
     const { server, feed, heart, clock, location } = await setUp();
     const hellos = (): number =>

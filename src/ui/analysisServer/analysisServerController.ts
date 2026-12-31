@@ -394,11 +394,7 @@ export class AnalysisServerController {
     else this.catalogueShown = false;
     this.showState();
     // Not one under way: the end of the list's copying is told of too.
-    if (
-      this.isConnected &&
-      this.loading === undefined &&
-      (!this.catalogueShown || this.roots.length === 0)
-    ) {
+    if (this.isConnected && this.loading === undefined && !this.catalogueShown) {
       this.loadCatalogue();
     }
     if (this.isConnected && this.storeHasAnswered) this.session.openWaitingPanels();
@@ -406,15 +402,27 @@ export class AnalysisServerController {
 
   /**
    * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.showState
-   * @upstream-differs a tree on screen stays while its server is out of reach or being reached again,
-   * the top line saying so: upstream puts the state in its place, and draws it anew a moment later
    */
   private showState(): void {
-    if (this.isAway && this.message === undefined && this.roots.length > 0) {
-      if (this.loading !== undefined) this.cancel(this.loading);
-      this.loading = undefined;
-    } else if (!this.isConnected) this.showMessage({ kind: "connection" });
+    if (this.isAway) this.keepTree();
+    else if (!this.isConnected) this.showMessage({ kind: "connection" });
     else if (this.message !== undefined && this.roots.length > 0) this.showTree();
+  }
+
+  /**
+   * The server is away, maybe for seconds: the tree on screen stays, with its branches and its
+   * choice, and the state line says what is wrong. The catalogue is read again in place once
+   * connected. With no tree, the state in its place.
+   *
+   * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.keepTree
+   */
+  private keepTree(): void {
+    if (this.message !== undefined || this.roots.length === 0) {
+      this.showMessage({ kind: "connection" });
+      return;
+    }
+    if (this.loading !== undefined) this.cancel(this.loading);
+    this.loading = undefined;
   }
 
   /** @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.showMessage */
@@ -577,8 +585,14 @@ export class AnalysisServerController {
     this.readFailed = true;
     // A tree on screen stays as it is, branches, choice and scroll, while the read is tried again:
     // a blip of the network does not take the person's place away. Only a read with nothing to
-    // show puts up the reason.
-    if (this.message !== undefined || this.roots.length === 0) {
+    // show puts up the reason. So does one kept while the server was away, unless the server now
+    // refuses this token, or keeps no catalogue.
+    const isRefused =
+      failure.kind === "noCatalogue" || (failure.kind === "other" && failure.refusesToken === true);
+    if (
+      !this.catalogueShown &&
+      (this.message !== undefined || this.roots.length === 0 || isRefused)
+    ) {
       this.roots = [];
       this.showMessage({ kind: "failure", failure });
     }
@@ -647,14 +661,10 @@ export class AnalysisServerController {
   private loadModules(node: CatalogTreeNode): void {
     const bridge = this.deps.bridge();
     if (node.children !== undefined || node.isLoading) return;
-    if (this.isAway) {
-      // Read with the catalogue once the server is back, the branch open as it is.
-      node.loadingChild ??= new CatalogTreeNode({ kind: "placeholder", failure: undefined });
-      return;
-    }
+    node.loadingChild = new CatalogTreeNode({ kind: "placeholder", failure: undefined });
+    // With the server away, they are read with the catalogue once it is back.
     if (bridge === undefined || !this.isConnected) return;
     node.isLoading = true;
-    node.loadingChild = new CatalogTreeNode({ kind: "placeholder", failure: undefined });
     const reading = this.begin();
     this.branches.add(reading);
     void this.readModules(bridge, node, reading.call).then((modules) => {

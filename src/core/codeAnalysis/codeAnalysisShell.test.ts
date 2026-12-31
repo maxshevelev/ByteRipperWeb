@@ -1400,7 +1400,7 @@ describe("the server's Ghidra, asked by a page", () => {
     status = 403;
     body = JSON.stringify({ error: `this token ${SECRET} lacks a right`, rights: ["code.read"] });
     const refused = await failure();
-    expect(refused.kind).toBe("other");
+    expect(refused).toMatchObject({ kind: "other", refusesToken: true });
     expect(refused.message).toContain("lacks a right");
     expect(JSON.stringify([refused, logged])).not.toContain(SECRET);
     status = 200;

@@ -141,6 +141,17 @@ export class RemoteStoreFailure extends Error {
     }
   }
 
+  /**
+   * It may pass by itself: no answer, a busy server, or a relay in front of it that got none.
+   *
+   * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/RemoteStore.swift#RemoteStore.Failure.isPassing
+   */
+  get isPassing(): boolean {
+    const { reason } = this;
+    if (reason.kind === "refused") return [429, 502, 503, 504].includes(reason.status);
+    return reason.kind === "unreachable";
+  }
+
   /** Whether `error` is a refusal with this status. */
   static isRefused(error: unknown, status: number): boolean {
     return (
