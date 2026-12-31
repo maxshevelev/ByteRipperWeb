@@ -345,6 +345,8 @@ test("the lease and the publish go as upstream's do, and the server's answers co
 }, async () => {
   const OTHER = "cd".repeat(32);
   const identity = `"module":"${MODULE}","project":"p","program":"M.efi","language":"x86:LE:64:default","image_base":"0x0"`;
+  // How many of its own reports wait to be confirmed: asked after a take and a done.
+  const counted = "/ghidra/v1/issues/mine?brief=1&limit=1&status=awaiting_confirmation";
   const bodies = [];
   const server = await localServer(async (request, response) => {
     const body = await bodyOf(request);
@@ -358,6 +360,7 @@ test("the lease and the publish go as upstream's do, and the server's answers co
         `{${identity},"functions":12,"writes_lost":{"count":2,"at":["2026-12-25T08:00:00Z"],"next":"ghidra_take"}}`
       );
     }
+    if (url === counted) return reply(response, 200, '{"awaiting_confirmation":3}');
     if (url === `${m}/library`) return reply(response, 200, '{"entries":0}');
     if (url === "/ghidra/v1/tickets") return reply(response, 200, '{"state":"none"}');
     if (url === "/ghidra/v1/catalog") return reply(response, 200, '{"links":[],"sources":[]}');
@@ -430,7 +433,7 @@ test("the lease and the publish go as upstream's do, and the server's answers co
     ]);
     assert.deepEqual(await said(2, "ghidra_take", { module: MODULE, agent: "Reviewer · bench" }), [
       false,
-      '{"holder":"token bench","since":"2026-12-25T08:00:00Z","writes_lost":[{"holder":"token bench","kind":"rename","place":"FUN_0010 0x10"}]}',
+      '{"holder":"token bench","reports_to_confirm":3,"since":"2026-12-25T08:00:00Z","writes_lost":[{"holder":"token bench","kind":"rename","place":"FUN_0010 0x10"}]}',
     ]);
     assert.deepEqual(await said(3, "ghidra_take", { module: OTHER }), [
       true,
@@ -455,7 +458,7 @@ test("the lease and the publish go as upstream's do, and the server's answers co
     ]);
     assert.deepEqual(await said(6, "ghidra_done", { module: MODULE }), [
       false,
-      '{"kept_in_work":true,"released":false,"revision":6}',
+      '{"kept_in_work":true,"released":false,"reports_to_confirm":3,"revision":6}',
     ]);
     assert.deepEqual(await said(7, "ghidra_done", { module: MODULE, discard: true }), [
       true,
@@ -472,6 +475,7 @@ test("the lease and the publish go as upstream's do, and the server's answers co
       ["POST", "/ghidra/v1/tickets", `{"action":"read","module":"${MODULE}"}`],
       ["POST", "/ghidra/v1/catalog", `{"module":"${MODULE}"}`],
       ["POST", `/ghidra/v1/modules/${MODULE}/lease`, ""],
+      ["GET", counted, ""],
       [
         "POST",
         "/ghidra/v1/tickets",
@@ -485,6 +489,7 @@ test("the lease and the publish go as upstream's do, and the server's answers co
       ],
       ["POST", `/ghidra/v1/modules/${MODULE}/publish?dry_run=1`, ""],
       ["POST", `/ghidra/v1/modules/${MODULE}/release?by=agent`, ""],
+      ["GET", counted, ""],
       ["POST", `/ghidra/v1/modules/${MODULE}/release?by=agent&discard=1`, ""],
       ["DELETE", `/ghidra/v1/modules/${MODULE}`, ""],
     ]);

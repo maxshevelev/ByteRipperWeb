@@ -439,3 +439,56 @@ export function translationRequestBody(request: TranslationRequest): Uint8Array 
     })
   );
 }
+
+/**
+ * Where a report stands.
+ *
+ * @upstream Packages/GhidraHost/Sources/GhidraHost/IssueBook.swift#IssueBook.Status
+ */
+export const ISSUE_STATUSES = [
+  "new",
+  "investigating",
+  "waiting_for_data",
+  "fixing",
+  "testing",
+  "awaiting_go",
+  "awaiting_window",
+  "deployed",
+  "awaiting_confirmation",
+  "resolved",
+  "no_change",
+] as const;
+export type IssueStatus = (typeof ISSUE_STATUSES)[number];
+
+/**
+ * Which of a reporter's reports are read: at these statuses, one by its id, the page after
+ * another's last report.
+ *
+ * @upstream Packages/GhidraHost/Sources/GhidraHost/IssueBook.swift#IssueBook.Query
+ */
+export interface IssueQuery {
+  readonly statuses?: readonly IssueStatus[];
+  readonly id?: string | undefined;
+  /** The last report of the page before. */
+  readonly after?: string | undefined;
+  /** 1 to 200; 50 when left out. */
+  readonly limit?: number;
+  readonly brief?: boolean;
+}
+
+/**
+ * The query as a request carries it.
+ *
+ * @upstream Packages/GhidraHost/Sources/GhidraHost/IssueBook.swift#IssueBook.Query.items
+ */
+export function issueQueryItems(query: IssueQuery): Record<string, string> {
+  const limit = Math.min(Math.max(query.limit ?? 50, 1), 200);
+  const { statuses = [], id, after, brief } = query;
+  return {
+    limit: String(limit),
+    ...(statuses.length === 0 ? {} : { status: statuses.join(",") }),
+    ...(id === undefined ? {} : { id }),
+    ...(after === undefined ? {} : { after }),
+    ...(brief === true ? { brief: "1" } : {}),
+  };
+}

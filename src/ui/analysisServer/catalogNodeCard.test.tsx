@@ -233,7 +233,7 @@ describe("the card as it is drawn", () => {
     expect(button(draw(card("ready")))).toContain("disabled");
   });
 
-  // @web-only the owner's decision of 2026-12-31; upstream's `6a007bf6`, past the baseline
+  // @upstream ByteRipperTests/AnalysisServerTreeTests.swift#AnalysisServerTreeTests.testNothingOffersTheCodeWhereTheServerGivesOutNoModules
   it("has no button, and no word on why, where the server gives out no modules", () => {
     const at = (card?: AnalysisServerCard) =>
       renderToStaticMarkup(

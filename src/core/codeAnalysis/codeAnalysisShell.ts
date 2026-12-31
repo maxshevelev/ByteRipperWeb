@@ -164,6 +164,8 @@ export interface CodeAnalysisShellOptions {
   readonly ghidraTransport?: StoreTransport | undefined;
   readonly clock: CodeAnalysisClock;
   readonly network?: CodeAnalysisNetwork | undefined;
+  /** This build, for the mirror's tags (`CodeAnalysisLocationOptions.writer`). */
+  readonly writer?: string | undefined;
   /**
    * Node's DEFLATE, CRC-32 and SHA-256, put in force for every store of the process; left out,
    * the pure TypeScript ones stay.
@@ -199,6 +201,8 @@ export interface CodeAnalysisStatus {
   readonly agentAccess: AgentAccess;
   /** There when the server gives no module's own bytes (`CodeAnalysisLocation.givesModules`). */
   readonly withholdsModules?: true;
+  /** There while the server's list is being copied (`CodeAnalysisLocation.isCopyingList`). */
+  readonly copyingList?: true;
 }
 
 /**
@@ -960,6 +964,7 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
     hasMirror: location.root !== undefined,
     agentAccess: location.agentAccess,
     ...(location.givesModules ? {} : { withholdsModules: true }),
+    ...(location.isCopyingList ? { copyingList: true } : {}),
   });
 
   const settings = async (): Promise<CodeAnalysisShownSettings> => ({
@@ -1517,9 +1522,11 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
       }
       case "catalogModule": {
         const module = digestOf(given.module);
-        return whileWaiting(caller, given.call, async (signal) =>
-          catalogModuleState(await store(), module, location.remote, signal)
-        );
+        return whileWaiting(caller, given.call, async (signal) => {
+          // A module of a list still being copied is not in the mirror yet.
+          await location.listCopied(signal);
+          return catalogModuleState(await store(), module, location.remote, signal);
+        });
       }
       case "catalogDescription": {
         const module = digestOf(given.module);
@@ -1536,7 +1543,8 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
       }
       case "openCatalogModule": {
         const module = digestOf(given.module);
-        return whileWaiting(caller, given.call, async (): Promise<CatalogModuleRead> => {
+        return whileWaiting(caller, given.call, async (signal): Promise<CatalogModuleRead> => {
+          await location.listCopied(signal);
           const read = await openCatalogModule(await store(), module);
           if (read.ok) {
             const manifest = encodeUtf8(swiftJSONString(AnalysisManifest.encode(read.manifest)));

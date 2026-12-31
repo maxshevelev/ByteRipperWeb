@@ -108,6 +108,19 @@ const BODIES: readonly (readonly [string, { [key: string]: unknown }, string, st
   ["ghidra_issues", { limit: -5 }, "GET", "issues/mine?limit=1", ""],
   ["ghidra_issues", { limit: null }, "GET", "issues/mine?limit=50", ""],
   [
+    "ghidra_issues",
+    {
+      status: ["new", "awaiting_confirmation"],
+      id: "id-775940E3",
+      after: "b",
+      limit: 7,
+      brief: true,
+    },
+    "GET",
+    "issues/mine?after=b&brief=1&id=775940e3&limit=7&status=new%2Cawaiting_confirmation",
+    "",
+  ],
+  [
     "ghidra_issue_confirm",
     { id: "abc", works: true },
     "POST",
@@ -297,6 +310,11 @@ const REFUSALS: readonly (readonly [string, { [key: string]: unknown }, string])
   ],
   ["ghidra_report_issue", { tool: 5, expected: "e" }, "Argument `tool`: expected a string."],
   ["ghidra_issues", { limit: "7" }, "Argument `limit`: expected an integer."],
+  [
+    "ghidra_issues",
+    { status: ["done"] },
+    "`status` is one of new, investigating, waiting_for_data, fixing, testing, awaiting_go, awaiting_window, deployed, awaiting_confirmation, resolved, no_change: done",
+  ],
   ["ghidra_issues", { limit: 3.5 }, "Argument `limit`: expected an integer."],
   [
     "ghidra_issue_confirm",

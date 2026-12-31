@@ -146,11 +146,15 @@ export function CodeScreenView({
   useEffect(() => {
     if (controller === undefined) return;
     // Upstream hears of the location only when its state changes; the store also says when the
-    // settings or a heartbeat came, so only a change into `connected` reads again.
-    let was = codeAnalysisStore.getSnapshot().status?.state.kind;
+    // settings or a heartbeat came, so only a change into `connected`, its list copied, reads again.
+    const isReady = (): boolean => {
+      const { status } = codeAnalysisStore.getSnapshot();
+      return status?.state.kind === "connected" && status.copyingList !== true;
+    };
+    let was = isReady();
     return codeAnalysisStore.subscribe(() => {
-      const now = codeAnalysisStore.getSnapshot().status?.state.kind;
-      const arrived = now === "connected" && was !== "connected";
+      const now = isReady();
+      const arrived = now && !was;
       was = now;
       if (arrived) controller.readIndexAgain(codeAnalyses().codeIndex);
     });

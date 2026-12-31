@@ -29,7 +29,10 @@ export type CodeAnalysisState =
   | { readonly kind: "local" }
   /** Reaching the server; the mirror it last copied, if any, is read. */
   | { readonly kind: "connecting" }
-  /** The mirror follows the server. */
+  /**
+   * The server has taken the token, and the mirror follows it; while `isCopyingList`, the mirror
+   * is still being brought up to it.
+   */
   | { readonly kind: "connected"; readonly store: string }
   /**
    * The server answered and will not serve this machine's token: it does not know it, or the
@@ -234,6 +237,15 @@ export interface CodeAnalysisLocationOptions {
   readonly clock: CodeAnalysisClock;
   readonly network?: CodeAnalysisNetwork | undefined;
   /**
+   * This build, for the mirror's tags: another build of the same version is another writer. Left
+   * out, no tags are kept for the next run.
+   *
+   * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.buildMark
+   * @upstream-differs given by the shell, which marks its built client by its content: in a
+   * packed app a file has no date that stays from one run to the next
+   */
+  readonly writer?: string | undefined;
+  /**
    * Where the whole text of a failure goes that a page is told only in general words: the
    * main process's log.
    *
@@ -402,6 +414,10 @@ export class CodeAnalysisLocation {
   private stopHeartbeatTimer: (() => void) | undefined;
   private stopNetworkWatch: (() => void) | undefined;
   private hasNetwork = true;
+  private readonly writer: string | undefined;
+  private copyingList = false;
+  /** Those waiting for the list's copy to end (`listCopied`). */
+  private readonly copyWaiters = new Set<() => void>();
   /**
    * Counts the choices applied: an `apply` that awaited the token gives way to a later one.
    *
@@ -428,6 +444,7 @@ export class CodeAnalysisLocation {
     this.transport = options.transport;
     this.clock = options.clock;
     this.network = options.network;
+    this.writer = options.writer;
     this.log = options.log;
     // Until `apply` has read the token: with a server named, not that none is.
     this.currentAccess = this.chosenURL === undefined ? { kind: "local" } : { kind: "unknown" };
@@ -521,7 +538,52 @@ export class CodeAnalysisLocation {
     if (state.kind !== "refused" && state.kind !== "unreachable") this.reasonOf = undefined;
     if (sameState(state, this.currentState)) return;
     this.currentState = state;
+    if (state.kind !== "connected" && this.copyingList) {
+      this.copyingList = false;
+      this.endCopyWaits();
+    }
     this.tell((listener) => listener.stateChanged?.());
+  }
+
+  /**
+   * The server is connected, and its list of analyses is being copied: what is read from the
+   * mirror may be older than what the server has, or not there yet. Its end is told of by
+   * `stateChanged`.
+   *
+   * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.isCopyingList
+   */
+  get isCopyingList(): boolean {
+    return this.copyingList;
+  }
+
+  private setCopyingList(copying: boolean): void {
+    if (copying === this.copyingList) return;
+    this.copyingList = copying;
+    if (!copying) this.endCopyWaits();
+    this.tell((listener) => listener.stateChanged?.());
+  }
+
+  private endCopyWaits(): void {
+    for (const done of [...this.copyWaiters]) done();
+  }
+
+  /**
+   * Returns when no list is being copied, or the question is let go.
+   *
+   * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.listCopied
+   * @upstream-differs told of the end rather than asking every 50 ms
+   */
+  async listCopied(signal?: StoreSignal): Promise<void> {
+    if (!this.copyingList || signal?.aborted === true) return;
+    await new Promise<void>((resolve) => {
+      const done = (): void => {
+        this.copyWaiters.delete(done);
+        signal?.removeEventListener("abort", done);
+        resolve();
+      };
+      this.copyWaiters.add(done);
+      signal?.addEventListener("abort", done);
+    });
   }
 
   /** A state with a reason, kept as a way to say it so that another language says it again. */
@@ -605,7 +667,7 @@ export class CodeAnalysisLocation {
    * module's code opens only from a dump that holds it, and nothing offers to open it without one.
    * True until a server says otherwise.
    *
-   * @web-only the owner's decision of 2026-12-31; upstream's `6a007bf6`, past the baseline
+   * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.givesModules
    */
   get givesModules(): boolean {
     return this.currentGivesModules;
@@ -778,6 +840,7 @@ export class CodeAnalysisLocation {
       remote,
       this.files,
       this.mirrorsRoot,
+      this.writer,
       (word) => this.told(word, generation, server),
       (word) => {
         if (generation === this.generation) this.setGivesModules(word ?? true);
@@ -815,6 +878,9 @@ export class CodeAnalysisLocation {
     this.following?.cancel();
     this.following = undefined;
     this.stopWatchingTheConnection();
+    // Whoever asks after this waits for nothing either.
+    this.copyingList = false;
+    this.endCopyWaits();
   }
 
   // MARK: - The connection
@@ -1112,13 +1178,12 @@ export class CodeAnalysisLocation {
     let pause = 2;
     while (!signal.aborted) {
       try {
-        const store = await mirror.connect(signal);
+        const store = await mirror.connect(signal, (storeID) => this.answered(storeID, signal));
         if (signal.aborted) return;
         const storeID = lastPathComponent(store.root);
         this.settings.setStoreID(storeID, choice);
         this.setRoot(store.root);
-        this.heartbeatWatch.connected(this.clock.now());
-        this.setState({ kind: "connected", store: storeID });
+        this.setCopyingList(false);
         this.storeChanged(undefined);
         this.tell((listener) => listener.translationsMayHaveChanged?.());
         await mirror.collectGarbage().catch((error: unknown) => {
@@ -1161,6 +1226,19 @@ export class CodeAnalysisLocation {
         pause = Math.min(pause * 2, 60);
       }
     }
+  }
+
+  /**
+   * The server has taken the token: connected, from here on, whatever the copying of its list
+   * still takes.
+   *
+   * @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.answered
+   */
+  private answered(storeID: string, signal: Cancellation): void {
+    if (signal.aborted) return;
+    this.heartbeatWatch.connected(this.clock.now());
+    this.setCopyingList(true);
+    this.setState({ kind: "connected", store: storeID });
   }
 
   /**

@@ -3,7 +3,9 @@ import { FormQuery } from "@/core/codeAnalysis/formQuery";
 import {
   type GuidAddRequest,
   guidAddRequestBody,
+  type IssueQuery,
   type IssueReport,
+  issueQueryItems,
   issueReportBody,
   type LibraryRequest,
   libraryRequestBody,
@@ -521,11 +523,11 @@ export interface GhidraBackend {
    */
   typeUses(name: string, limit: number, signal?: StoreSignal): Promise<Uint8Array>;
   /**
-   * This reporter's reports, with the answers of the resolved ones.
+   * This reporter's reports, a page of them, with the answers of the resolved ones.
    *
    * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraBackend.myIssues
    */
-  myIssues(limit: number, signal?: StoreSignal): Promise<Uint8Array>;
+  myIssues(query: IssueQuery, signal?: StoreSignal): Promise<Uint8Array>;
   /**
    * The reporter's answer to a fix of its report: it works, or not and why.
    *
@@ -963,9 +965,9 @@ export class GhidraRemote implements GhidraBackend {
   }
 
   /** @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraBackend.swift#GhidraRemote.myIssues */
-  myIssues(limit: number, signal?: StoreSignal): Promise<Uint8Array> {
+  myIssues(query: IssueQuery, signal?: StoreSignal): Promise<Uint8Array> {
     return this.call("GET", "issues/mine", {
-      query: { limit: String(limit) },
+      query: issueQueryItems(query),
       timeout: 20,
       signal,
     });
@@ -1556,8 +1558,8 @@ export class CurrentGhidraBackend implements GhidraBackend {
   }
 
   /** @upstream ByteRipperApp/Agent/AgentGhidraTools.swift#CurrentGhidraBackend.myIssues */
-  myIssues(limit: number, signal?: StoreSignal): Promise<Uint8Array> {
-    return this.run(signal, (backend, linked) => backend.myIssues(limit, linked), false);
+  myIssues(query: IssueQuery, signal?: StoreSignal): Promise<Uint8Array> {
+    return this.run(signal, (backend, linked) => backend.myIssues(query, linked), false);
   }
 
   /** @upstream ByteRipperApp/Agent/AgentGhidraTools.swift#CurrentGhidraBackend.confirmIssue */

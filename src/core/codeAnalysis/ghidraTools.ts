@@ -20,7 +20,9 @@ import {
 } from "@/core/codeAnalysis/ghidraBackend";
 import {
   type GuidAddRequest,
+  ISSUE_STATUSES,
   type IssueReport,
+  type IssueStatus,
   type LibraryCandidate,
   type LibraryChange,
   type LibraryRequest,
@@ -216,6 +218,25 @@ function integerValue(value: GhidraValue | undefined): number | undefined {
     return Number.isInteger(number) ? number : undefined;
   }
   return typeof value === "number" && Number.isInteger(value) ? value : undefined;
+}
+
+/**
+ * The statuses these words name; a word that is none is refused.
+ *
+ * @upstream Packages/GhidraHost/Sources/GhidraHost/IssueBook.swift#IssueBook.Query.statuses
+ */
+export function issueStatuses(names: readonly string[]): IssueStatus[] {
+  return names.map((name) => {
+    const status = ISSUE_STATUSES.find((each) => each === name);
+    if (status === undefined) {
+      throw new GhidraHostError(
+        "refused",
+        `\`status\` is one of ${ISSUE_STATUSES.join(", ")}: ${name}`,
+        { status: 400 }
+      );
+    }
+    return status;
+  });
 }
 
 /** Upstream's `String(format: "0x%llX", value)`. */
@@ -2564,7 +2585,7 @@ export const GhidraTools = {
       name: "ghidra_take",
       title: "Take a module into work",
       description:
-        "Takes the module into work: from now on only you write and publish it, through any number of `ghidra_publish`, until you give it back with `ghidra_done` or an administrator closes the lease. There is no term. Take it before the first write — a write without it is refused — and reading needs nothing. A module another holder has in work is refused, with the holder and since when. A lease an administrator closed is said at your next call on the module: its unpublished changes are gone, the project is the last published revision again, and taking the module again goes on from there. A refusal `writes_lost` says that the last writes were lost with a Ghidra that ended without a save: the session that holds the lease, never its subagent, takes the module again, `writes_lost` of the answer lists each lost write with its place, kind and holder, and what was there is read and written again. Answers `holder` and `since`, and `review`: the module's ticket on the review board, when it has one — its state and the remarks still to be dealt with. `proposals_waiting` names the agreed proposals of the module that its next `ghidra_publish` settles. Give `agent`, your own name: the board notes you as the module's reviewer, and another agent closes its ticket.",
+        "Takes the module into work: from now on only you write and publish it, through any number of `ghidra_publish`, until you give it back with `ghidra_done` or an administrator closes the lease. There is no term. Take it before the first write — a write without it is refused — and reading needs nothing. A module another holder has in work is refused, with the holder and since when. A lease an administrator closed is said at your next call on the module: its unpublished changes are gone, the project is the last published revision again, and taking the module again goes on from there. A refusal `writes_lost` says that the last writes were lost with a Ghidra that ended without a save: the session that holds the lease, never its subagent, takes the module again, `writes_lost` of the answer lists each lost write with its place, kind and holder, and what was there is read and written again. Answers `holder` and `since`, and `review`: the module's ticket on the review board, when it has one — its state and the remarks still to be dealt with. `proposals_waiting` names the agreed proposals of the module that its next `ghidra_publish` settles. `reports_to_confirm` counts the reports of this token that wait for `ghidra_issue_confirm`. Give `agent`, your own name: the board notes you as the module's reviewer, and another agent closes its ticket.",
       inputSchema: AgentSchema.object(
         { module: GhidraTools.moduleProperty, agent: GhidraTools.agentProperty },
         ["module"]
@@ -2575,7 +2596,11 @@ export const GhidraTools = {
         const agent = call.arguments.optionalString("agent");
         const signal = storeSignal(call.signal);
         return GhidraTools.answer(async () => {
-          const taken = await backend.takeModule(module, signal);
+          const taken = await GhidraTools.withReportsToConfirm(
+            await backend.takeModule(module, signal),
+            backend,
+            signal
+          );
           const read = parsed(taken);
           if (!isRecord(read)) return taken;
           let ticket: Uint8Array;
@@ -2615,7 +2640,7 @@ export const GhidraTools = {
       name: "ghidra_done",
       title: "Give the module back",
       description:
-        "Publishes what the project holds and the store has not got, this session's changes or an earlier session's, and gives the module back: it is no longer in work, and another holder can take it. With nothing changed it publishes nothing. A publish the registry refuses stores nothing and the module stays in work: `ghidra_publish` says what to do about it. It publishes nothing for an agreed proposal alone: `proposals_waiting` names those that wait, and `ghidra_publish`, with the module taken again, settles them. With `discard`, nothing is published: the unpublished changes go, and the project is the last published revision again. A long one answers `publish_running` after 40 s and goes on: repeat the same call at once. `kept_in_work` says that writes came after it read the program: its revision is stored, and the module stays in work. The module's owner stays up until it has been idle for a while, so a read costs no start.",
+        "Publishes what the project holds and the store has not got, this session's changes or an earlier session's, and gives the module back: it is no longer in work, and another holder can take it. With nothing changed it publishes nothing. A publish the registry refuses stores nothing and the module stays in work: `ghidra_publish` says what to do about it. It publishes nothing for an agreed proposal alone: `proposals_waiting` names those that wait, and `ghidra_publish`, with the module taken again, settles them. With `discard`, nothing is published: the unpublished changes go, and the project is the last published revision again. A long one answers `publish_running` after 40 s and goes on: repeat the same call at once. `kept_in_work` says that writes came after it read the program: its revision is stored, and the module stays in work. The module's owner stays up until it has been idle for a while, so a read costs no start. `reports_to_confirm` counts the reports of this token that wait for `ghidra_issue_confirm`.",
       inputSchema: AgentSchema.object(
         {
           module: GhidraTools.moduleProperty,
@@ -2629,8 +2654,13 @@ export const GhidraTools = {
       run: async (call) => {
         const module = GhidraTools.module(call.arguments);
         const discard = call.arguments.bool("discard", false);
-        return GhidraTools.answer(() =>
-          backend.releaseModule(module, "agent", discard, storeSignal(call.signal))
+        const signal = storeSignal(call.signal);
+        return GhidraTools.answer(async () =>
+          GhidraTools.withReportsToConfirm(
+            await backend.releaseModule(module, "agent", discard, signal),
+            backend,
+            signal
+          )
         );
       },
     };
@@ -2703,20 +2733,66 @@ export const GhidraTools = {
       name: "ghidra_issues",
       title: "Read your reports and their answers",
       description:
-        "The reports this connection's token sent with `ghidra_report_issue` — on the app, every session of this PC shares one — newest first, open and closed. Each has its `status` and its `history`, every step with who took it, when, a note and, for an install, the build: `new`, `investigating`, `waiting_for_data` (the maintainers need more from you: the note says what — send it with a new `ghidra_report_issue` naming this id), `fixing`, `testing`, `awaiting_go`, `awaiting_window`, `deployed`, `awaiting_confirmation`, `resolved`, `no_change`. An answered one carries `resolved`: who answered, when, and in `note` what was fixed and in which build, or why nothing changes and what to do instead. Read it before reporting a problem again: a problem already reported, or already answered, is not reported twice. At `awaiting_confirmation`, do what the answer says — call again on the fixed build, read the field the answer names — and say with `ghidra_issue_confirm` whether it works; tell the person.",
+        'The reports this connection\'s token sent with `ghidra_report_issue` — on the app, every session of this PC shares one — newest first, open and closed. Each has its `status` and its `history`, every step with who took it, when, a note and, for an install, the build: `new`, `investigating`, `waiting_for_data` (the maintainers need more from you: the note says what — send it with a new `ghidra_report_issue` naming this id), `fixing`, `testing`, `awaiting_go`, `awaiting_window`, `deployed`, `awaiting_confirmation`, `resolved`, `no_change`. An answered one carries `resolved`: who answered, when, and in `note` what was fixed and in which build, or why nothing changes and what to do instead. Read it before reporting a problem again: a problem already reported, or already answered, is not reported twice. At `awaiting_confirmation`, do what the answer says — call again on the fixed build, read the field the answer names — and say with `ghidra_issue_confirm` whether it works; tell the person. `status: ["awaiting_confirmation"]` lists what waits for you, and `awaiting_confirmation` in every answer counts it. A page is cut by its size too: pass `next` back as `after` until it is null. `texts_left_out` marks a report too large for an answer: the texts you sent are not repeated, its status and history are whole.',
       inputSchema: AgentSchema.object(
-        { limit: AgentSchema.integer("How many reports, newest first. Default 50, at most 200.") },
+        {
+          status: AgentSchema.strings("Only the reports at these statuses."),
+          id: AgentSchema.string("One report, whatever its status."),
+          brief: AgentSchema.boolean(
+            "Without the reports' texts: id, time, tool, module, status and the last note."
+          ),
+          after: AgentSchema.string("The `next` of the page before."),
+          limit: AgentSchema.integer(
+            "How many reports a page has, newest first. Default 50, at most 200."
+          ),
+        },
         []
       ),
       annotations: READ_ONLY,
       run: async (call) => {
-        const limit =
-          call.arguments.get("limit") === undefined ? 50 : call.arguments.integer("limit");
-        return GhidraTools.answer(() =>
-          backend.myIssues(Math.min(Math.max(limit, 1), 200), storeSignal(call.signal))
+        const args = call.arguments;
+        const limit = args.get("limit") === undefined ? 50 : args.integer("limit");
+        const names = args.get("status") === undefined ? [] : args.strings("status");
+        const id = optionalRecordID(args, "id");
+        const after = optionalRecordID(args, "after");
+        const brief = args.bool("brief", false);
+        return GhidraTools.answer(async () =>
+          backend.myIssues(
+            { statuses: issueStatuses(names), id, after, limit, brief },
+            storeSignal(call.signal)
+          )
         );
       },
     };
+  },
+
+  /**
+   * `data` with `reports_to_confirm`, how many of the caller's reports wait for its answer. As it
+   * is where none does, or where the number does not come: an older server answers a bare list.
+   * What was done stands whatever becomes of the count, a call stopped meanwhile included.
+   *
+   * @upstream Packages/GhidraHost/Sources/GhidraHost/GhidraTools.swift#GhidraTools.withReportsToConfirm
+   */
+  async withReportsToConfirm(
+    data: Uint8Array,
+    backend: GhidraBackend,
+    signal: StoreSignal | undefined
+  ): Promise<Uint8Array> {
+    const object = parsed(data);
+    if (!isRecord(object)) return data;
+    try {
+      const mine = parsed(
+        await backend.myIssues(
+          { statuses: ["awaiting_confirmation"], limit: 1, brief: true },
+          signal
+        )
+      );
+      const count = isRecord(mine) ? integerValue(mine.awaiting_confirmation) : undefined;
+      if (count === undefined || count <= 0) return data;
+      return encodeUtf8(encodedGhidraValue({ ...object, reports_to_confirm: count }));
+    } catch {
+      return data;
+    }
   },
 
   /**

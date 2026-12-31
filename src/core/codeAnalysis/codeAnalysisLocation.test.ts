@@ -11,6 +11,7 @@ import {
 } from "@/core/codeAnalysis/codeAnalysisLocation";
 import { ContentStore } from "@/core/codeAnalysis/contentStore";
 import { CodeAnalysisError } from "@/core/codeAnalysis/errors";
+import { CallSignal } from "@/core/codeAnalysis/ghidraBackend";
 import { HeartbeatWatch } from "@/core/codeAnalysis/heartbeatWatch";
 import type { AnalysisRecipe, ModuleIdentity } from "@/core/codeAnalysis/models";
 import { SHA256Digest } from "@/core/codeAnalysis/models";
@@ -369,7 +370,8 @@ async function setUp(options: { heartbeat?: boolean; files?: MemoryStoreFiles } 
   };
 }
 
-const connected = (location: CodeAnalysisLocation) => () => location.state.kind === "connected";
+const connected = (location: CodeAnalysisLocation) => () =>
+  location.state.kind === "connected" && !location.isCopyingList;
 
 // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests
 describe("CodeAnalysisLocation", () => {
@@ -421,13 +423,13 @@ describe("CodeAnalysisLocation", () => {
     location.close();
   });
 
-  // @web-only the owner's decision of 2026-12-31; upstream's `6a007bf6`, past the baseline
+  // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testWhetherModulesAreGivenIsTheServersWord
   it("takes the server's word that it gives no modules, and only that", async () => {
     const { server, location } = await setUp();
     const says = async (word: boolean | undefined) => {
       server.givesModules = word;
       await location.connect(ADDRESS, "secret");
-      await until("the connection", () => location.state.kind === "connected");
+      await until("the connection", connected(location));
       return location.givesModules;
     };
     expect(location.givesModules).toBe(true);
@@ -447,7 +449,7 @@ describe("CodeAnalysisLocation", () => {
     location.close();
   });
 
-  // @web-only the owner's decision of 2026-12-31; upstream's `6a007bf6`, past the baseline
+  // @upstream Packages/CASService/Tests/CASServiceTests/CASServiceTests.swift#CASServiceTests.testAMirrorTellsWhetherModulesAreGiven
   it("asks a server started again between two polls whether it gives modules, and says so", async () => {
     const { server, feed, location } = await setUp();
     await location.connect(ADDRESS, "secret");
@@ -471,6 +473,90 @@ describe("CodeAnalysisLocation", () => {
     expect(heard).toEqual([false, true]);
     expect(location.state.kind).toBe("connected");
     location.close();
+  });
+
+  // Connected as soon as the server has taken the token; its list is copied behind that, and
+  // whoever asked for a module of it waits for the end.
+  // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheConnectionDoesNotWaitForTheList
+  it("is connected before the list is copied, and says when it has been", async () => {
+    const { server, location } = await setUp();
+    let go: () => void = () => {};
+    const held = new Promise<void>((resolve) => {
+      go = resolve;
+    });
+    const others = server.override;
+    let asked = false;
+    server.override = (request) => {
+      if (!request.url.endsWith("/analyses")) return others?.(request);
+      return {
+        status: 200,
+        bytes: async () => {
+          asked = true;
+          await held;
+          return encodeUtf8('{"modules":[]}');
+        },
+        chunks: async function* () {},
+      };
+    };
+    const told: boolean[] = [];
+    location.subscribe({
+      stateChanged: () => {
+        if (location.state.kind === "connected") told.push(location.isCopyingList);
+      },
+    });
+    await location.connect(ADDRESS, "secret");
+    await until("the list asked for", () => asked);
+    expect(location.state.kind).toBe("connected");
+    const ends: string[] = [];
+    void location.listCopied().then(() => ends.push("copied"));
+    const left = new CallSignal();
+    void location.listCopied(left).then(() => ends.push("let go"));
+    left.cancel();
+    await until("the question let go", () => ends.length === 1);
+    expect(ends).toEqual(["let go"]);
+    go();
+    await until("the copy", connected(location));
+    await until("the answer", () => ends.length === 2);
+    expect(told).toEqual([true, false]);
+    // Nothing is being copied: no wait.
+    await location.listCopied();
+    location.close();
+  });
+
+  // @web-only a failure between the two: connected is taken back, and nobody waits on
+  it("is copying nothing once the copy fails, or the token goes", async () => {
+    const { server, location } = await setUp();
+    const others = server.override;
+    let fail: (error: Error) => void = () => {};
+    server.override = (request) =>
+      request.url.endsWith("/analyses")
+        ? {
+            status: 200,
+            bytes: () =>
+              new Promise((_, reject) => {
+                fail = reject;
+              }),
+            chunks: async function* () {},
+          }
+        : others?.(request);
+    await location.connect(ADDRESS, "secret");
+    await until("the copying", () => location.isCopyingList);
+    await until("the list asked for", () => fail.length === 1);
+    const waited = location.listCopied();
+    fail(new Error("cut"));
+    await waited;
+    expect(location.state.kind).toBe("unreachable");
+    expect(location.isCopyingList).toBe(false);
+    await location.connect(ADDRESS, "secret");
+    await until("the copying", () => location.isCopyingList);
+    await location.removeToken();
+    expect(location.isCopyingList).toBe(false);
+    await location.connect(ADDRESS, "secret");
+    await until("the copying", () => location.isCopyingList);
+    const left = location.listCopied();
+    location.close();
+    await left;
+    await location.listCopied();
   });
 
   it("gives an agent nothing of the code once the server does not know the token", async () => {

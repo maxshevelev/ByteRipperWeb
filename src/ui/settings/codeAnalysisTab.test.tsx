@@ -161,6 +161,13 @@ describe("Settings ▸ Code Analysis", () => {
     }
   });
 
+  it("says that the list is being loaded while it is copied", () => {
+    const state: CodeAnalysisState = { kind: "connected", store: "s1" };
+    expect(codeAnalysisStatusText(state, true)).toBe(
+      "Connected. The list of analyses is being loaded…"
+    );
+  });
+
   // @upstream ByteRipperTests/CodeAnalysisLocationTests.swift#CodeAnalysisLocationTests.testTheTabShowsTheKeptTokenAndRemovesIt
   // @upstream-differs the tab's half, read off the markup: what it shows of a kept token, and that
   // Remove Token… is asked first and then sends the removal; the shell's half — the token deleted,

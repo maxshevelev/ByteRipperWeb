@@ -733,6 +733,18 @@ function builtShell() {
 }
 
 /**
+ * This build of the client, by the content of its code, for the tags kept in a mirror: another
+ * build reads the server's lists whole. Not by the file's date, which a packed app has none of.
+ */
+function buildMark(file = path.join(__dirname, "agent", "code-analysis-host.cjs")) {
+  try {
+    return crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * @param ipcMain Electron's
  * @param fromApp whether an IPC message came from the app's own page
  * @param app Electron's: `getPath("userData")`, and `will-quit`
@@ -745,6 +757,7 @@ function builtShell() {
  * @param options.openSite opens an address in the system's browser
  * @param options.host the built client's module (`codeAnalysisShell`, `TokenNotKept`)
  * @param options.clock the time and a timer; real by default
+ * @param options.writer names the build that writes the mirrors; `buildMark` by default
  * @param options.sweep removes what a crash left half-written under the mirrors;
  *   `removeStaleTemporaries` by default
  * @param options.log where a failure's whole text goes that a page is told in general words;
@@ -803,6 +816,7 @@ function register(ipcMain, fromApp, app, options = {}) {
     ghidraTransport: options.ghidraTransport ?? options.transport ?? httpTransport(),
     clock: options.clock ?? realClock,
     network,
+    writer: options.writer ?? (options.host === undefined ? buildMark() : undefined),
     codec: nodeStoreCodec(),
     log,
     reviewKit: options.reviewKit ?? nodeReviewKitDisk(paths.reviewKitRoot),
@@ -885,6 +899,7 @@ function register(ipcMain, fromApp, app, options = {}) {
 
 module.exports = {
   register,
+  buildMark,
   nodeStoreFiles,
   fetchTransport,
   httpTransport,

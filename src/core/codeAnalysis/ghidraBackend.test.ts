@@ -108,7 +108,7 @@ describe("GhidraRemote", () => {
     await client.library(MODULE, { action: "apply" });
     await client.tickets({ action: "reviewer", agent: "A/1", module: MODULE.hex });
     await client.translations({ action: "list", language: "ru", limit: 5 });
-    await client.myIssues(10);
+    await client.myIssues({ limit: 10 });
     await client.confirmIssue("i1", true, undefined);
     await client.confirmIssue("i1", false, "still a/b");
     await client.catalog(body);

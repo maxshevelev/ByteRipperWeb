@@ -104,7 +104,7 @@ export function CatalogNodeCard({
    * Whether the server gives modules to open: where it says it does not, the card has neither the
    * button nor a word on why.
    *
-   * @web-only the owner's decision of 2026-12-31; upstream's `6a007bf6`, past the baseline
+   * @upstream ByteRipperApp/AnalysisServer/CatalogNodeCard.swift#CatalogNodeCard.offersCode
    */
   readonly offersCode?: boolean;
   /**

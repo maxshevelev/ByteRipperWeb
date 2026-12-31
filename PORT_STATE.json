@@ -6,6 +6,6 @@
     "  python3 Skills/port-from-byteripper/scripts/port_report.py --set-base <sha>"
   ],
   "sourceRepo": "https://github.com/maxshevelev/ByteRipper",
-  "baseCommit": "5b7fc164ad1a5348dbcaafd091194fd2d0ad2568",
-  "baselineNote": "The recorded tool list: ghidra_sibling_transfer says what a carry with pairs leaves out (2026-12-31)"
+  "baseCommit": "b9e713257cc84de42b6e9f626b19c7475e5bd663",
+  "baselineNote": "A Keil C51 switch prints the values of its table (2026-12-31)"
 }

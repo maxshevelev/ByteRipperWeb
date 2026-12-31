@@ -516,6 +516,29 @@ describe("the analysis server's tree", () => {
     expect(server.asked.length).toBe(read);
   });
 
+  // @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.locationChanged
+  it("reads the catalogue once while the server's list is copied behind the connection", async () => {
+    const { server, tab, location, names } = setUp({ kind: "connecting" });
+    const copying = (copyingList: true | undefined) =>
+      location.update(
+        ({ status, ...rest }) =>
+          ({
+            ...rest,
+            status: { ...status, state: { kind: "connected", store: "s" }, copyingList },
+          }) as never
+      );
+    copying(true);
+    expect(server.asked).toHaveLength(1);
+    // The end of the copying is told of while the read goes on: it is not begun again.
+    copying(undefined);
+    expect(server.asked).toHaveLength(1);
+    expect(server.cancelled).toEqual([]);
+    await settle();
+    expect(names()).toEqual(["NM-D711"]);
+    expect(server.asked).toHaveLength(1);
+    tab.close();
+  });
+
   it("does not take a change of the mirror for one of the connection", async () => {
     const { server, tab, location } = setUp();
     server.refusal = { ok: false, failure: { kind: "noCatalogue" } };
@@ -1076,14 +1099,25 @@ describe("the session's panels still waiting", () => {
 
   // @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController+Session.swift#AnalysisServerViewController.openWaitingPanels
   it("are asked for again once the server answers, and as its catalogue changes", async () => {
-    const { tab, connection, panelsAsked, heard } = setUp({ kind: "connecting" });
+    const { tab, connection, location, panelsAsked, heard } = setUp({ kind: "connecting" });
     tab.session.restorePanels([state]);
     await settle();
     expect(panelsAsked).toHaveLength(1);
     connection({ kind: "unreachable", reason: "away" });
     await settle();
     expect(panelsAsked, "nobody answers yet").toHaveLength(1);
-    connection({ kind: "connected", store: "s" });
+    location.update(
+      ({ status, ...rest }) =>
+        ({
+          ...rest,
+          status: { ...status, state: { kind: "connected", store: "s" }, copyingList: true },
+        }) as never
+    );
+    await settle();
+    expect(panelsAsked, "its list is not here yet").toHaveLength(1);
+    location.update(
+      ({ status, ...rest }) => ({ ...rest, status: { ...status, copyingList: undefined } }) as never
+    );
     await settle();
     expect(panelsAsked).toHaveLength(2);
     for (const one of heard) one();

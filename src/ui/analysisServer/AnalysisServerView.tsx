@@ -184,6 +184,7 @@ export function catalogRowModel(
     // help: window.analysis-server.row-menu
     // A right click on a row: its name to copy, and a module's code to open.
     // @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.menuNeedsUpdate
+    // @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.fill
     // @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.copyNameFromMenu
     onContextMenu: node.isPlaceholder
       ? undefined

@@ -53,6 +53,10 @@ const identity =
 
 // The tools' compact answers: what an agent has not already got, and `verbose` for the answer as
 // the owner gives it. No Ghidra.
+/** The question a take and a done ask after their own: how many reports wait to be confirmed. */
+const COUNT = "issues/mine?brief=1&limit=1&status=awaiting_confirmation";
+const COUNTED = ["GET", `https://analysis.example/ghidra/v1/${COUNT}`, ""];
+
 describe("GhidraTools' compact answers", () => {
   // @upstream Packages/GhidraHost/Tests/GhidraHostTests/GhidraToolsCompactTests.swift#GhidraToolsCompactTests.testTheIdentityGoesExceptWhereTheLanguageIsLearned
   it("takes the identity off, except where the language is learned", () => {
@@ -711,6 +715,7 @@ describe("GhidraTools' lease and publish", () => {
   it("takes into work, naming the agent to the board; the lease's answer stands without the board", async () => {
     let board = true;
     const { asked, backend } = server((_method, path) => {
+      if (path.startsWith("issues/mine")) return ok("[]");
       if (path.endsWith("/lease")) {
         return ok(
           `{"module":"${hexModule}","holder":"token bench","since":"2026-12-25T08:00:00Z","writes_lost":[{"place":"0x10","kind":"rename","holder":"token bench"}]}`
@@ -731,6 +736,7 @@ describe("GhidraTools' lease and publish", () => {
     );
     expect(asked.map((one) => [one.method, one.url, one.body])).toEqual([
       ["POST", `https://analysis.example/ghidra/v1/modules/${hexModule}/lease`, ""],
+      COUNTED,
       [
         "POST",
         "https://analysis.example/ghidra/v1/tickets",
@@ -741,7 +747,31 @@ describe("GhidraTools' lease and publish", () => {
     expect(await text(take.run(call("ghidra_take", { module: MODULE })))).toBe(
       `{"holder":"token bench","module":"${hexModule}","since":"2026-12-25T08:00:00Z","writes_lost":[{"holder":"token bench","kind":"rename","place":"0x10"}]}`
     );
-    expect(asked[3]?.body).toBe(`{"action":"reviewer","module":"${hexModule}"}`);
+    expect(asked[5]?.body).toBe(`{"action":"reviewer","module":"${hexModule}"}`);
+  });
+
+  // A take and a done count the reports to confirm, and go through where there are none, or where
+  // the count cannot be read.
+  // @upstream Packages/GhidraHost/Tests/GhidraHostTests/ToolArgumentChecksTests.swift#ToolArgumentChecksTests.testATakeAndADoneCountTheReportsToConfirm
+  it("counts the reports to confirm in a take and a done", async () => {
+    for (const [reports, counted] of [
+      ['{"awaiting_confirmation":3}', ',"reports_to_confirm":3'],
+      ['{"awaiting_confirmation":0}', ""],
+      ["[]", ""],
+      [undefined, ""],
+    ] as const) {
+      const { backend } = server((_method, path) => {
+        if (path.startsWith("issues/mine")) {
+          return reports === undefined ? { status: 500, body: "{}" } : ok(reports);
+        }
+        return path === "tickets" ? ok('{"state":"none"}') : ok('{"holder":"h"}');
+      });
+      for (const name of ["ghidra_take", "ghidra_done"]) {
+        expect(await text(named(backend, name).run(call(name, { module: MODULE })))).toBe(
+          `{"holder":"h"${counted}}`
+        );
+      }
+    }
   });
 
   it("publishes as `agent`, with the review's reasons, and gives the server's answer and refusal whole", async () => {
@@ -804,11 +834,13 @@ describe("GhidraTools' lease and publish", () => {
     ).toBe('{"store_copy_trashed":"/srv/Trash/M.store","trashed":"/srv/Trash/M"}');
     expect(asked.map((one) => [one.method, one.url, one.body])).toEqual([
       ["POST", `https://analysis.example/ghidra/v1/modules/${hexModule}/release?by=agent`, ""],
+      COUNTED,
       [
         "POST",
         `https://analysis.example/ghidra/v1/modules/${hexModule}/release?by=agent&discard=1`,
         "",
       ],
+      COUNTED,
       ["DELETE", `https://analysis.example/ghidra/v1/modules/${hexModule}`, ""],
     ]);
   });
@@ -987,6 +1019,7 @@ describe("GhidraTools' run on one server", () => {
   it("says the reviewer may not have been named when the board's request may have gone", async () => {
     const { asked, backend } = twoServers(async (path, request, change) => {
       if (path.endsWith("/lease")) return answering('{"holder":"h"}');
+      if (path.includes("issues/mine")) return answering("[]");
       void Promise.resolve().then(change);
       return hanging(request);
     });
@@ -999,6 +1032,7 @@ describe("GhidraTools' run on one server", () => {
     );
     expect(asked).toEqual([
       `POST https://a.example/ghidra/v1/modules/${hexModule}/lease`,
+      `GET https://a.example/ghidra/v1/${COUNT}`,
       "POST https://a.example/ghidra/v1/tickets",
     ]);
   });

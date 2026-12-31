@@ -14,6 +14,7 @@ const leftovers = require("./leftovers.cjs");
 const zlib = require("node:zlib");
 const {
   register,
+  buildMark,
   nodeStoreFiles,
   fetchTransport,
   httpTransport,
@@ -792,6 +793,18 @@ test("no failure a page is told names a folder of the disk", async () => {
   } finally {
     app.emit("will-quit");
   }
+});
+
+test("the client is told which build writes its mirrors, by the content of its code", () => {
+  const file = path.join(temporary(), "client.cjs");
+  fs.writeFileSync(file, "one");
+  const one = buildMark(file);
+  fs.utimesSync(file, 1, 1);
+  assert.equal(buildMark(file), one);
+  fs.writeFileSync(file, "two");
+  assert.notEqual(buildMark(file), one);
+  assert.equal(buildMark(path.join(path.dirname(file), "none.cjs")), undefined);
+  assert.match(buildMark(), /^[0-9a-f]{64}$/);
 });
 
 test("the kept address and token are applied at once, whatever the sweep of half-written files takes", async () => {

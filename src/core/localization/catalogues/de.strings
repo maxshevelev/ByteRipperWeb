@@ -2136,6 +2136,7 @@
 "ByteRipper disconnects from the server and shows only the analyses copied to this PC. To connect again, a token has to be entered." = "ByteRipper trennt die Verbindung zum Server und zeigt nur die auf diesen PC kopierten Analysen. Für eine neue Verbindung muss ein Token eingegeben werden.";
 "Remove Token" = "Token entfernen";
 "Connecting to the analysis server…" = "Verbindung mit dem Analyseserver …";
+"Connected. The list of analyses is being loaded…" = "Verbunden. Die Liste der Analysen wird geladen…";
 "Connected. Analyses are read from the server and follow it." = "Verbunden. Die Analysen werden vom Server gelesen und folgen ihm.";
 "%1$@ What this PC has read is shown." = "%1$@ Gezeigt wird, was dieser PC bereits gelesen hat.";
 "The server cannot be reached; what this PC has read is shown. %1$@" = "Der Server ist nicht erreichbar; gezeigt wird, was dieser PC bereits gelesen hat. %1$@";

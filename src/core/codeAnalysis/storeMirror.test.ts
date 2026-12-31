@@ -4,13 +4,14 @@ import { decodingOneFunction } from "@/core/codeAnalysis/codeArtifactOneFunction
 import { ContentStore, StoreGate } from "@/core/codeAnalysis/contentStore";
 import { ECRegisterFile } from "@/core/codeAnalysis/ecRegisterRegistry";
 import { CodeAnalysisError } from "@/core/codeAnalysis/errors";
+import { CallSignal } from "@/core/codeAnalysis/ghidraBackend";
 import { GuidRegistry } from "@/core/codeAnalysis/guidRegistry";
 import { LibraryIndex } from "@/core/codeAnalysis/libraryIndex";
 import type { AnalysisRecipe, ModuleIdentity } from "@/core/codeAnalysis/models";
 import { SHA256Digest } from "@/core/codeAnalysis/models";
 import { RemoteStore, RemoteStoreFailure } from "@/core/codeAnalysis/remoteStore";
-import { MemoryStoreFiles } from "@/core/codeAnalysis/storeFiles";
-import { StoreMirror } from "@/core/codeAnalysis/storeMirror";
+import { MemoryStoreFiles, type StoreFiles } from "@/core/codeAnalysis/storeFiles";
+import { StoreMirror, TAGS_FILE } from "@/core/codeAnalysis/storeMirror";
 import {
   answer,
   StandInServer,
@@ -20,7 +21,7 @@ import {
   writeCodeIndex,
   writeHistory,
 } from "@/core/codeAnalysis/storeTesting";
-import { encodeUtf8 } from "@/core/text/utf";
+import { decodeUtf8, encodeUtf8 } from "@/core/text/utf";
 
 /**
  * The mirror of a served store, kept by following a stand-in server.
@@ -76,6 +77,15 @@ async function setUp(files = new MemoryStoreFiles()): Promise<{
 }
 
 const hexes = (digests: readonly SHA256Digest[]): string[] => digests.map((each) => each.hex);
+
+/** A run of the build `writer` on the mirrors in `files`. */
+const mirrorOf = (server: StandInServer, files: StoreFiles, writer: string | undefined) =>
+  new StoreMirror(
+    new RemoteStore("https://analysis.example", "secret", server.transport),
+    files,
+    "/mirrors",
+    writer
+  );
 
 describe("StoreMirror", () => {
   // @web-only connect copies every module, and an object is fetched the first time it is read
@@ -461,6 +471,170 @@ describe("StoreMirror", () => {
     await mirror.connect();
     expect(tags.whole).toEqual(["analyses", "library", "guids"]);
     expect(hexes(await store.modules())).toEqual([module("first").sha256.hex]);
+  });
+
+  // The server's answer is told before its list is copied; the next run of the same build does
+  // not read an unchanged list again, another build does.
+  // @upstream Packages/CASService/Tests/CASServiceTests/CASServiceTests.swift#CASServiceTests.testAMirrorKeepsWhatItReadForTheNextRunOfItsBuild
+  it("keeps what it read for the next run of its build", async () => {
+    const { server, files } = await setUp();
+    await writeAnalysis(server.store, module("first"), recipe, artifact(1));
+    const tags = tagged(server);
+    const run = async (writer: string | undefined): Promise<string[]> => {
+      tags.whole.length = 0;
+      await mirrorOf(server, files, writer).connect();
+      return [...tags.whole];
+    };
+    const all = ["analyses", "library", "guids"];
+    let there: number | undefined;
+    await mirrorOf(server, files, "one").connect(undefined, (id) => {
+      expect(id).toBe("store-one");
+      there = tags.whole.length;
+    });
+    expect(there).toBe(0);
+    const store = await ContentStore.open(files, "/mirrors/store-one", { create: false });
+    expect(hexes(await store.modules())).toEqual([module("first").sha256.hex]);
+    expect(await run("one")).toEqual([]);
+    expect(await run("two")).toEqual(all);
+    expect(await run("one")).toEqual(all);
+    expect(await run(undefined)).toEqual(all);
+    expect(await run("one")).toEqual(all);
+    // Changed on the server while the app was away.
+    await writeAnalysis(server.store, module("second"), recipe, artifact(1));
+    tags.tag.analyses = "a2";
+    expect(await run("one")).toEqual(["analyses"]);
+    expect(await store.modules()).toHaveLength(2);
+    // A file that cannot be read says nothing.
+    for (const text of ["not JSON", '{"writer":"one"}', '{"writer":"one","tags":{"guids":1}}']) {
+      await files.write(`/mirrors/store-one/${TAGS_FILE}`, encodeUtf8(text));
+      expect(await run("one")).toEqual(all);
+    }
+  });
+
+  // Two builds on one mirror: neither's tags outlive what the other writes.
+  // @upstream Packages/CASService/Tests/CASServiceTests/CASServiceTests.swift#CASServiceTests.testATagDoesNotOutliveAnotherBuildsWriting
+  it("lets no tag outlive another build's writing", async () => {
+    const { server, files } = await setUp();
+    await writeAnalysis(server.store, module("first"), recipe, artifact(1));
+    const tags = tagged(server);
+    const kept = async () => {
+      const data = await files.read(`/mirrors/store-one/${TAGS_FILE}`);
+      return data === undefined ? undefined : JSON.parse(decodeUtf8(data));
+    };
+    // The other one is stopped after the server's answer, before it has copied anything.
+    for (const other of ["two", undefined]) {
+      await mirrorOf(server, files, "one").connect();
+      expect((await kept()).writer).toBe("one");
+      const signal = new CallSignal();
+      await expect(
+        mirrorOf(server, files, other).connect(signal, () => signal.cancel())
+      ).rejects.toThrow();
+      expect((await kept())?.writer).not.toBe("one");
+    }
+    // Both alive: the first writes a change after the second took over.
+    const one = mirrorOf(server, files, "one");
+    const two = mirrorOf(server, files, "two");
+    await one.connect();
+    await two.connect();
+    server.changes = {
+      store: server.storeID,
+      epoch: server.epoch,
+      seq: 1,
+      modules: [module("first").sha256.hex],
+      resync: false,
+    };
+    await one.follow(0);
+    expect(await kept()).toEqual({ writer: "one", tags: {} });
+    // And connecting again it goes by none of them.
+    await one.connect();
+    await two.connect();
+    tags.whole.length = 0;
+    await one.connect();
+    expect(tags.whole).toEqual(["analyses", "library", "guids"]);
+  });
+
+  // @web-only the disk is awaited here: a copy given up is still writing when the next one starts
+  it("stops a copy given up before its next module, the next copy being whole", async () => {
+    const { server, files } = await setUp();
+    await writeAnalysis(server.store, module("first"), recipe, artifact(1));
+    await writeAnalysis(server.store, module("second"), recipe, artifact(1));
+    const tags = tagged(server);
+    const mirror = mirrorOf(server, files, "one");
+    let go: () => void = () => {};
+    const held = new Promise<void>((resolve) => {
+      go = resolve;
+    });
+    let holding = false;
+    const write = files.write.bind(files);
+    files.write = async (path, data) => {
+      if (!holding && path.startsWith("/mirrors/store-one/analyses/")) {
+        holding = true;
+        await held;
+      }
+      await write(path, data);
+    };
+    const signal = new CallSignal();
+    const old = mirror.connect(signal).catch(() => "given up");
+    for (let turn = 0; !holding && turn < 10_000; turn++) await Promise.resolve();
+    expect(holding).toBe(true);
+    signal.cancel();
+    await writeAnalysis(server.store, module("third"), recipe, artifact(1));
+    tags.tag.analyses = "a2";
+    const store = await mirror.connect();
+    expect(await store.modules()).toHaveLength(3);
+    go();
+    expect(await old).toBe("given up");
+    expect(await store.modules()).toHaveLength(3);
+    tags.whole.length = 0;
+    const next = await mirrorOf(server, files, "one").connect();
+    expect(tags.whole).toEqual([]);
+    expect(await next.modules()).toHaveLength(3);
+  });
+
+  // @web-only the same: the other build comes between the list and its tag
+  it("keeps no tag of a list once another build has taken the mirror", async () => {
+    const { server, files } = await setUp();
+    await writeAnalysis(server.store, module("first"), recipe, artifact(1));
+    tagged(server);
+    const file = `/mirrors/store-one/${TAGS_FILE}`;
+    const others = encodeUtf8('{"tags":{},"writer":"two"}');
+    const write = files.write.bind(files);
+    const read = files.read.bind(files);
+    let written = false;
+    let taken = false;
+    files.write = async (path, data) => {
+      if (path.startsWith("/mirrors/store-one/analyses/")) written = true;
+      await write(path, data);
+    };
+    // Taken just after the look that found it this build's own.
+    files.read = async (path) => {
+      const data = await read(path);
+      if (written && !taken && path === file) {
+        taken = true;
+        await write(file, others);
+      }
+      return data;
+    };
+    await mirrorOf(server, files, "one").connect();
+    expect(taken).toBe(true);
+    const kept = JSON.parse(decodeUtf8((await files.read(file)) ?? new Uint8Array()));
+    expect(kept.tags.analyses).toBeUndefined();
+  });
+
+  // @web-only an older word left where the new one could not be written would pass for this one's
+  it("removes the tags' file it cannot write", async () => {
+    const { server, files } = await setUp();
+    await writeAnalysis(server.store, module("first"), recipe, artifact(1));
+    const tags = tagged(server);
+    await mirrorOf(server, files, "one").connect();
+    const write = files.write.bind(files);
+    files.write = async (path, data) => {
+      if (path.endsWith(TAGS_FILE)) throw new Error("the disk is full");
+      await write(path, data);
+    };
+    tags.tag.guids = "g2";
+    await mirrorOf(server, files, "one").connect();
+    expect(await files.kind(`/mirrors/store-one/${TAGS_FILE}`)).toBeUndefined();
   });
 
   // @web-only a list half copied is not taken for the one held; a registry refused fails the sync

@@ -41,14 +41,16 @@ import { DisclosureChevron } from "@/ui/toolPanel/DisclosureChevron";
  * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.statusText
  * @upstream-differs "this PC" for "this Mac" (the owner's decision, 2026-12-18)
  */
-export function codeAnalysisStatusText(state: CodeAnalysisState): string {
+export function codeAnalysisStatusText(state: CodeAnalysisState, copyingList = false): string {
   switch (state.kind) {
     case "local":
       return L("No token: only the analyses copied to this PC are shown.");
     case "connecting":
       return L("Connecting to the analysis server…");
     case "connected":
-      return L("Connected. Analyses are read from the server and follow it.");
+      return copyingList
+        ? L("Connected. The list of analyses is being loaded…")
+        : L("Connected. Analyses are read from the server and follow it.");
     case "refused":
       // The reason is the whole story — a token the server does not know, a right it lacks — so
       // it leads the line.
@@ -555,7 +557,9 @@ export function CodeAnalysisTab() {
   const rows = codeAnalysisServerRows(settings, status?.state, address, token);
   const tokenCanBeKept = settings?.tokenCanBeKept !== false;
   const failure = codeAnalysisShownFailure(draft, status?.state);
-  const statusLine = failure ?? (status === undefined ? "" : codeAnalysisStatusText(status.state));
+  const statusLine =
+    failure ??
+    (status === undefined ? "" : codeAnalysisStatusText(status.state, status.copyingList));
   const bad =
     failure !== undefined || (status !== undefined && codeAnalysisStatusIsBad(status.state));
 

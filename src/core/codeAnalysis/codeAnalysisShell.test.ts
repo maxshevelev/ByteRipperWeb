@@ -169,6 +169,12 @@ async function refusalOf(
   return RefusalForms.split(message);
 }
 
+/** Connected, and the server's list copied. */
+const copied = (shell: { status(): CodeAnalysisStatus }) => () => {
+  const { state, copyingList } = shell.status();
+  return state.kind === "connected" && copyingList !== true;
+};
+
 async function until(what: string, condition: () => boolean): Promise<void> {
   for (let turn = 0; turn < 20_000; turn++) {
     if (condition()) return;
@@ -346,7 +352,7 @@ describe("the code-analysis client in the shell", () => {
     const first = moduleOf("first");
     await writeAnalysis(server.store, first, recipe, artifact());
     await shell.request({ op: "connect", serverAddress: ADDRESS, token: SECRET });
-    await until("the connection", () => shell.status().state.kind === "connected");
+    await until("the connection", copied(shell));
     const served = server.override;
     server.override = () => ({
       status: 307,
@@ -363,7 +369,7 @@ describe("the code-analysis client in the shell", () => {
     expect(await shell.request({ op: "modules" })).toEqual([first.sha256.hex]);
     server.override = served;
     expect(await shell.request({ op: "connect", serverAddress: ADDRESS })).toEqual({ ok: true });
-    await until("the connection", () => shell.status().state.kind === "connected");
+    await until("the connection", copied(shell));
     shell.close();
   });
 
@@ -394,7 +400,7 @@ describe("the code-analysis client in the shell", () => {
       ok: true,
     });
     expect(token.kept).toBe(CodeAnalysisLocation.keptText(ADDRESS, SECRET));
-    await until("the connection", () => shell.status().state.kind === "connected");
+    await until("the connection", copied(shell));
     expect(shell.status()).toMatchObject({
       state: { kind: "connected", store: server.storeID },
       hasMirror: true,
@@ -580,7 +586,7 @@ describe("the code-analysis client in the shell", () => {
       })
     );
     await shell.request({ op: "connect", serverAddress: ADDRESS, token: SECRET });
-    await until("the connection", () => shell.status().state.kind === "connected");
+    await until("the connection", copied(shell));
     const told = async (request: Record<string, unknown>) =>
       readJSON((await shell.request(request)) as Uint8Array);
 
@@ -657,7 +663,7 @@ describe("the code-analysis client in the shell", () => {
     const first = moduleOf("first");
     const manifest = await writeAnalysis(server.store, first, recipe, artifact());
     await shell.request({ op: "connect", serverAddress: ADDRESS, token: SECRET });
-    await until("the connection", () => shell.status().state.kind === "connected");
+    await until("the connection", copied(shell));
     const bytes = await shell.request({ op: "object", digest: manifest.artifact.sha256.hex });
 
     expect(await shell.request({ op: "removeToken" })).toEqual({ ok: true });
@@ -783,7 +789,7 @@ describe("the code-analysis client in the shell", () => {
     files.failWrites = false;
     shell.close();
     await shell.start();
-    await until("the connection", () => shell.status().state.kind === "connected");
+    await until("the connection", copied(shell));
     files.failObjectReads = true;
     const refused = await shell
       .request({ op: "object", digest: manifest.artifact.sha256.hex })
@@ -832,7 +838,7 @@ describe("the code-analysis client in the shell", () => {
     const { server, shell } = await setUp({ files, log: (text) => logged.push(text) });
     const stored = await writeAnalysis(server.store, moduleOf("first"), recipe, artifact());
     await shell.request({ op: "connect", serverAddress: ADDRESS, token: SECRET });
-    await until("the connection", () => shell.status().state.kind === "connected");
+    await until("the connection", copied(shell));
     // An entry's object the disk will not give: the same general words, the path to the log.
     files.failObjectReads = true;
     const object = await shell
@@ -915,7 +921,7 @@ describe("the code-analysis client in the shell", () => {
     });
     const manifest = await writeAnalysis(server.store, moduleOf("first"), recipe, artifact());
     await shell.request({ op: "connect", serverAddress: ADDRESS, token: SECRET });
-    await until("the connection", () => shell.status().state.kind === "connected");
+    await until("the connection", copied(shell));
     const before = { ...used };
     const bytes = await shell.request({ op: "object", digest: manifest.artifact.sha256.hex });
     expect(SHA256Digest.of(bytes as Uint8Array).equals(manifest.artifact.sha256)).toBe(true);
@@ -945,7 +951,7 @@ describe("the reads of one artifact's functions", () => {
     const first = moduleOf("first");
     const manifest = await writeAnalysis(server.store, first, recipe, artifact());
     await shell.request({ op: "connect", serverAddress: ADDRESS, token: SECRET });
-    await until("the connection", () => shell.status().state.kind === "connected");
+    await until("the connection", copied(shell));
     const digest = manifest.artifact.sha256.hex;
     const parsed = vi.spyOn(PartedObject, "functions");
     try {
@@ -1083,7 +1089,7 @@ describe("the server's Ghidra, asked by a page", () => {
     set.server.override = (request) =>
       request.url.includes("/ghidra/v1/") ? live(request) : cas?.(request);
     await set.shell.request({ op: "connect", serverAddress: ADDRESS, token: SECRET });
-    await until("the connection", () => set.shell.status().state.kind === "connected");
+    await until("the connection", copied(set.shell));
     return { ...set, logged };
   }
 
@@ -1250,6 +1256,43 @@ describe("the server's Ghidra, asked by a page", () => {
     ]) {
       await expect(shell.request(wrong)).rejects.toThrow("Not a SHA-256 digest.");
     }
+    shell.close();
+  });
+
+  // @web-only upstream's tab waits for the list itself, untested (`AnalysisServerViewController.showCard`)
+  it("answers for a module once the list it is in has been copied", async () => {
+    const { shell, server } = await setUp();
+    await writeAnalysis(server.store, moduleOf("live"), recipe, artifact());
+    await server.store.putObject(encodeUtf8("live"));
+    let go: () => void = () => {};
+    const held = new Promise<void>((resolve) => {
+      go = resolve;
+    });
+    const transport = server.override;
+    const served = await server.transport({
+      method: "GET",
+      url: "https://analysis.example/cas/v1/analyses",
+      headers: { Authorization: `Bearer ${SECRET}` },
+      timeout: 1,
+    });
+    server.override = (request) =>
+      request.url.endsWith("/analyses")
+        ? { ...served, bytes: () => held.then(() => served.bytes()) }
+        : transport?.(request);
+    await shell.request({ op: "connect", serverAddress: ADDRESS, token: SECRET });
+    await until("the copying", () => shell.status().copyingList === true);
+    expect(shell.status().state.kind).toBe("connected");
+    const answers: string[] = [];
+    const state = shell.request({ op: "catalogModule", module: MODULE });
+    const opened = shell.request({ op: "openCatalogModule", module: MODULE });
+    void state.then(() => answers.push("state"));
+    void opened.then(() => answers.push("opened"));
+    await until("a while", () => true);
+    expect(answers).toEqual([]);
+    go();
+    expect(await state).toMatchObject({ opens: "ready" });
+    expect(await opened).toMatchObject({ ok: true });
+    expect(shell.status()).not.toHaveProperty("copyingList");
     shell.close();
   });
 
@@ -1601,7 +1644,7 @@ describe("the server's Ghidra, asked by a page", () => {
       return request.url.includes("/ghidra/v1/") ? answer(200, '{"live":false}') : undefined;
     };
     await shell.request({ op: "connect", serverAddress: ADDRESS, token: SECRET });
-    await until("the connection", () => shell.status().state.kind === "connected");
+    await until("the connection", copied(shell));
     const waiting = shell.request({ op: "ghidraLive", module: MODULE });
     await until("the question", () => ghidraCalls(server).length === 1);
     // The token is written, and read back slowly: the address is not yet the other's.
@@ -1787,7 +1830,7 @@ describe("whether Settings ▸ Code Analysis shows the review agents", () => {
       return answer(200, kit.texts.get(decodeURIComponent(path[1])) ?? "");
     };
     await set.shell.request({ op: "connect", serverAddress: ADDRESS, token: SECRET });
-    await until("the connection", () => set.shell.status().state.kind === "connected");
+    await until("the connection", copied(set.shell));
     const kitCalls = () =>
       set.server.requests.filter((one) => one.url.endsWith("/ghidra/v1/kit")).length;
     return { ...set, route, kitCalls };
@@ -1823,7 +1866,7 @@ describe("whether Settings ▸ Code Analysis shows the review agents", () => {
     shell.subscribe({ status: (status) => heard.push(status) });
     await shell.request({ op: "connect", serverAddress: ADDRESS, token: SECRET });
     await until("the level", () => shell.status().agentAccess.kind === "told");
-    await until("the connection", () => shell.status().state.kind === "connected");
+    await until("the connection", copied(shell));
     expect(await shell.request({ op: "reviewAgents" })).toBe(false);
     expect(kitCalls()).toBe(asked);
     // What the server keeps back a page is told with the state.
@@ -1835,7 +1878,7 @@ describe("whether Settings ▸ Code Analysis shows the review agents", () => {
     server.agentTools = undefined;
     await shell.request({ op: "connect", serverAddress: ADDRESS, token: SECRET });
     await until("a server that does not say", () => shell.status().agentAccess.kind === "earlier");
-    await until("the connection", () => shell.status().state.kind === "connected");
+    await until("the connection", copied(shell));
 
     // An older server's kit has no such role.
     route.kit = OLDER;
@@ -1853,7 +1896,7 @@ describe("whether Settings ▸ Code Analysis shows the review agents", () => {
   it("answers false without a kit's disk, and never with the kit, the address or the token", async () => {
     const set = await setUp();
     await set.shell.request({ op: "connect", serverAddress: ADDRESS, token: SECRET });
-    await until("the connection", () => set.shell.status().state.kind === "connected");
+    await until("the connection", copied(set.shell));
     expect(await set.shell.request({ op: "reviewAgents" })).toBe(false);
     set.shell.close();
     const { shell } = await connected();

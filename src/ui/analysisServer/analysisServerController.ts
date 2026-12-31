@@ -313,6 +313,8 @@ export class AnalysisServerController {
   /**
    * Whether a module's code can be asked for from the catalogue at all: not where the server gives
    * out no modules.
+   *
+   * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.offersCode
    */
   private get offersCode(): boolean {
     return this.deps.location.getSnapshot().status?.withholdsModules !== true;
@@ -344,19 +346,20 @@ export class AnalysisServerController {
   }
 
   /**
-   * The server, or with none set the copy on this PC, says what there is; while it is being reached
-   * or is out of reach, nobody does.
+   * The server, or with none set the copy on this PC, says what there is; while it is being
+   * reached, its list is being copied or it is out of reach, nobody does.
    *
    * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.storeHasAnswered
    */
   private get storeHasAnswered(): boolean {
-    return this.isConnected || this.deps.location.getSnapshot().status?.state.kind === "local";
+    const { status } = this.deps.location.getSnapshot();
+    return (this.isConnected && status?.copyingList !== true) || status?.state.kind === "local";
   }
 
   /** The connection's state in one string, to tell a change of it from any other. */
   private said(): string {
     const { status } = this.deps.location.getSnapshot();
-    return JSON.stringify([status?.state, status?.doubtful]);
+    return JSON.stringify([status?.state, status?.doubtful, status?.copyingList]);
   }
 
   /** The server the settings read now; undefined while none is known, or none has a token. */
@@ -385,8 +388,15 @@ export class AnalysisServerController {
     if (this.isConnected) this.retryPause = 2;
     else this.catalogueShown = false;
     this.showState();
-    if (this.isConnected && (!wasShowingTree || this.roots.length === 0)) this.loadCatalogue();
-    if (this.isConnected) this.session.openWaitingPanels();
+    // Not one under way: the end of the list's copying is told of too.
+    if (
+      this.isConnected &&
+      this.loading === undefined &&
+      (!wasShowingTree || this.roots.length === 0)
+    ) {
+      this.loadCatalogue();
+    }
+    if (this.isConnected && this.storeHasAnswered) this.session.openWaitingPanels();
   }
 
   /** @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.showState */
@@ -729,6 +739,9 @@ export class AnalysisServerController {
    * to be read — where it is listed, its description, whether its code opens from here.
    *
    * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.showCard
+   * @upstream-differs the state of the module's code is asked for where the server gives out no
+   * modules too: one request brings it with the description, and the card shows none of it. The
+   * wait for a list still being copied is the shell's (`CodeAnalysisLocation.listCopied`)
    */
   private showCard(): void {
     this.endCardReads();

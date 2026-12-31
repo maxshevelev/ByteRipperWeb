@@ -68,6 +68,14 @@ the token as well (`SERVER_HEADLESS_PLAN.md` decision 4 upstream).
 - **One client for the whole app.** All windows and tabs share one connection
   and one mirror, which outlive any window. This matches the agent service
   (`desktop/agent.cjs` over `src/core/agent/agentHost.ts`).
+- **Connected before the list is copied.** The client is connected once the
+  server has taken the token; its list of analyses is copied behind that
+  (`CodeAnalysisLocation.isCopyingList`), and whoever asks for a module of the
+  catalogue waits for the end of it. Each list's tag is kept in the mirror
+  (`served-tags.json`) for the next run of the same build, named by the content
+  of the built client (`buildMark`), so an unchanged list is answered 304. A
+  mirror damaged in part is therefore trusted until that list changes; deleting
+  its folder copies everything again.
 - **Offline, the mirror is read as it is.** A lost connection costs the new
   analyses, never the ones already fetched.
 - **Long work stays cancellable and shows progress.** That covers a full sync

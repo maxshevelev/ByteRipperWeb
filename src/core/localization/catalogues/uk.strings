@@ -2135,6 +2135,7 @@
 "ByteRipper disconnects from the server and shows only the analyses copied to this PC. To connect again, a token has to be entered." = "ByteRipper від’єднається від сервера й показуватиме лише розбори, скопійовані на цей ПК. Щоб підключитися знову, токен потрібно буде ввести.";
 "Remove Token" = "Видалити токен";
 "Connecting to the analysis server…" = "Підключення до сервера розборів…";
+"Connected. The list of analyses is being loaded…" = "Підключено. Завантажується список розборів…";
 "Connected. Analyses are read from the server and follow it." = "Підключено. Розбори читаються із сервера й оновлюються разом із ним.";
 "%1$@ What this PC has read is shown." = "%1$@ Показано дані, які цей ПК уже прочитав.";
 "The server cannot be reached; what this PC has read is shown. %1$@" = "Сервер недоступний; показано дані, які цей ПК уже прочитав. %1$@";
