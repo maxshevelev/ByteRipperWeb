@@ -42,6 +42,8 @@ The **FIT Table** panel lists the microcodes in the image, the processors each o
 
 **ME Analyzer** reads the Intel ME firmware: its version and SKU, whether the region is clean or already initialized, the Boot Guard profile, the manufacturing lock — what you need to know before an image goes to another board.
 
+**Clear ME** then returns the region to its factory state for another PCH, keeping the firmware and the OEM settings, and **Unlock FD** opens the flash descriptor. Both are undone in one step. Neither has been tried on a live board yet, so keep the original dump.
+
 ![ME Analyzer on a CSME 15 image](Design/readme/me-analyzer.png)
 
 ### And the rest of the job
@@ -56,7 +58,7 @@ Only in the Windows app:
 - **A project per board.** The dumps, the bookmarks, the unsaved changes and the undo history are kept together until the job is finished.
 - **An AI agent, if you want one.** Claude or any other program that speaks MCP can read the open dumps, compare a whole folder of them and show you what it found. It changes bytes only if you allow it, and never saves a file.
 
-The help inside the app covers every function. The interface and the help are in English, Russian and German.
+The help inside the app covers every function. The interface and the help are in English, Russian, German and Ukrainian.
 
 ## Standing on other people's work
 
