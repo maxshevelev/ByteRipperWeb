@@ -600,6 +600,16 @@ export class CodeAnalysisLocation {
     return this.choice === "byteripper" ? L("ByteRipper server") : this.serverAddress;
   }
 
+  /**
+   * Whether the server read gives no module's own bytes, by its own word: its modules are read in
+   * the catalogue, not opened. A server that does not say is taken to give them.
+   *
+   * @web-only the owner's decision of 2026-12-31; agreed with upstream, which does not have it yet
+   */
+  get withholdsModules(): boolean {
+    return this.currentMirror?.withholdsModules === true;
+  }
+
   /** @upstream ByteRipperApp/Pane/CodeAnalysisLocation.swift#CodeAnalysisLocation.kept */
   private kept(choice: CodeAnalysisChoice): CodeAnalysisTokenStore {
     return choice === "byteripper" && this.byteRipper !== undefined
@@ -1098,8 +1108,13 @@ export class CodeAnalysisLocation {
         pause = 2;
         while (!signal.aborted) {
           const before = this.files.changes;
+          const withheld = mirror.withholdsModules;
           const modules = await mirror.follow(FEED_WAIT, signal);
           if (signal.aborted) return;
+          // Told with the state, which a server started again between two polls does not change.
+          if (mirror.withholdsModules !== withheld) {
+            this.tell((listener) => listener.stateChanged?.());
+          }
           if (modules.length > 0) this.storeChanged(modules);
           // The feed started over, or brought a registry: the copy changed, and no list says what.
           else if (this.files.changes !== before) this.storeChanged(undefined);

@@ -255,6 +255,9 @@ describe("the Analysis Server tab as it is drawn", () => {
     open.loadingChild = new CatalogTreeNode({ kind: "placeholder", failure: undefined });
     const waiting = catalogRows([open], new Set(["unknown"]))[1];
     if (waiting === undefined) throw new Error("a placeholder");
+    // Where the server gives out no modules a double click opens nothing.
+    expect(model.onOpen).toBeDefined();
+    expect(catalogRowModel(row, undefined, controller, false).onOpen).toBeUndefined();
     const placeholder = catalogRowModel(waiting, undefined, controller);
     expect(placeholder.cells[0]).toMatchObject({ text: "Reading the modules…", quiet: true });
     expect(placeholder.onContextMenu).toBeUndefined();

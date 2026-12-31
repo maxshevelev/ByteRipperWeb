@@ -88,6 +88,7 @@ export function CatalogNodeCard({
   card,
   openingModule,
   openingShownAfter = 0.3,
+  offersCode = true,
   onOpenCode,
 }: {
   readonly card: AnalysisServerCard | undefined;
@@ -99,6 +100,13 @@ export function CatalogNodeCard({
    * @upstream ByteRipperApp/AnalysisServer/CatalogNodeCard.swift#CatalogNodeCard.openingShownAfter
    */
   readonly openingShownAfter?: number;
+  /**
+   * Whether the server gives modules to open: where it says it does not, the card has neither the
+   * button nor a word on why.
+   *
+   * @web-only the owner's decision of 2026-12-31; agreed with upstream, which does not have it yet
+   */
+  readonly offersCode?: boolean;
   /**
    * Opens the module's code; without it nothing opens from here, and the button is disabled.
    *
@@ -113,9 +121,11 @@ export function CatalogNodeCard({
     return (
       <section className="catalog-card">
         <p className="catalog-card-hint">
-          {L(
-            "Choose a board, a firmware or a module to see what it is. Double-click a module to open its code."
-          )}
+          {offersCode
+            ? L(
+                "Choose a board, a firmware or a module to see what it is. Double-click a module to open its code."
+              )
+            : L("Choose a board, a firmware or a module to see what it is.")}
         </p>
       </section>
     );
@@ -144,7 +154,7 @@ export function CatalogNodeCard({
         </h2>
         <DetailFields fields={fields.map((field) => ({ ...field, tone: "standard" }))} />
         {content.sentence === undefined ? null : <p>{content.sentence}</p>}
-        {module === undefined ? null : (
+        {module === undefined || !offersCode ? null : (
           <div className="catalog-card-open">
             {/* The default button, as the module popover's: it wears the accent colour, and Return
               in the tree opens the module chosen. */}

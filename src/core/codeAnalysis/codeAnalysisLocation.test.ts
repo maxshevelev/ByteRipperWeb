@@ -421,6 +421,48 @@ describe("CodeAnalysisLocation", () => {
     location.close();
   });
 
+  // @web-only the owner's decision of 2026-12-31; upstream does not have it yet
+  it("takes the server's word that it gives no modules, and only that", async () => {
+    const { server, location } = await setUp();
+    const says = async (word: boolean | undefined) => {
+      server.givesModules = word;
+      await location.connect(ADDRESS, "secret");
+      await until("the connection", () => location.state.kind === "connected");
+      return location.withholdsModules;
+    };
+    expect(location.withholdsModules).toBe(false);
+    expect(await says(false)).toBe(true);
+    expect(await says(true)).toBe(false);
+    expect(await says(undefined)).toBe(false);
+    location.close();
+  });
+
+  // @web-only the owner's decision of 2026-12-31; upstream does not have it yet
+  it("asks a server started again between two polls whether it gives modules, and says so", async () => {
+    const { server, feed, location } = await setUp();
+    await location.connect(ADDRESS, "secret");
+    await until("the connection", connected(location));
+    const heard: boolean[] = [];
+    location.subscribe({ stateChanged: () => heard.push(location.withholdsModules) });
+    const restart = async (epoch: string) => {
+      await until("the poll", () => feed.polls === 1);
+      server.epoch = epoch;
+      feed.answer();
+    };
+    server.givesModules = false;
+    await restart("epoch-two");
+    await until("the word", () => heard.length === 1);
+    // The same word again is no news.
+    await restart("epoch-three");
+    await until("the next poll", () => feed.polls === 1);
+    server.givesModules = true;
+    await restart("epoch-four");
+    await until("the other word", () => heard.length === 2);
+    expect(heard).toEqual([true, false]);
+    expect(location.state.kind).toBe("connected");
+    location.close();
+  });
+
   it("gives an agent nothing of the code once the server does not know the token", async () => {
     const { server, settings, location } = await setUp();
     await location.connect(ADDRESS, "secret");

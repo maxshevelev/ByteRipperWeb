@@ -233,6 +233,21 @@ describe("the card as it is drawn", () => {
     expect(button(draw(card("ready")))).toContain("disabled");
   });
 
+  // @web-only the owner's decision of 2026-12-31; upstream does not have it yet
+  it("has no button, and no word on why, where the server gives out no modules", () => {
+    const at = (card?: AnalysisServerCard) =>
+      renderToStaticMarkup(
+        <CatalogNodeCard card={card} offersCode={false} onOpenCode={() => undefined} />
+      );
+    for (const opens of ["ready", "noBytes"] as const) {
+      const html = at({ node: module(), parent: undefined, read: { ...read, opens } });
+      expect(button(html)).toBeUndefined();
+      expect(html).not.toContain("keeps no bytes");
+      expect(html).toContain("What it is");
+    }
+    expect(at()).toContain(">Choose a board, a firmware or a module to see what it is.<");
+  });
+
   it("is worded in the reader's language", async () => {
     installCatalogue(await loadCatalogue("ru"));
     const html = draw({ node: module(), parent: undefined, read: { opens: "noBytes" } });

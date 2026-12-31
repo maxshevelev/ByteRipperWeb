@@ -142,10 +142,13 @@ const messageText = (message: AnalysisServerMessage, connection: string): string
 export function catalogRowModel(
   row: CatalogRow,
   chosen: string | undefined,
-  controller: AnalysisServerController
+  controller: AnalysisServerController,
+  offersCode = true
 ): NavigatorRowModel {
   const { node } = row;
   const module = node.kind.kind === "module" ? node.kind.module : undefined;
+  // The module whose code the row opens; none where the server gives no modules.
+  const opens = offersCode ? module?.module : undefined;
   const readiness = module === undefined ? undefined : codeReadinessOf(module.readiness);
   return {
     key: row.key,
@@ -177,7 +180,7 @@ export function catalogRowModel(
     ],
     onChoose: () => controller.choose(row.key),
     // @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.openClickedModule
-    onOpen: module === undefined ? undefined : () => controller.openCode(module.module),
+    onOpen: opens === undefined ? undefined : () => controller.openCode(opens),
     // help: window.analysis-server.row-menu
     // A right click on a row: its name to copy, and a module's code to open.
     // @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.menuNeedsUpdate
@@ -187,7 +190,7 @@ export function catalogRowModel(
       : (event) =>
           openContextMenu(event, [
             // @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.openChosenFromMenu
-            ...(module === undefined
+            ...(opens === undefined
               ? []
               : [
                   {
@@ -196,7 +199,7 @@ export function catalogRowModel(
                       // The row becomes the one chosen, as a double click makes it: its card is
                       // where the load shows.
                       controller.choose(row.key);
-                      controller.openCode(module.module);
+                      controller.openCode(opens);
                     },
                   },
                   { kind: "separator" as const },
@@ -224,13 +227,15 @@ export function AnalysisServerView({
   readonly onSettings: () => void;
 }) {
   const state = useStore(controller.store);
-  const words = analysisServerWords(useStore(codeAnalysisStore));
+  const location = useStore(codeAnalysisStore);
+  const words = analysisServerWords(location);
+  const offersCode = location.status?.withholdsModules !== true;
   const fonts = useCodeFonts();
   useEffect(() => controller.refresh(), [controller]);
   // Made again only when the tree or the choice changes: the motion plays each change of the rows.
   const rows = useMemo(
-    () => state.rows.map((row) => catalogRowModel(row, state.chosen, controller)),
-    [state.rows, state.chosen, controller]
+    () => state.rows.map((row) => catalogRowModel(row, state.chosen, controller, offersCode)),
+    [state.rows, state.chosen, controller, offersCode]
   );
   const message = state.message;
   return (
@@ -286,6 +291,7 @@ export function AnalysisServerView({
           <CatalogNodeCard
             card={state.card}
             openingModule={state.openingModule}
+            offersCode={offersCode}
             onOpenCode={(module) => controller.openCode(module)}
           />
         </div>

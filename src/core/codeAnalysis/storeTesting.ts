@@ -191,6 +191,8 @@ export class StandInServer {
   token: string | undefined;
   /** The level `hello` says an agent has; a server that predates the word when undefined. */
   agentTools: string | undefined;
+  /** Whether `hello` says modules are given; a server that predates the word when undefined. */
+  givesModules: boolean | undefined;
   /** Objects answered with other bytes than their own, by hex. */
   readonly corrupt = new Set<string>();
   /** Every request, in order. */
@@ -229,6 +231,7 @@ export class StandInServer {
             epoch: this.epoch,
             seq: this.seq,
             agent_tools: this.agentTools,
+            gives_modules: this.givesModules,
           });
         case "analyses": {
           if (digest !== undefined) return json(servedJSON(await this.store.served(digest)));

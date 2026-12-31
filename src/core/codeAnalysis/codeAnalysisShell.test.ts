@@ -1817,11 +1817,21 @@ describe("whether Settings ▸ Code Analysis shows the review agents", () => {
     route.kit = WITH_ROLE;
     const asked = kitCalls();
     server.agentTools = "reading";
+    expect(shell.status()).not.toHaveProperty("withholdsModules");
+    server.givesModules = false;
+    const heard: CodeAnalysisStatus[] = [];
+    shell.subscribe({ status: (status) => heard.push(status) });
     await shell.request({ op: "connect", serverAddress: ADDRESS, token: SECRET });
     await until("the level", () => shell.status().agentAccess.kind === "told");
     await until("the connection", () => shell.status().state.kind === "connected");
     expect(await shell.request({ op: "reviewAgents" })).toBe(false);
     expect(kitCalls()).toBe(asked);
+    // What the server keeps back a page is told with the state.
+    expect(shell.status().withholdsModules).toBe(true);
+    expect(heard.filter((each) => each.state.kind === "connected").at(-1)?.withholdsModules).toBe(
+      true
+    );
+    server.givesModules = undefined;
     server.agentTools = undefined;
     await shell.request({ op: "connect", serverAddress: ADDRESS, token: SECRET });
     await until("a server that does not say", () => shell.status().agentAccess.kind === "earlier");

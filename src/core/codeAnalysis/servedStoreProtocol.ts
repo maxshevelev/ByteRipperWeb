@@ -98,6 +98,14 @@ export interface Hello {
    * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/ServedStoreProtocol.swift#ServedStoreProtocol.Hello.agentTools
    */
   readonly agentTools?: string | undefined;
+  /**
+   * Whether a module's own bytes are given here: false at an entrance that keeps them back, which
+   * answers for them as for an object the store does not have. Undefined from a server that
+   * predates it.
+   *
+   * @web-only the owner's decision of 2026-12-31; agreed with upstream, which does not have it yet
+   */
+  readonly givesModules?: boolean | undefined;
 }
 
 /**
@@ -300,6 +308,7 @@ export const ServedStoreProtocol = {
         epoch: c.decode("epoch", readString),
         seq: c.decode("seq", readInt),
         agentTools: c.decodeIfPresent("agent_tools", readString),
+        givesModules: c.decodeIfPresent("gives_modules", readBool),
       };
     }) as Read<Hello>,
     encode: (hello: Hello): Encoded => ({
@@ -308,6 +317,7 @@ export const ServedStoreProtocol = {
       epoch: hello.epoch,
       seq: hello.seq,
       agent_tools: hello.agentTools,
+      gives_modules: hello.givesModules,
     }),
   },
 

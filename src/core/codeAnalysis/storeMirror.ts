@@ -58,6 +58,13 @@ export class StoreMirror {
   private readonly agentTools: (word: string | undefined) => void;
 
   /**
+   * Whether the server said, as it was last connected to, that it gives no module's own bytes.
+   *
+   * @web-only the owner's decision of 2026-12-31; agreed with upstream, which does not have it yet
+   */
+  withholdsModules = false;
+
+  /**
    * @param mirrorsRoot the folder holding one mirror per served store.
    *
    * @upstream Packages/CodeAnalysis/Sources/CodeAnalysis/StoreMirror.swift#StoreMirror.init
@@ -88,6 +95,7 @@ export class StoreMirror {
   async connect(signal?: StoreSignal): Promise<ContentStore> {
     const hello = await this.remote.hello(signal);
     this.agentTools(hello.agentTools);
+    this.withholdsModules = hello.givesModules === false;
     // Given up meanwhile for another server: its store may be the same one, and must go on asking
     // that other.
     if (signal?.aborted === true) throw signal.reason ?? new Error("The connection was given up.");
@@ -159,6 +167,10 @@ export class StoreMirror {
       return [];
     }
     if (changes.resync || changes.epoch !== epoch) {
+      // Started again, perhaps as another build: what it said of itself is asked again.
+      if (changes.epoch !== epoch) {
+        this.withholdsModules = (await this.remote.hello(signal)).givesModules === false;
+      }
       await this.syncAll(store, signal);
       this.epoch = changes.epoch;
       this.seq = changes.seq;
