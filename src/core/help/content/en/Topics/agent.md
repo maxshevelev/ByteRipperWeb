@@ -31,7 +31,10 @@ In **Settings ▸ Agent** the menu **Configuration for:** chooses the program th
 
 - **Claude Code** — a command for a terminal. Run once, it registers ByteRipper with Claude Code for every folder.
 - **Claude Desktop** — a JSON block for Claude Desktop's configuration file, `%APPDATA%\Claude\claude_desktop_config.json`. Claude Desktop reads it when it starts.
-- **Cursor** — the same JSON block, for `%USERPROFILE%\.cursor\mcp.json` (every project) or `.cursor/mcp.json` inside one project.
+- **Codex**, **OpenCode** — a command for a terminal, as for Claude Code. The command for OpenCode is that of version 2; for version 1, leave out `--global`.
+- **Cursor** — the same JSON block as for Claude Desktop, for `%USERPROFILE%\.cursor\mcp.json` (every project) or `.cursor/mcp.json` inside one project.
+- **Antigravity**, **VS Code (GitHub Copilot)** — a JSON block for the program's configuration file, `%USERPROFILE%\.gemini\config\mcp_config.json` or `%USERPROFILE%\.copilot\mcp-config.json`.
+- **DeepSeek Harness** — the parameters for its own form: in DeepSeek Harness, open **Plugins**, switch on **Connectors** and add an MCP server of the local command kind.
 - **Other Client** — the parameters one by one: the name `byteripper`, the transport `stdio`, the command, its argument and the environment variable `ELECTRON_RUN_AS_NODE=1`, with `BYTERIPPER_LAUNCH=1` beside it only when ByteRipper is to be started (below). This is what a client asks for in a form of its own.
 
 A configuration file that already lists other servers takes the `byteripper` entry beside them, inside the same `mcpServers`.

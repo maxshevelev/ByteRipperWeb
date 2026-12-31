@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { REVIEW_ROLE_URI } from "@/core/agent/agentClientConfiguration";
 import type { CodeAnalysisState } from "@/core/codeAnalysis/codeAnalysisLocation";
 import type {
   CodeAnalysisShownSettings,
@@ -25,6 +26,7 @@ import {
   askToRemoveToken,
   CodeAnalysisTab,
   checkReviewAgents,
+  chooseReviewClient,
   chooseServerFromTab,
   codeAnalysisConnection,
   codeAnalysisServerRows,
@@ -34,8 +36,7 @@ import {
   connectFromTab,
   connectToByteRipperFromTab,
   REVIEW_AGENTS_EXPANDED_KEY,
-  REVIEW_COMMAND,
-  REVIEW_START_COMMAND,
+  REVIEW_CLIENT_KEY,
   removeTokenFromTab,
   resetCodeAnalysisTabDraft,
   resetReviewAgentsForTesting,
@@ -626,18 +627,21 @@ describe("Settings ▸ Code Analysis ▸ Review agents", () => {
     if (!reviewAgentsExpanded()) toggleReviewAgents();
     const html = renderToStaticMarkup(<CodeAnalysisTab />);
     expect(html).toContain("Review agents");
-    expect(html).toContain("1. Start Claude Code in a terminal:");
-    expect(unescaped(html)).toContain(
-      "2. In the session, type the command of the review, then say which module to review:"
-    );
+    expect(html).toContain("Type this command in the session, then say which module to review:");
     expect(html).toContain(
       "The session gives each module to an agent of its own and checks the result."
     );
-    expect(commands(html)).toEqual([REVIEW_START_COMMAND, REVIEW_COMMAND]);
-    expect(REVIEW_START_COMMAND).toBe("claude");
-    expect(REVIEW_COMMAND).toBe("/mcp__byteripper__review");
+    expect(commands(html)).toEqual(["/mcp__byteripper__review"]);
     // A prompt is typed in the session, never given to claude at the start.
     expect(commands(html).some((text) => text.startsWith('claude "/'))).toBe(false);
+    // Codex makes no commands of prompts: it is sent a message that names the role's resource.
+    chooseReviewClient("codex");
+    const codex = renderToStaticMarkup(<CodeAnalysisTab />);
+    expect(codex).toContain("Send this message in the session, then say which module to review:");
+    expect(commands(codex)).toEqual([expect.stringContaining(REVIEW_ROLE_URI)]);
+    expect(commands(codex)[0]?.startsWith("/")).toBe(false);
+    // The choice is kept for a new tab.
+    expect(held.get(REVIEW_CLIENT_KEY)).toBe("codex");
     // The status line, then the block, then the Display group.
     const at = (text: string): number => html.indexOf(text);
     expect(at('role="status"')).toBeLessThan(at("Review agents"));
@@ -743,14 +747,13 @@ describe("Settings ▸ Code Analysis ▸ Review agents", () => {
     expect(held.get(REVIEW_AGENTS_EXPANDED_KEY)).toBe("true");
     const full = renderToStaticMarkup(<CodeAnalysisTab />);
     expect(full).toContain('aria-expanded="true"');
-    expect(commands(full)).toEqual([REVIEW_START_COMMAND, REVIEW_COMMAND]);
+    expect(commands(full)).toEqual(["/mcp__byteripper__review"]);
 
     // A new tab opens as the last one was left.
     resetReviewAgentsForTesting();
     reviewAgentsShown.update(() => true);
     expect(commands(renderToStaticMarkup(<CodeAnalysisTab />))).toEqual([
-      REVIEW_START_COMMAND,
-      REVIEW_COMMAND,
+      "/mcp__byteripper__review",
     ]);
     toggleReviewAgents();
     expect(reviewAgentsExpanded()).toBe(false);

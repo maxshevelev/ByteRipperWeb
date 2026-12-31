@@ -203,8 +203,8 @@ test("with no server named the Ghidra tools are listed, and a call says so", {
     assert.equal(refused.isError, true);
     assert.equal(
       refused.content[0].text,
-      "Modules are reviewed on an analysis server, and this PC is connected to none: enter the " +
-        "server's address and token in Settings ▸ Code Analysis."
+      "Modules are reviewed on an analysis server, and this PC is connected to none: choose the " +
+        "server and enter its token in Settings ▸ Code Analysis."
     );
   } finally {
     await agentClient.end();
@@ -1135,8 +1135,8 @@ test("with no server named, ghidra_create by a node refuses before the window is
     assert.equal(refused.isError, true);
     assert.equal(
       refused.content[0].text,
-      "Modules are reviewed on an analysis server, and this PC is connected to none: enter the " +
-        "server's address and token in Settings ▸ Code Analysis."
+      "Modules are reviewed on an analysis server, and this PC is connected to none: choose the " +
+        "server and enter its token in Settings ▸ Code Analysis."
     );
     assert.deepEqual(
       page.sent.filter(([channel]) => channel === "agent:call"),

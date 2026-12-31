@@ -44,8 +44,10 @@ export function analysisServerWords({
   switch (status.state.kind) {
     case "local":
       return {
-        line: L("No analysis server is set: the analyses are kept on this PC."),
-        message: L("Set an analysis server in Settings ▸ Code Analysis to see its catalogue."),
+        line: L("No analysis server is connected: the analyses are kept on this PC."),
+        message: L(
+          "Connect to an analysis server in Settings ▸ Code Analysis to see its catalogue."
+        ),
       };
     case "connecting": {
       const words = L("Connecting to the analysis server…");

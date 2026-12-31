@@ -1,4 +1,10 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  AGENT_CLIENTS,
+  type AgentClient,
+  clientReviewStart,
+  clientTitle,
+} from "@/core/agent/agentClientConfiguration";
 import type {
   CodeAnalysisChoice,
   CodeAnalysisState,
@@ -265,18 +271,50 @@ export async function askToRemoveToken(): Promise<void> {
 }
 
 /**
- * The prompt is typed in the session: Claude Code knows an MCP server's prompts only after
- * connecting to it, so `claude "/mcp__…"` at the start answers "Unknown command".
+ * The clients a review can be started in.
  *
- * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.startCommand
+ * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.reviewClients
  */
-export const REVIEW_START_COMMAND = "claude";
+export const REVIEW_CLIENTS: readonly AgentClient[] = AGENT_CLIENTS.filter(
+  (client) => clientReviewStart(client) !== undefined
+);
+
 /**
- * The lead's role, which the app's MCP gives from the server's kit.
+ * Where the chosen client is kept between launches.
  *
- * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.reviewCommand
+ * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.reviewClientKey
+ * @upstream-differs the page's `localStorage`, as the disclosure's state
  */
-export const REVIEW_COMMAND = "/mcp__byteripper__review";
+export const REVIEW_CLIENT_KEY = "CodeAnalysisReviewClient";
+
+/** The client chosen in this page; undefined until one is, the kept choice standing for it. */
+const reviewClientChoice = createStore<AgentClient | undefined>(undefined);
+
+/** The client kept, or the first of them. */
+function keptReviewClient(): AgentClient {
+  let kept: string | null | undefined;
+  try {
+    kept = globalThis.localStorage?.getItem(REVIEW_CLIENT_KEY);
+  } catch {
+    // A page without storage starts from the first.
+  }
+  return REVIEW_CLIENTS.find((client) => client === kept) ?? "claudeCode";
+}
+
+/**
+ * Chooses a client, as the menu does, and keeps the choice.
+ *
+ * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.reviewClientChanged
+ * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.chooseReviewClientForTesting
+ */
+export function chooseReviewClient(client: AgentClient): void {
+  try {
+    globalThis.localStorage?.setItem(REVIEW_CLIENT_KEY, client);
+  } catch {
+    // A page without storage keeps the choice for this page alone.
+  }
+  reviewClientChoice.update(() => client);
+}
 
 /**
  * Where the disclosure's state is kept between launches.
@@ -380,19 +418,27 @@ export function resetReviewAgentsForTesting(): void {
   stopCheckingReviewAgents();
   reviewAgentsShown.update(() => false);
   reviewAgentsExpansion.update(() => undefined);
+  reviewClientChoice.update(() => undefined);
 }
 
 /**
  * How to start the session that runs this PC's reviews, under a disclosure triangle. What it
- * does, what it needs and why its command is typed in it is the help page's to say.
+ * does and what it needs is the help page's to say. A prompt's command is never given to a client
+ * as it starts: Claude Code knows a server's prompts only after connecting to it, and answers
+ * "Unknown command".
  *
  * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.buildReviewAgents
  * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.reviewAgentsBody
  * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.reviewAgentsDisclosure
- * @upstream-differs "in a terminal" for upstream's "in Terminal": the shell runs on Windows and
- * Linux too, where Terminal is no program's name
+ * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.reviewClient
+ * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.reviewClientMenu
+ * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.reviewStartLabel
+ * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.reviewStartText
+ * @upstream ByteRipperApp/Settings/CodeAnalysisSettings.swift#CodeAnalysisSettingsViewController.showReviewClient
  */
 function ReviewAgents({ expanded }: { readonly expanded: boolean }) {
+  const client = useStore(reviewClientChoice) ?? keptReviewClient();
+  const start = clientReviewStart(client);
   return (
     // help: settings.code-analysis.review-agents
     <div className="settings-review-agents">
@@ -411,14 +457,32 @@ function ReviewAgents({ expanded }: { readonly expanded: boolean }) {
       </button>
       {expanded ? (
         <div className="settings-review-agents-body">
-          <p className="settings-review-agents-text">{L("1. Start Claude Code in a terminal:")}</p>
-          <CopyableText text={REVIEW_START_COMMAND} copyHelp={L("Copy to the clipboard")} />
-          <p className="settings-review-agents-text">
-            {L(
-              "2. In the session, type the command of the review, then say which module to review:"
-            )}
-          </p>
-          <CopyableText text={REVIEW_COMMAND} copyHelp={L("Copy to the clipboard")} />
+          <div className="settings-row">
+            <label htmlFor="settings-review-client">{L("Client:")}</label>
+            <select
+              id="settings-review-client"
+              className="settings-select"
+              value={client}
+              title={L("The program the review agents run in")}
+              onChange={(event) => chooseReviewClient(event.target.value as AgentClient)}
+            >
+              {REVIEW_CLIENTS.map((one) => (
+                <option key={one} value={one}>
+                  {clientTitle(one)}
+                </option>
+              ))}
+            </select>
+          </div>
+          {start === undefined ? null : (
+            <>
+              <p className="settings-review-agents-text">
+                {start.kind === "command"
+                  ? L("Type this command in the session, then say which module to review:")
+                  : L("Send this message in the session, then say which module to review:")}
+              </p>
+              <CopyableText text={start.text} copyHelp={L("Copy to the clipboard")} />
+            </>
+          )}
           <p className="settings-review-agents-text">
             {L("The session gives each module to an agent of its own and checks the result.")}
           </p>

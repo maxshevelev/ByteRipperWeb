@@ -6,6 +6,6 @@
     "  python3 Skills/port-from-byteripper/scripts/port_report.py --set-base <sha>"
   ],
   "sourceRepo": "https://github.com/maxshevelev/ByteRipper",
-  "baseCommit": "6d23cb53730a2641c3fc34e39005a626e4e5b759",
-  "baselineNote": "Hosting: the internet has an entrance of its own (2026-12-30)"
+  "baseCommit": "f1dd28c423478068fbbe24ccc088f867da24d78c",
+  "baselineNote": "The settings show how to connect and start a review in other agent programs (2026-12-31)"
 }

@@ -1653,7 +1653,10 @@
 "Copy Link to This Page" = "Скопировать ссылку на эту страницу";
 "Link Copied" = "Ссылка скопирована";
 "An agent — Claude Code, Claude Desktop or another MCP client on this computer — can then list the files open here, read their bytes and show places in them. It cannot save a file. The connection is local, but what the agent reads, its program passes to the model behind it." = "Тогда агент — Claude Code, Claude Desktop или другой клиент MCP на этом компьютере — сможет получить список открытых здесь файлов, читать их байты и показывать в них нужные места. Сохранить файл он не может. Соединение локальное, но прочитанное агентом его программа передаёт модели, на которой он работает.";
-"Run this command once in a terminal. It adds ByteRipper to Claude Code for every folder." = "Выполните эту команду один раз в терминале. Она добавляет ByteRipper в Claude Code для всех папок.";
+"Run this command once in a terminal. It adds ByteRipper to %1$@ for every folder." = "Выполните эту команду один раз в терминале. Она добавляет ByteRipper в %1$@ для всех папок.";
+"Run this command once in a terminal. It adds ByteRipper to OpenCode 2 for every folder. For OpenCode 1, leave out %1$@." = "Выполните эту команду один раз в терминале. Она добавляет ByteRipper в OpenCode 2 для всех папок. Для OpenCode 1 уберите из неё %1$@.";
+"In DeepSeek Harness, open Plugins and switch on Connectors there. Then add an MCP server of the local command kind with these parameters." = "В DeepSeek Harness откройте Plugins и включите там Connectors. Затем добавьте MCP-сервер типа «локальная команда» с этими параметрами.";
+"Add this to %1$@'s configuration file, %2$@." = "Добавьте это в файл конфигурации %1$@: %2$@.";
 "Acer DMI" = "Acer DMI";
 "ASUS DMI" = "ASUS DMI";
 "Panasonic DMI" = "Panasonic DMI";
@@ -2592,18 +2595,20 @@
 
 /* M14 10l (G143): the review agents' block in Settings ▸ Code Analysis (CodeAnalysisSettings, desktop shell); copied word for word from upstream. */
 "Review agents" = "Агенты разбора";
-"2. In the session, type the command of the review, then say which module to review:" = "2. В сеансе введите команду разбора, затем укажите, какой модуль разобрать:";
+"The program the review agents run in" = "Программа, в которой работают агенты разбора";
+"Client:" = "Клиент:";
+"Type this command in the session, then say which module to review:" = "Введите в сеансе эту команду, затем укажите, какой модуль разобрать:";
+"Send this message in the session, then say which module to review:" = "Отправьте в сеансе это сообщение, затем укажите, какой модуль разобрать:";
 "Show or hide how to start the review agents" = "Показать или скрыть порядок запуска агентов разбора";
 "The session gives each module to an agent of its own and checks the result." = "Каждый модуль сеанс поручает отдельному агенту и проверяет результат.";
 
 /* M14 10l (G143), the web's own words (web-only): upstream's first step, "in a terminal" for its "in Terminal", the shell running on Windows and Linux too. */
-"1. Start Claude Code in a terminal:" = "1. Запустите Claude Code в терминале:";
 
 /* M14 11a (G145): the Analysis Server tab (AnalysisServerViewController, desktop shell); copied word for word from upstream. */
 "Analysis Server" = "Сервер разборов";
 "Catalogue" = "Каталог";
 "Opens Settings ▸ Code Analysis, where the server and its token are set" = "Открывает Настройки ▸ Разбор кода, где задаются сервер и его токен";
-"Set an analysis server in Settings ▸ Code Analysis to see its catalogue." = "Чтобы увидеть каталог, задайте сервер разборов в разделе Настройки ▸ Разбор кода.";
+"Connect to an analysis server in Settings ▸ Code Analysis to see its catalogue." = "Чтобы увидеть каталог, подключитесь к серверу разборов в разделе Настройки ▸ Разбор кода.";
 "Reading the catalogue…" = "Чтение каталога…";
 "The analysis server keeps a newer catalogue than this version of ByteRipper reads. Update ByteRipper to see it." = "Сервер разборов ведёт каталог более новой версии, которую эта версия ByteRipper не читает. Чтобы увидеть каталог, обновите ByteRipper.";
 "The analysis server keeps an older catalogue than this version of ByteRipper reads. Update the server to see it." = "Сервер разборов ведёт каталог устаревшей версии, которую эта версия ByteRipper не читает. Чтобы увидеть каталог, обновите сервер.";
@@ -2620,7 +2625,7 @@
 "Published modules not yet tied to a board" = "Опубликованные модули, ещё не привязанные к плате";
 
 /* M14 11a (G145), the web's own words (web-only): upstream's sentence, "this PC" for its "this Mac". */
-"No analysis server is set: the analyses are kept on this PC." = "Сервер разборов не задан: разборы хранятся на этом ПК.";
+"No analysis server is connected: the analyses are kept on this PC." = "Нет подключения к серверу разборов: разборы хранятся на этом ПК.";
 
 /* M14 11c (G145): the card of the Analysis Server tab (CatalogNodeCard, desktop shell); copied word for word from upstream. */
 "Devices" = "Устройства";

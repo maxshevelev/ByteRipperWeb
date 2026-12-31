@@ -1654,7 +1654,10 @@
 "Copy Link to This Page" = "Link zu dieser Seite kopieren";
 "Link Copied" = "Link kopiert";
 "An agent — Claude Code, Claude Desktop or another MCP client on this computer — can then list the files open here, read their bytes and show places in them. It cannot save a file. The connection is local, but what the agent reads, its program passes to the model behind it." = "Ein Agent — Claude Code, Claude Desktop oder ein anderer MCP-Client auf diesem Rechner — kann dann die hier geöffneten Dateien auflisten, ihre Bytes lesen und Stellen darin zeigen. Eine Datei sichern kann er nicht. Die Verbindung ist lokal, doch was der Agent liest, gibt sein Programm an das Modell weiter, auf dem er beruht.";
-"Run this command once in a terminal. It adds ByteRipper to Claude Code for every folder." = "Diesen Befehl einmal in einem Terminal ausführen. Er fügt ByteRipper für alle Ordner zu Claude Code hinzu.";
+"Run this command once in a terminal. It adds ByteRipper to %1$@ for every folder." = "Diesen Befehl einmal in einem Terminal ausführen. Er fügt ByteRipper für alle Ordner zu %1$@ hinzu.";
+"Run this command once in a terminal. It adds ByteRipper to OpenCode 2 for every folder. For OpenCode 1, leave out %1$@." = "Diesen Befehl einmal in einem Terminal ausführen. Er fügt ByteRipper für alle Ordner zu OpenCode 2 hinzu. Für OpenCode 1 %1$@ weglassen.";
+"In DeepSeek Harness, open Plugins and switch on Connectors there. Then add an MCP server of the local command kind with these parameters." = "In DeepSeek Harness „Plugins“ öffnen und dort „Connectors“ einschalten. Danach einen MCP-Server vom Typ „lokaler Befehl“ mit diesen Parametern hinzufügen.";
+"Add this to %1$@'s configuration file, %2$@." = "Dies in die Konfigurationsdatei von %1$@ eintragen: %2$@.";
 "Acer DMI" = "Acer DMI";
 "ASUS DMI" = "ASUS DMI";
 "Panasonic DMI" = "Panasonic DMI";
@@ -2593,18 +2596,20 @@
 
 /* M14 10l (G143): the review agents' block in Settings ▸ Code Analysis (CodeAnalysisSettings, desktop shell); copied word for word from upstream. */
 "Review agents" = "Agenten für die Durchsicht";
-"2. In the session, type the command of the review, then say which module to review:" = "2. In der Sitzung den Befehl für die Durchsicht eingeben, danach das Modul nennen:";
+"The program the review agents run in" = "Das Programm, in dem die Agenten für die Durchsicht laufen";
+"Client:" = "Client:";
+"Type this command in the session, then say which module to review:" = "Diesen Befehl in der Sitzung eingeben, danach das Modul nennen:";
+"Send this message in the session, then say which module to review:" = "Diese Nachricht in der Sitzung senden, danach das Modul nennen:";
 "Show or hide how to start the review agents" = "Anzeigen oder ausblenden, wie die Agenten für die Durchsicht gestartet werden";
 "The session gives each module to an agent of its own and checks the result." = "Die Sitzung übergibt jedes Modul einem eigenen Agenten und prüft das Ergebnis.";
 
 /* M14 10l (G143), the web's own words (web-only): upstream's first step, "in a terminal" for its "in Terminal", the shell running on Windows and Linux too. */
-"1. Start Claude Code in a terminal:" = "1. Claude Code in einem Terminal starten:";
 
 /* M14 11a (G145): the Analysis Server tab (AnalysisServerViewController, desktop shell); copied word for word from upstream. */
 "Analysis Server" = "Analyseserver";
 "Catalogue" = "Katalog";
 "Opens Settings ▸ Code Analysis, where the server and its token are set" = "Öffnet Einstellungen ▸ Codeanalyse, wo der Server und sein Token eingerichtet werden";
-"Set an analysis server in Settings ▸ Code Analysis to see its catalogue." = "Richten Sie unter Einstellungen ▸ Codeanalyse einen Analyseserver ein, um seinen Katalog zu sehen.";
+"Connect to an analysis server in Settings ▸ Code Analysis to see its catalogue." = "Verbinden Sie sich unter Einstellungen ▸ Codeanalyse mit einem Analyseserver, um seinen Katalog zu sehen.";
 "Reading the catalogue…" = "Katalog wird gelesen…";
 "The analysis server keeps a newer catalogue than this version of ByteRipper reads. Update ByteRipper to see it." = "Der Analyseserver führt seinen Katalog in einer neueren Version, die diese Version von ByteRipper nicht lesen kann. Aktualisieren Sie ByteRipper, um ihn zu sehen.";
 "The analysis server keeps an older catalogue than this version of ByteRipper reads. Update the server to see it." = "Der Analyseserver führt seinen Katalog in einer älteren Version, die diese Version von ByteRipper nicht lesen kann. Aktualisieren Sie den Server, um ihn zu sehen.";
@@ -2621,7 +2626,7 @@
 "Published modules not yet tied to a board" = "Veröffentlichte Module, die noch keiner Platine zugeordnet sind";
 
 /* M14 11a (G145), the web's own words (web-only): upstream's sentence, "this PC" for its "this Mac". */
-"No analysis server is set: the analyses are kept on this PC." = "Kein Analyseserver eingerichtet: Die Analysen liegen auf diesem PC.";
+"No analysis server is connected: the analyses are kept on this PC." = "Kein Analyseserver verbunden: Die Analysen liegen auf diesem PC.";
 
 /* M14 11c (G145): the card of the Analysis Server tab (CatalogNodeCard, desktop shell); copied word for word from upstream. */
 "Devices" = "Geräte";

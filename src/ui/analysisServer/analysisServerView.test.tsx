@@ -85,8 +85,8 @@ describe("the Analysis Server tab's words", () => {
     const words = (state: CodeAnalysisStatus["state"], doubtful = false) =>
       analysisServerWords({ status: status(state, doubtful), settings });
     expect(words({ kind: "local" })).toEqual({
-      line: "No analysis server is set: the analyses are kept on this PC.",
-      message: "Set an analysis server in Settings ▸ Code Analysis to see its catalogue.",
+      line: "No analysis server is connected: the analyses are kept on this PC.",
+      message: "Connect to an analysis server in Settings ▸ Code Analysis to see its catalogue.",
     });
     expect(words({ kind: "connecting" }).message).toBe("Connecting to the analysis server…");
     expect(words({ kind: "connected", store: "s" }).line).toBe(
@@ -206,7 +206,7 @@ describe("the Analysis Server tab as it is drawn", () => {
     codeAnalysisStore.update((now) => ({ ...now, status: status({ kind: "local" }), settings }));
     const drawn = view({ message: { kind: "connection" } });
     expect(drawn).toContain(
-      '<p class="analysis-server-message">Set an analysis server in Settings ▸ Code Analysis'
+      '<p class="analysis-server-message">Connect to an analysis server in Settings ▸ Code Analysis'
     );
     expect(drawn).toContain('data-hidden=""');
     expect(view({ message: { kind: "reading" } })).toContain("Reading the catalogue…");

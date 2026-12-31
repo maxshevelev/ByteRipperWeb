@@ -772,7 +772,7 @@ describe("CurrentGhidraBackend", () => {
     expect(refused.kind).toBe("install");
     expect(refused.message).toBe(
       "Modules are reviewed on an analysis server, and this PC is connected to none: " +
-        "enter the server's address and token in Settings ▸ Code Analysis."
+        "choose the server and enter its token in Settings ▸ Code Analysis."
     );
     expect(requests).toEqual([]);
     named.server = { url: "http://one.invalid", token: "t1" };

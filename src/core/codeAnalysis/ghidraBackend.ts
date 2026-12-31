@@ -1276,7 +1276,7 @@ export class CurrentGhidraBackend implements GhidraBackend {
       throw new GhidraHostError(
         "install",
         "Modules are reviewed on an analysis server, and this PC is connected to none: " +
-          "enter the server's address and token in Settings ▸ Code Analysis."
+          "choose the server and enter its token in Settings ▸ Code Analysis."
       );
     }
     return new GhidraRemote(server.url, server.token, this.transport, server.hidesAddress);

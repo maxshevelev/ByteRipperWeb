@@ -102,6 +102,8 @@ too (G99–G104, in Closed). What is left:
 
 | ID | Gap | Size | Depends on | Priority | Status |
 |---|---|---|---|---|---|
+| G178 | **Gemini CLI in the settings** (of upstream's `f1dd28c4`). Gemini CLI drops `ELECTRON_RUN_AS_NODE` from an MCP server's environment (`BLOCKED_EXECUTION_ENVS`, seen on 0.74.1), so the app itself would start in the relay's place and take `relay.cjs` for a file to open. Needs a launcher beside the relay that sets the variable itself, tried on Windows. Whether Antigravity drops it too is not known. | S | Windows | P3 | open |
+| G179 | **The command for a client installed by npm, in PowerShell.** Read, not tried: PowerShell takes the first `--` for itself where the client is a `.ps1` wrapper, and then OpenCode 1 and npm's Claude Code refuse the command. A quoted `"--"` may do; to be tried in PowerShell 5.1 and 7 and in cmd. | S | Windows | P3 | open |
 
 ### 1.11 The code-analysis client and the Code panel (M14, desktop shell only)
 
@@ -222,6 +224,7 @@ Gaps closed since this file was started, newest first.
 
 | Gap | Closed |
 |---|---|
+| G177 — **More agent programs in the settings** (upstream's `f1dd28c4`). Settings ▸ Agent hands out the configuration of Codex, DeepSeek Harness, Antigravity, OpenCode and VS Code (GitHub Copilot) too, with the relay script and its variable as for the others and Windows' own paths; Settings ▸ Code Analysis ▸ Review agents has a menu of the programs whose agents read MCP resources, and the one text to type or send. Gemini CLI waits (G178). | 2026-12-31 |
 | G176 — **The settings an ENE KB9542 keeps in its own flash** (upstream's `50e6b4af`). For the project `FDQ51` (Dell Alienware m17 R3) the UEFI tree cuts a chip read's run-time data into the settings records and the host data block, and the details and the Code panel's Data tab say what the record in force holds (`src/firmware/ecRuntimeData/eneSettings.ts`). The host data block holds the computer's identifiers and is named, never decoded. Tried on made reads, not on a real one. | 2026-12-30 |
 | G175 — **A module's description in the reader's language** (upstream's `0fd1337b`, `f95db890`, `aff3e726`, `a6d6c0e4`, `c785aae4`, `506a2bdf`). The desktop shell's copy of the server's store holds the list of confirmed translations and reads a text when it is first shown (`ContentStore.confirmedTranslations`, `src/core/codeAnalysis/servedTranslations.ts`); the Code panel, the catalogue's card and the summary beside a module's file show the language chosen (`src/ui/toolPanel/descriptionLanguage.ts`), English where there is none, and a comparison with a revision is of the English. The agent has the four `description_…` tools (`src/core/codeAnalysis/ghidraTranslationTools.ts`). A revision of the description that cannot be read puts back what stood. The writers' records and the check of a translation are the server's. | 2026-12-30 |
 | G174 — **ENE's 8051 EC images** (upstream's `ae4c9ec5`, `1410461d`, `b5de1f0c`). Recognised, named in the tree and opened for a review (`src/firmware/ecImage`), with the calls through the page switch followed; tried on made images and, against the Swift, on 1500 altered ones, not on a real dump. | 2026-12-30 |

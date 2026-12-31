@@ -1,4 +1,4 @@
-@source-sha 2d69d19fed4f720da0f0811e59abba75f174464b96a590cb4664bc3c26d3c81c
+@source-sha de87f527319172ae04a274004d784a436da4df23c8a0d3b2686191871890f734
 # Mit einem Agenten arbeiten
 
 > An ByteRipper lässt sich ein Agent anbinden: Claude Code, Claude Desktop oder ein anderes Programm, das das Protokoll MCP unterstützt. Der Agent hat Zugriff auf die im Programm geöffneten Dateien, liest deren Bytes und zeigt die betreffenden Stellen darin an. Die Unterhaltung mit dem Agenten findet im Fenster seines eigenen Programms statt.
@@ -32,7 +32,10 @@ Unter **Einstellungen ▸ Agent** legt das Menü **Konfiguration für:** fest, i
 
 - **Claude Code** — ein Befehl für ein Terminal. Er muss nur einmal ausgeführt werden; danach steht ByteRipper in Claude Code in jedem Ordner zur Verfügung.
 - **Claude Desktop** — ein JSON-Block für die Konfigurationsdatei `%APPDATA%\Claude\claude_desktop_config.json`. Claude Desktop wertet diese Datei beim Start aus.
-- **Cursor** — derselbe JSON-Block, einzutragen in `%USERPROFILE%\.cursor\mcp.json` für alle Projekte oder in `.cursor/mcp.json` für ein einzelnes Projekt.
+- **Codex**, **OpenCode** — ein Befehl für ein Terminal, wie bei Claude Code. Der Befehl für OpenCode gilt für Version 2; für Version 1 ist `--global` wegzulassen.
+- **Cursor** — derselbe JSON-Block wie für Claude Desktop, einzutragen in `%USERPROFILE%\.cursor\mcp.json` für alle Projekte oder in `.cursor/mcp.json` für ein einzelnes Projekt.
+- **Antigravity**, **VS Code (GitHub Copilot)** — ein JSON-Block für die Konfigurationsdatei des Programms, `%USERPROFILE%\.gemini\config\mcp_config.json` oder `%USERPROFILE%\.copilot\mcp-config.json`.
+- **DeepSeek Harness** — die Parameter für dessen eigenes Formular: in DeepSeek Harness **Plugins** öffnen, **Connectors** einschalten und einen MCP-Server vom Typ „lokaler Befehl“ hinzufügen.
 - **Anderer Client** — die Verbindungsparameter einzeln: der Name `byteripper`, der Transport `stdio`, der Befehl, sein Argument und die Umgebungsvariable `ELECTRON_RUN_AS_NODE=1`, daneben `BYTERIPPER_LAUNCH=1` nur, wenn ByteRipper gestartet werden soll (siehe unten). Diese Variante ist für Clients bestimmt, die die Parameter in einem eigenen Formular abfragen.
 
 Enthält die Konfigurationsdatei bereits andere Server, wird der Eintrag `byteripper` neben ihnen in denselben Abschnitt `mcpServers` eingefügt.
