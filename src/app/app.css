@@ -10919,6 +10919,8 @@ body[data-pulling-panel] * {
   overflow: auto;
   min-height: 0;
   position: relative;
+  /* The chooser of the language stands over the text, and over nothing outside it. */
+  isolation: isolate;
   outline: none;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
   font-size: var(--description-size);
@@ -11108,6 +11110,9 @@ body[data-pulling-panel] * {
 
 .code-description-text > .code-description-language {
   float: right;
+  /* Over the paragraphs: each is positioned and as wide as the text, and would take the press. */
+  position: relative;
+  z-index: 1;
   margin: 2px 20px 4px 8px;
 }
 
