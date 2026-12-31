@@ -215,10 +215,14 @@ function shell(
     },
     ghidraTransport: codeAnalysis.httpTransport(),
   });
+  const kitContent = withContent ? analysis.agentContent(() => MACHINE) : undefined;
   agent.register(ipc, () => true, app, {
     catalogue: { read: () => kept, write: () => undefined },
-    ownTools: (windows) => analysis.agentTools(windows),
-    content: withContent ? analysis.agentContent(() => MACHINE) : undefined,
+    ownTools: (windows) => [
+      ...analysis.agentTools(windows),
+      ...(kitContent === undefined ? [] : [kitContent.rulesTool()]),
+    ],
+    content: kitContent,
   });
   const sender = Object.assign(new EventEmitter(), {
     isDestroyed: () => false,
@@ -310,15 +314,14 @@ test("the kit of the server named is served, kept on disk, and still offered whi
       [["review", "Review"]]
     );
     agentClient.ask(2, "prompts/get", { name: "review" });
-    assert.deepEqual((await agentClient.answer(2)).result.messages, [
-      {
-        role: "user",
-        content: {
-          type: "text",
-          text: `Review · ${MACHINE} reads byteripper://kit/ghidra-review/SKILL.md`,
-        },
-      },
-    ]);
+    const [lead, ...others] = (await agentClient.answer(2)).result.messages;
+    assert.deepEqual([lead.role, lead.content.type, others.length], ["user", "text", 0]);
+    assert.ok(
+      lead.content.text.startsWith(
+        `Review · ${MACHINE} reads byteripper://kit/ghidra-review/SKILL.md\n\n## Subagents`
+      ),
+      lead.content.text
+    );
     agentClient.ask(3, "resources/list");
     const resources = (await agentClient.answer(3)).result.resources;
     assert.deepEqual(
@@ -337,6 +340,17 @@ test("the kit of the server named is served, kept on disk, and still offered whi
         text: `Reviewer · ${MACHINE}`,
       },
     ]);
+    // The same text through the tool, for an agent that reads no resources.
+    agentClient.ask(5, "tools/list");
+    const names = (await agentClient.answer(5)).result.tools.map((one) => one.name);
+    assert.ok(names.includes("ghidra_review_rules"), names.join());
+    agentClient.ask(6, "tools/call", {
+      name: "ghidra_review_rules",
+      arguments: { path: "review-roles/roles/reviewer.md" },
+    });
+    const page = JSON.parse((await agentClient.answer(6)).result.content[0].text);
+    assert.equal(page.text, `Reviewer · ${MACHINE}`);
+    assert.equal(page.next, null);
 
     // What went to the server: the manifest and each file once, the token in the header alone,
     // the computer's name nowhere.
@@ -379,7 +393,7 @@ test("the kit of the server named is served, kept on disk, and still offered whi
     later.ask(1, "prompts/get", { name: "review" });
     const again = await later.answer(1);
     assert.equal(
-      again.result?.messages?.[0]?.content?.text,
+      again.result?.messages?.[0]?.content?.text.split("\n")[0],
       `Review · ${MACHINE} reads byteripper://kit/ghidra-review/SKILL.md`,
       JSON.stringify(again)
     );

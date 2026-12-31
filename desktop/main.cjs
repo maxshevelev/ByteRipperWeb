@@ -1199,6 +1199,10 @@ app.whenReady().then(() => {
     restoreEpisode: () => windows.restoreEpisode(),
   });
   codeAnalysisShell.subscribe({ status: () => windows.analysisServerChanged() });
+  // The review kit of the analysis server, as prompts and resources (10k), and as a tool for an
+  // agent that reads no resources; its roles sign with this computer's name, and nothing else is
+  // told it.
+  const kitContent = codeAnalysisShell.agentContent(() => codeAnalysis.reviewKitMachineName());
   // The agent service is the app's, and runs here, apart from every window and tab (the owner's
   // decision, 2026-12-09): a window turns it on, and it goes on whatever is closed. The tools the
   // pages last described are kept, so it answers before a window has come up.
@@ -1208,10 +1212,11 @@ app.whenReady().then(() => {
       write: (value) => fs.writeFileSync(agentCatalogueFile(), JSON.stringify(value)),
     },
     // `ghidra_create` by a node asks the window holding the dump for the node's image.
-    ownTools: (windows) => codeAnalysisShell.agentTools(windows),
-    // The review kit of the analysis server, as prompts and resources (10k); its roles sign
-    // with this computer's name, and nothing else is told it.
-    content: codeAnalysisShell.agentContent(() => codeAnalysis.reviewKitMachineName()),
+    ownTools: (windows) => [
+      ...codeAnalysisShell.agentTools(windows),
+      ...(kitContent === undefined ? [] : [kitContent.rulesTool()]),
+    ],
+    content: kitContent,
     // The tools of the code are listed by the account's level on the server, as it changes.
     access: {
       now: () => codeAnalysisShell.agentAccess(),

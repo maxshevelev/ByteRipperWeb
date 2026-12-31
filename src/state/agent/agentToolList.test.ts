@@ -4,6 +4,7 @@ import { toolListing } from "@/core/agent/agentTool";
 import { type Json, member } from "@/core/agent/json";
 import type { GhidraBackend } from "@/core/codeAnalysis/ghidraBackend";
 import { AgentGhidraTools, type GhidraNodeDocuments } from "@/core/codeAnalysis/ghidraNodeOpen";
+import { ReviewKitCache, ReviewKitContent } from "@/core/codeAnalysis/reviewKit";
 import { fixtureBytes } from "@/core/testing/fixtureFile";
 import { decodeUtf8 } from "@/core/text/utf";
 import { AgentService } from "@/state/agent/agentService";
@@ -75,13 +76,22 @@ const NO_WINDOWS: GhidraNodeDocuments = {
   },
 };
 
+/** The review kit of no server: its tool is listed, not run. */
+const NO_KIT = new ReviewKitContent(
+  new ReviewKitCache({
+    disk: { read: async () => undefined, replace: async () => undefined },
+    source: async () => undefined,
+  }),
+  () => "Bench"
+);
+
 describe("the code-analysis tools against upstream's list", () => {
   const service = new AgentService(undefined, undefined, true);
   // The list the shell's agent service gives: the pages' tools, and its own (10f) — the Ghidra
   // tools the main process runs.
   const served = serviceTools(
     service.allTools(),
-    AgentGhidraTools.tools(NO_BACKEND, NO_WINDOWS),
+    [...AgentGhidraTools.tools(NO_BACKEND, NO_WINDOWS), NO_KIT.rulesTool()],
     () => {
       throw new Error("no call is made");
     }

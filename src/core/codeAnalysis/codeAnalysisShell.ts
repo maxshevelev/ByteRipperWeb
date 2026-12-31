@@ -1,5 +1,4 @@
 import { type AgentAccess, offersKit } from "@/core/agent/agentAccess";
-import type { AgentContent } from "@/core/agent/agentContent";
 import type { AgentTool } from "@/core/agent/agentTool";
 import { agentIndexWords, RefusalForms } from "@/core/codeAnalysis/agentIndexWords";
 import {
@@ -516,12 +515,14 @@ export interface CodeAnalysisShell {
   agentTools(windows?: GhidraWindowCall): readonly AgentTool[];
   /**
    * The review kit of the server Settings ▸ Code Analysis names, as the agent service's prompts
-   * and resources, `mac` the name its roles sign with; undefined when no copy can be kept.
+   * and resources, `mac` the name its roles sign with, and as a tool (`rulesTool`); undefined when
+   * no copy can be kept.
    *
    * @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.reviewKit
+   * @upstream ByteRipperApp/Agent/AgentService.swift#AgentService.kitContent
    * @web-only the seam the service is handed it by
    */
-  agentContent(mac: () => string): AgentContent | undefined;
+  agentContent(mac: () => string): ReviewKitContent | undefined;
   /** Which of the tools of the code an agent is given now. */
   agentAccess(): AgentAccess;
   subscribe(listener: CodeAnalysisShellListener): () => void;

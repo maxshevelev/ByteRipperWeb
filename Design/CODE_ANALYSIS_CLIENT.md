@@ -688,6 +688,12 @@ step 10f on (at `e45f0c84` before it, which the server runs).
   (`ReviewKit`) are the agent service's prompts and resources: the lead's role
   `review` a prompt, every file of the kit a resource at
   `byteripper://kit/<path>`, `{{mac}}` filled with this computer's name.
+  - **And a tool**, done 2026-12-31 at upstream `530a7f97`:
+    `ghidra_review_rules` (`ReviewKitContent.rulesTool`) gives the same texts in
+    pages of whole lines, for an agent that has no way to read resources, as a
+    subagent of Claude Code. The main process serves it beside the Ghidra tools,
+    to the accounts the kit is offered to. The lead's role is told of it where
+    the server's text is from before the tool.
   - **The protocol.** `src/core/agent/agentContent.ts` (`AgentContent` and its
     listings, upstream's `AgentContent.swift`); `AgentServer.content`;
     `AgentConnection` answers `prompts/list`, `prompts/get`, `resources/list`,

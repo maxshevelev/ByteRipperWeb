@@ -1,3 +1,4 @@
+import { AgentSchema } from "@/core/agent/agentArguments";
 import type {
   AgentContent,
   AgentPrompt,
@@ -5,7 +6,15 @@ import type {
   AgentResource,
   AgentResourceText,
 } from "@/core/agent/agentContent";
-import { AgentCancelled, AgentToolError, type CancelSignal } from "@/core/agent/agentTool";
+import {
+  AgentCancelled,
+  type AgentTool,
+  AgentToolError,
+  type CancelSignal,
+  jsonAnswer,
+  READ_ONLY,
+} from "@/core/agent/agentTool";
+import type { Json } from "@/core/agent/json";
 import {
   GhidraHostError,
   KIT_FILE_BYTES,
@@ -197,15 +206,43 @@ export class ReviewKit {
    */
   prompt(name: string, mac: string): AgentPromptText | undefined {
     const role = ReviewKit.roles.find((one) => one.name === name);
-    const text = this.texts.get(`${ReviewKit.roleFolder}/${name}.md`);
+    const path = `${ReviewKit.roleFolder}/${name}.md`;
+    const text = this.texts.get(path);
     if (role === undefined || text === undefined) return undefined;
-    return { description: role.description, text: ReviewKit.naming(mac, text) };
+    return { description: role.description, text: ReviewKit.given(text, path, mac) };
   }
 
-  /** @upstream Packages/GhidraHost/Sources/GhidraHost/ReviewKit.swift#ReviewKit.naming */
-  private static naming(mac: string, text: string): string {
-    return text.replaceAll("{{mac}}", () => mac);
+  /**
+   * A file's text as an agent on this PC is given it: with the machine's name, and the lead's role
+   * with the rules' tool, which a server from before the tool does not name.
+   *
+   * @upstream Packages/GhidraHost/Sources/GhidraHost/ReviewKit.swift#ReviewKit.given
+   */
+  private static given(text: string, path: string, mac: string): string {
+    const named = text.replaceAll("{{mac}}", () => mac);
+    return path === `${ReviewKit.roleFolder}/review.md` && !named.includes(ReviewKit.rulesTool)
+      ? named + ReviewKit.toolNote
+      : named;
   }
+
+  /**
+   * The tool that reads the kit (`ReviewKitContent.rulesTool`).
+   *
+   * @upstream Packages/GhidraHost/Sources/GhidraHost/ReviewKit.swift#ReviewKit.rulesTool
+   */
+  static readonly rulesTool = "ghidra_review_rules";
+
+  /** @upstream Packages/GhidraHost/Sources/GhidraHost/ReviewKit.swift#ReviewKit.toolNote */
+  private static readonly toolNote = `
+
+## Subagents and the rules
+
+A subagent may have no tool that reads MCP resources. The tool
+\`${ReviewKit.rulesTool}\` of \`byteripper\` gives the same texts: \`path\` is the
+address after \`byteripper://kit/\`, and \`next\` goes back as \`after\` until it
+is null. Name it in every brief, a reviewer's and a checker's, beside the
+full addresses. A subagent that reads the rules with it has read them.
+`;
 
   /**
    * Every file of the kit, as an MCP resource: the rules, and the roles — a subagent reads its
@@ -221,7 +258,8 @@ export class ReviewKit {
         name: lastComponent(file.path),
         title: file.path,
         description: ReviewKit.describe(file.path),
-        size: text === undefined ? file.size : encodeUtf8(ReviewKit.naming(mac, text)).length,
+        size:
+          text === undefined ? file.size : encodeUtf8(ReviewKit.given(text, file.path, mac)).length,
       };
     });
   }
@@ -229,9 +267,10 @@ export class ReviewKit {
   /** @upstream Packages/GhidraHost/Sources/GhidraHost/ReviewKit.swift#ReviewKit.resource */
   resource(uri: string, mac: string): AgentResourceText | undefined {
     if (!uri.startsWith(ReviewKit.resourceScheme)) return undefined;
-    const text = this.texts.get(uri.slice(ReviewKit.resourceScheme.length));
+    const path = uri.slice(ReviewKit.resourceScheme.length);
+    const text = this.texts.get(path);
     if (text === undefined) return undefined;
-    return { uri, text: ReviewKit.naming(mac, text) };
+    return { uri, text: ReviewKit.given(text, path, mac) };
   }
 
   /** @upstream Packages/GhidraHost/Sources/GhidraHost/ReviewKit.swift#ReviewKit.describe */
@@ -696,6 +735,110 @@ export class ReviewKitContent implements AgentContent {
       throw new AgentToolError(`No resource ${uri}. resources/list names the review kit's files.`);
     }
     return text;
+  }
+
+  // MARK: - Through a tool
+
+  /**
+   * The kit for an agent that cannot read resources, as a subagent of Claude Code cannot
+   * (upstream's `Design/TOOL_CONTRACTS.md` §9.7).
+   *
+   * @upstream Packages/GhidraHost/Sources/GhidraHost/ReviewKit.swift#ReviewKitContent.rulesTool
+   */
+  // help: agent.review-kit
+  rulesTool(): AgentTool {
+    return {
+      name: ReviewKit.rulesTool,
+      title: "Read the review rules",
+      description:
+        `Reads the rules and roles of a review in Ghidra: the same texts as the resources at \`${ReviewKit.resourceScheme}…\`, ` +
+        "for an agent that has no tool to read MCP resources, as a subagent often has not. A reviewer reads its role " +
+        "and the rules before its first call on the module: `review-roles/roles/reviewer.md`, `ghidra-review/SKILL.md`, " +
+        "`ghidra-review/reference/description.md`, then the rules of the module's kind, `ghidra-uefi/SKILL.md` or " +
+        "`ghidra-ec/SKILL.md`. Without `path` it lists every file. A long file comes in pages: pass `next` back as " +
+        "`after`, with the same `path`, until it is null; a file read in part is not read. Changes nothing and needs no module.",
+      inputSchema: AgentSchema.object({
+        path: AgentSchema.string(
+          'A file of the list, e.g. "ghidra-review/SKILL.md", or its whole address.'
+        ),
+        after: AgentSchema.string("The `next` of the page before."),
+      }),
+      annotations: READ_ONLY,
+      run: async (call) => {
+        const path = call.arguments.optionalString("path");
+        const after = call.arguments.optionalString("after");
+        const kit = await this.kit(call.signal);
+        if (kit === undefined) throw new AgentToolError(ReviewKitContent.noKit);
+        const mac = this.mac();
+        const scheme = ReviewKit.resourceScheme;
+        if (path === undefined) {
+          if (after !== undefined) {
+            throw new AgentToolError("`after` goes with the `path` it was given for.");
+          }
+          return jsonAnswer({
+            kit: kit.manifest.version,
+            files: kit.resources(mac).map((file) => ({
+              path: file.uri.slice(scheme.length),
+              description: file.description ?? "",
+              size: file.size ?? 0,
+            })),
+          });
+        }
+        const name = path.startsWith(scheme) ? path.slice(scheme.length) : path;
+        const text = kit.resource(scheme + name, mac)?.text;
+        if (text === undefined) {
+          throw new AgentToolError(
+            `The review kit has no ${name}. Without \`path\` this tool lists its files.`
+          );
+        }
+        return jsonAnswer(ReviewKitContent.page(text, name, kit.manifest.version, after));
+      },
+    };
+  }
+
+  /** @upstream Packages/GhidraHost/Sources/GhidraHost/ReviewKit.swift#ReviewKitContent.pageBytes */
+  static readonly pageBytes = 24_000;
+
+  /**
+   * Whole lines from where `after` says, up to `pageBytes`.
+   *
+   * @upstream Packages/GhidraHost/Sources/GhidraHost/ReviewKit.swift#ReviewKitContent.page
+   */
+  private static page(
+    text: string,
+    name: string,
+    version: string,
+    after: string | undefined
+  ): Json {
+    // The cursor holds for this file of this kit alone.
+    const bound = `:${SHA256Digest.of(encodeUtf8(`${version} ${name}`)).hex.slice(0, 16)}`;
+    const bytes = encodeUtf8(text);
+    const newline = 0x0a;
+    let first = 0;
+    if (after !== undefined) {
+      // A page starts where a line does.
+      const digits = after.endsWith(bound) ? after.slice(0, -bound.length) : "";
+      const place = /^\d+$/u.test(digits) ? Number(digits) : 0;
+      if (place <= 0 || place >= bytes.length || bytes[place - 1] !== newline) {
+        throw new AgentToolError(
+          "`after` is no `next` of this text: it is another file's, or the rules have changed " +
+            `since. Read ${name} again from the start, without \`after\`.`
+        );
+      }
+      first = place;
+    }
+    let end = bytes.length;
+    if (end - first > ReviewKitContent.pageBytes) {
+      const within = bytes.lastIndexOf(newline, first + ReviewKitContent.pageBytes - 1);
+      const line = within >= first ? within : bytes.indexOf(newline, first);
+      if (line >= 0) end = line + 1;
+    }
+    return {
+      path: name,
+      kit: version,
+      text: decodeUtf8(bytes.subarray(first, end)),
+      next: end < bytes.length ? `${end}${bound}` : null,
+    };
   }
 
   /** @upstream Packages/GhidraHost/Sources/GhidraHost/ReviewKit.swift#ReviewKitContent.noKit */

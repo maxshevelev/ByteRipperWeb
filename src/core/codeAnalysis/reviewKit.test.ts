@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { AgentToolError } from "@/core/agent/agentTool";
+import { AgentArguments } from "@/core/agent/agentArguments";
+import { AgentToolError, CancelSource } from "@/core/agent/agentTool";
+import type { Json } from "@/core/agent/json";
 import { CallSignal, GhidraHostError } from "@/core/codeAnalysis/ghidraBackend";
 import type { StoreSignal } from "@/core/codeAnalysis/remoteStore";
 import {
@@ -136,7 +138,9 @@ describe("the review kit", () => {
     );
     expect((await content.prompts()).map((prompt) => prompt.name)).toEqual(["review"]);
     const lead = await content.prompt("review", {});
-    expect(lead.text).toBe("Review · Bench reads byteripper://kit/ghidra-review/SKILL.md");
+    expect(
+      lead.text.startsWith("Review · Bench reads byteripper://kit/ghidra-review/SKILL.md")
+    ).toBe(true);
     const resources = await content.resources();
     expect(resources.length).toBe(5);
     const reviewer = await content.resource("byteripper://kit/review-roles/roles/reviewer.md");
@@ -155,7 +159,7 @@ describe("the review kit", () => {
     const kit = kitOf({
       "ghidra-review/SKILL.md": "# Common",
       "ghidra-review/reference/description.md": "{{mac}}",
-      "review-roles/roles/review.md": "x",
+      "review-roles/roles/review.md": "ghidra_review_rules",
     });
     expect(kit.resources("Bench-7")).toEqual([
       {
@@ -177,7 +181,7 @@ describe("the review kit", () => {
         name: "review.md",
         title: "review-roles/roles/review.md",
         description: "The lead session's role.",
-        size: 1,
+        size: 19,
       },
     ]);
     expect(kit.prompts).toEqual([
@@ -234,7 +238,7 @@ describe("the kit's copy", () => {
     server.kit = fixture("Review · {{mac}}, again");
     server.filesRead = [];
     const changed = await cache.current();
-    expect(changed?.prompt("review", "M")?.text).toBe("Review · M, again");
+    expect(changed?.prompt("review", "M")?.text).toMatch(/^Review · M, again/u);
     expect(server.filesRead).toEqual(["review-roles/roles/review.md"]);
     server.filesRead = [];
     await cache.current();
@@ -265,7 +269,7 @@ describe("the kit's copy", () => {
     const within = await cache.current({ now: new Date(start.getTime() + 59_000) });
     expect(within?.prompt("review", "M")?.text).toContain("reads");
     const after = await cache.current({ now: new Date(start.getTime() + 60_000) });
-    expect(after?.prompt("review", "M")?.text).toBe("Review · M, again");
+    expect(after?.prompt("review", "M")?.text).toMatch(/^Review · M, again/u);
   });
 
   // @upstream Packages/GhidraHost/Tests/GhidraHostTests/ReviewKitTests.swift#ReviewKitTests.testAFileThatDoesNotMatchItsManifestIsNotTaken
@@ -601,7 +605,7 @@ describe("the kit's questions", () => {
     const fourth = await cache.current();
     expect(fourth?.prompt("review", "M")?.text).toContain("reads");
     slow.waiting[1]?.release();
-    expect((await third)?.prompt("review", "M")?.text).toBe("Review · M, again");
+    expect((await third)?.prompt("review", "M")?.text).toMatch(/^Review · M, again/u);
   });
 
   // The Settings page's question (`force`) reads `fetched` by its answer: with a copy there and the
@@ -679,14 +683,188 @@ describe("the kit's questions", () => {
   });
 
   // The name is put in as it is: a `$&` in it is no pattern.
-  // @upstream Packages/GhidraHost/Sources/GhidraHost/ReviewKit.swift#ReviewKit.naming
+  // @upstream Packages/GhidraHost/Sources/GhidraHost/ReviewKit.swift#ReviewKit.given
   it("puts the computer's name in as it is", () => {
     const kit = fixture();
-    expect(kit.prompt("review", "A$&B$1$$")?.text).toBe(
+    expect(kit.prompt("review", "A$&B$1$$")?.text.split("\n")[0]).toBe(
       "Review · A$&B$1$$ reads byteripper://kit/ghidra-review/SKILL.md"
     );
     expect(kit.resource("byteripper://kit/review-roles/roles/reviewer.md", "$'x")?.text).toBe(
       "Reviewer · $'x"
     );
+  });
+});
+
+// Upstream's `Design/TOOL_CONTRACTS.md` §9.7.
+describe("the rules through a tool", () => {
+  type Page = {
+    readonly path: string;
+    readonly kit: string;
+    readonly text: string;
+    readonly next: string | null;
+  };
+  type Files = {
+    readonly kit: string;
+    readonly files: readonly { path: string; description: string; size: number }[];
+  };
+  const contentOf = (server: FakeServer | undefined, mac = "M"): ReviewKitContent =>
+    new ReviewKitContent(
+      cacheOf(new MemoryDisk(), () => server, 0),
+      () => mac
+    );
+
+  /** @upstream Packages/GhidraHost/Tests/GhidraHostTests/ReviewKitTests.swift#ReviewKitTests.rules */
+  const rules = async (content: ReviewKitContent, args: Record<string, Json>): Promise<unknown> => {
+    const tool = content.rulesTool();
+    const answer = await tool.run({
+      tool: tool.name,
+      arguments: new AgentArguments(args),
+      progress: () => undefined,
+      signal: new CancelSource().signal,
+    });
+    if (answer.kind !== "json") throw new Error("no JSON");
+    return answer.value;
+  };
+
+  /** @upstream Packages/GhidraHost/Tests/GhidraHostTests/ReviewKitTests.swift#ReviewKitTests.pages */
+  const pages = async (content: ReviewKitContent, path: string): Promise<string[]> => {
+    const texts: string[] = [];
+    let after: string | null = null;
+    do {
+      const page = (await rules(content, after === null ? { path } : { path, after })) as Page;
+      expect(page.path).toBe(path);
+      texts.push(page.text);
+      after = page.next;
+    } while (after !== null && texts.length < 50);
+    return texts;
+  };
+
+  /** @upstream Packages/GhidraHost/Tests/GhidraHostTests/ReviewKitTests.swift#ReviewKitTests.refusal */
+  const refusal = async (
+    content: ReviewKitContent,
+    args: Record<string, Json>
+  ): Promise<string> => {
+    const error = await rules(content, args).then(
+      (value) => new Error(`no refusal: ${JSON.stringify(value)}`),
+      (thrown: unknown) => thrown
+    );
+    expect(error).toBeInstanceOf(AgentToolError);
+    return (error as Error).message;
+  };
+
+  const LONG = "a rule\n".repeat(5_000);
+  const size = (text: string): number => encodeUtf8(text).length;
+
+  // @upstream Packages/GhidraHost/Tests/GhidraHostTests/ReviewKitTests.swift#ReviewKitTests.testTheToolGivesEveryFileAsItsResourceDoes
+  // @upstream-differs a kit made here: upstream's test reads its checkout's skills folder
+  it("gives every file as its resource does", async () => {
+    const kit = kitOf({
+      ...Object.fromEntries(fixture().texts),
+      "ghidra-review/SKILL.md": `{{mac}}\n${"Правило — первое.\n".repeat(3_000)}`,
+    });
+    const content = contentOf(new FakeServer(kit), "Bench");
+    let most = 0;
+    for (const file of kit.manifest.files) {
+      const resource = await content.resource(`${ReviewKit.resourceScheme}${file.path}`);
+      const read = await pages(content, file.path);
+      expect(read.join(""), file.path).toBe(resource.text);
+      expect(
+        read.every((text) => size(text) <= ReviewKitContent.pageBytes),
+        file.path
+      ).toBe(true);
+      most = Math.max(most, read.length);
+    }
+    expect(most, "a file of several pages is among them").toBeGreaterThan(1);
+
+    const listed = (await rules(content, {})) as Files;
+    expect(listed.kit).toBe(kit.manifest.version);
+    expect(listed.files).toEqual(
+      kit.resources("Bench").map((file) => ({
+        path: file.title,
+        description: file.description,
+        size: file.size,
+      }))
+    );
+    const byAddress = (await rules(content, {
+      path: "byteripper://kit/review-roles/roles/reviewer.md",
+    })) as Page;
+    expect(byAddress.path).toBe("review-roles/roles/reviewer.md");
+    expect(byAddress.text).toBe("Reviewer · Bench");
+  });
+
+  // @upstream Packages/GhidraHost/Tests/GhidraHostTests/ReviewKitTests.swift#ReviewKitTests.testPagesAreWholeLinesWhateverTheText
+  it("gives pages of whole lines, whatever the text", async () => {
+    const long = "ж".repeat(ReviewKitContent.pageBytes);
+    const exact = `${"a".repeat(ReviewKitContent.pageBytes - 1)}\n`;
+    for (const text of [
+      "",
+      "\n",
+      "one",
+      "one\n",
+      "\n\none\n\n",
+      `a\n${long}\nb`,
+      long,
+      "a\r\nb\r\n",
+      "line of text\n".repeat(5_000),
+      exact,
+      `${exact}b`,
+    ]) {
+      const kit = kitOf({ ...Object.fromEntries(fixture().texts), "ghidra-uefi/SKILL.md": text });
+      const read = await pages(contentOf(new FakeServer(kit)), "ghidra-uefi/SKILL.md");
+      expect(read.join("") === text, text.slice(0, 20)).toBe(true);
+      expect(read.slice(0, -1).every((page) => page.endsWith("\n"))).toBe(true);
+    }
+  });
+
+  // @upstream Packages/GhidraHost/Tests/GhidraHostTests/ReviewKitTests.swift#ReviewKitTests.testTheToolRefusesWhatIsNotThere
+  it("refuses what is not there", async () => {
+    const texts = {
+      ...Object.fromEntries(fixture().texts),
+      "ghidra-review/SKILL.md": LONG,
+      "ghidra-uefi/SKILL.md": LONG,
+    };
+    const server = new FakeServer(kitOf(texts));
+    const content = contentOf(server);
+    expect(await refusal(content, { path: "../secret.md" })).toContain("has no ../secret.md");
+    const path = "ghidra-review/SKILL.md";
+    const next = ((await rules(content, { path })) as Page).next as string;
+    expect(next).toMatch(/^\d+:[0-9a-f]{16}$/u);
+    const bound = next.slice(next.indexOf(":"));
+    for (const [args, what] of [
+      [{ path: "ghidra-uefi/SKILL.md", after: next }, "another file"],
+      [{ path, after: "x" }, "no cursor"],
+      [{ path, after: bound }, "no place"],
+      [{ path, after: `0${bound}` }, "the start"],
+      [{ path, after: `3${bound}` }, "within a line"],
+      [{ path, after: `${size(LONG)}${bound}` }, "the end"],
+    ] as const) {
+      expect(await refusal(content, args), what).toContain("from the start");
+    }
+    expect(await refusal(content, { after: next })).toContain("goes with the `path`");
+    server.kit = kitOf({ ...texts, "ghidra-ec/SKILL.md": "# New" });
+    expect(await refusal(content, { path, after: next }), "a changed kit").toContain(
+      "from the start"
+    );
+    expect(await refusal(contentOf(undefined), {})).toBe(ReviewKitContent.noKit);
+  });
+
+  // The lead learns of the tool from the server's text, or from the app where that text is older;
+  // never twice.
+  // @upstream Packages/GhidraHost/Tests/GhidraHostTests/ReviewKitTests.swift#ReviewKitTests.testTheLeadIsToldOfTheToolOnce
+  // @upstream-differs the checkout's own roles, which name the tool, are the server's
+  it("is told to the lead once", () => {
+    const older = fixture();
+    const lead = older.prompt("review", "M")?.text ?? "";
+    expect(lead).toContain("\n\n## Subagents and the rules\n\n");
+    expect(lead).toContain("The tool\n`ghidra_review_rules` of `byteripper` gives");
+    expect(lead.endsWith("has read them.\n")).toBe(true);
+    const path = "review-roles/roles/review.md";
+    expect(older.resource(`${ReviewKit.resourceScheme}${path}`, "M")?.text).toBe(lead);
+    expect(older.resources("M").find((file) => file.title === path)?.size).toBe(size(lead));
+    expect(
+      older.resource(`${ReviewKit.resourceScheme}review-roles/roles/verifier.md`, "M")?.text
+    ).toBe("Verifier · M");
+    const own = fixture("Brief with ghidra_review_rules.");
+    expect(own.prompt("review", "M")?.text).toBe("Brief with ghidra_review_rules.");
   });
 });

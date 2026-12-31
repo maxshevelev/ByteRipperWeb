@@ -6,6 +6,6 @@
     "  python3 Skills/port-from-byteripper/scripts/port_report.py --set-base <sha>"
   ],
   "sourceRepo": "https://github.com/maxshevelev/ByteRipper",
-  "baseCommit": "3aeac660322971872f9c78fa3e0a5016cc12f680",
-  "baselineNote": "A late heartbeat or one failed poll is no server lost, and the server's tree stays while it is away (2026-12-31)"
+  "baseCommit": "6f425c56ae48fa2c5c58389508a7619a3f936271",
+  "baselineNote": "Set 1.0.1 (2026-12-31)"
 }
