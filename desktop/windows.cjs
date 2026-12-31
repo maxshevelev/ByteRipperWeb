@@ -183,6 +183,8 @@ function groupedWindows(entries) {
  * @param deps.createOwn makes the window of one of the app's own kinds (`OWN_KINDS`) at the bounds
  *   given, handing its page what it is to show first — `(kind, bounds, message, shown, beside,
  *   tabbed)`: a tab after `beside`, or with `tabbed` a tab in a window of its own
+ * @param deps.offersAnalysisServer whether there is a server for the Analysis Server's tab: a token is
+ *   kept. Undefined while that is not known yet
  * @param deps.moveOwnTab moves a tab of the app's own kinds into the frame of the tab given
  * @param deps.firstOwnSize the size a window of one of those kinds opens at before it has one kept
  * @param deps.ownFrames reads and writes where each of those windows stood (`read()`, `write(value)`)
@@ -208,6 +210,7 @@ function register({
   createOwn,
   ownFrames,
   moveOwnTab = undefined,
+  offersAnalysisServer = () => true,
   firstOwnSize = undefined,
   queryTimeoutMs = QUERY_TIMEOUT_MS,
   showRestore = undefined,
@@ -655,6 +658,7 @@ function register({
    */
   function openOwn(kind, message, shown = true, asker = undefined) {
     if (!OWN_KINDS.includes(kind)) return undefined;
+    if (withoutServer(kind)) return undefined;
     const beside = !OWN_TABS.includes(kind)
       ? undefined
       : asker !== undefined && !asker.isDestroyed() && asker.frame !== undefined
@@ -727,6 +731,59 @@ function register({
     window.on("closed", () => {
       if (own.get(kind) === window) own.delete(kind);
     });
+  }
+
+  /** Whether `kind` is the Analysis Server's tab, and there is no token: no server to show. */
+  const withoutServer = (kind) => kind === "analysisServer" && offersAnalysisServer() === false;
+
+  /** Whether the connection was last heard of with a server to show, or before that is known. */
+  let serverOffered = true;
+  /** The app's tabs whose page has Settings up. */
+  const settingsUp = new WeakSet();
+  /** Settings over the page: a tab under it does not go, since the token is entered there. */
+  const inSettings = (tab) => settingsUp.has(tab) && !pageGone.has(tab);
+
+  /** An app tab's page says whether Settings is up in it; put away, a tab without a token goes. */
+  function setSettingsUp(tab, up) {
+    if (up) {
+      settingsUp.add(tab);
+    } else if (settingsUp.delete(tab)) {
+      void analysisServerChanged();
+    }
+  }
+
+  /**
+   * The connection's state changed: once the token is gone the Analysis Server's tab goes with it,
+   * asked first about an edited panel, as at a quit. On Cancel it stays with its edit. A tab the
+   * session brought back before the token was looked for goes the same way.
+   *
+   * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.closeAnalysisServerWithoutToken
+   * @upstream-differs asked once, as the token goes: a later word of the same state asks nothing.
+   *   And not while Settings is up in the tab: there it is a dialog of the page, which would go with
+   *   the tab as a server without a token is chosen, before one could be entered
+   */
+  async function analysisServerChanged() {
+    if (offersAnalysisServer() !== false) {
+      serverOffered = true;
+      return;
+    }
+    if (!serverOffered || quitting || leaving || switching) return;
+    const tab = own.get("analysisServer");
+    const open = tab !== undefined && !tab.isDestroyed();
+    if (open && inSettings(tab)) return;
+    serverOffered = false;
+    if (!open) return;
+    if ((await mayClose(tab)) === false || tab.isDestroyed()) return;
+    // While a question was up a token may have been entered, Settings opened, or a quit begun,
+    // which asks for itself: given up, it looks at the token again.
+    if (offersAnalysisServer() !== false || inSettings(tab) || quitting || leaving || switching) {
+      serverOffered = true;
+      stays(tab);
+      return;
+    }
+    // Not the app's last window: that would leave nothing on screen.
+    if (live().length === 0 && !ownTabs().some((one) => one !== tab)) makeWindow(undefined, tab);
+    tab.destroy();
   }
 
   /**
@@ -1555,6 +1612,8 @@ function register({
         // What the pages said while they were asked was not written then.
         record();
         onStayed?.();
+        // The token may have gone while they were asked.
+        void analysisServerChanged();
       }
     }
     if (!agreed) return;
@@ -1693,6 +1752,7 @@ function register({
   function restoreOwnTab(entry, previous) {
     const kind = entry.own;
     if (!OWN_TABS.includes(kind) || own.get(kind)?.isDestroyed() === false) return undefined;
+    if (withoutServer(kind)) return undefined;
     const kept = writtenOwnState(ownStateOf(kind, entry));
     const message = Object.keys(kept).length > 0 ? kept : undefined;
     const bounds =
@@ -2322,8 +2382,10 @@ function register({
     windows: live,
     structure,
     openOwn: (...asked) => outside(() => openOwn(...asked)),
+    analysisServerChanged: () => outside(() => void analysisServerChanged()),
     ownKindOf,
     setOwnState,
+    setSettingsUp,
     ownSizeOf,
     keepOwnSize,
   };

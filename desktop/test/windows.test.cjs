@@ -43,7 +43,15 @@ test("with no window in front, the system places the new one", () => {
  * Windows whose pages answer the quit's question, each with an answer to the dialog over it, and a
  * structure kept in memory.
  */
-function harness({ saved, toOpen, toSave, ownFrames, projectsWith = {}, restoreStallMs } = {}) {
+function harness({
+  offers = () => true,
+  saved,
+  toOpen,
+  toSave,
+  ownFrames,
+  projectsWith = {},
+  restoreStallMs,
+} = {}) {
   const app = Object.assign(new EventEmitter(), { quitCalled: 0, quit: () => app.quitCalled++ });
   const made = [];
   const asked = [];
@@ -72,6 +80,7 @@ function harness({ saved, toOpen, toSave, ownFrames, projectsWith = {}, restoreS
     return one;
   }
   Object.assign(deps, {
+    offersAnalysisServer: () => offers(),
     // A page's time to answer, short here: what is under test is what is done once it is up.
     queryTimeoutMs: 300,
     BrowserWindow: { getFocusedWindow: () => undefined },
@@ -2487,6 +2496,124 @@ test("the analysis server's panels are kept with its tab, and handed to its page
   again.windows.setOwnState(back, { codePanels: [] });
   assert.equal("codePanels" in entry(), false);
   assert.equal(made.length, 2);
+});
+
+// @upstream ByteRipperTests/AnalysisServerSessionTests.swift#AnalysisServerSessionTests.testWithoutATokenThereIsNoAnalysisServerTab
+test("without a token there is no Analysis Server tab, and an open one goes with the token", async () => {
+  let offered = false;
+  const { made, app, windows } = harness({ offers: () => offered });
+  const first = windows.makeWindow();
+  first.frame = first.tabFrame;
+  assert.equal(windows.openOwn("analysisServer", undefined, true, first), undefined);
+  assert.equal(made.length, 1);
+  offered = true;
+  const server = windows.openOwn("analysisServer", undefined, true, first);
+  windows.analysisServerChanged();
+  await settle();
+  assert.equal(server.isDestroyed(), false);
+  const saved = JSON.parse(JSON.stringify(windows.structure()));
+  offered = false;
+  windows.analysisServerChanged();
+  for (let i = 0; i < 4; i++) await settle();
+  assert.equal(server.isDestroyed(), true);
+  assert.equal(first.isDestroyed(), false);
+  assert.equal(app.quitCalled, 0);
+
+  const again = harness({ saved, offers: () => false });
+  again.windows.launch();
+  assert.deepEqual(
+    again.made.map((one) => one.launch.own),
+    [undefined],
+    "a session's tab is passed over"
+  );
+});
+
+test("the Analysis Server tab the session brought back goes once no token is found", async () => {
+  let offered;
+  const saved = { windows: [{ own: "analysisServer", selected: true }] };
+  const { made, app, windows } = harness({ saved, offers: () => offered });
+  windows.launch();
+  assert.equal(made.length, 1);
+  offered = false;
+  windows.analysisServerChanged();
+  for (let i = 0; i < 4; i++) await settle();
+  assert.equal(made[0].isDestroyed(), true);
+  assert.equal(made.length, 2, "not the app's last window: an empty one stands in its place");
+  assert.equal(made[1].isDestroyed(), false);
+  assert.equal(app.quitCalled, 0);
+});
+
+// @upstream ByteRipperTests/AnalysisServerSessionTests.swift#AnalysisServerSessionTests.testTheTokensGoingAsksAboutAnEditedPanel
+test("the token's going asks about an edited panel of the Analysis Server's tab", async () => {
+  let offered = true;
+  const { asked, windows } = harness({ offers: () => offered });
+  const first = windows.makeWindow();
+  first.frame = first.tabFrame;
+  const server = windows.openOwn("analysisServer", undefined, true, first);
+  server.unsaved = 1;
+  server.leaves = false;
+  const change = async (now) => {
+    offered = now;
+    windows.analysisServerChanged();
+    for (let i = 0; i < 4; i++) await settle();
+  };
+  await change(false);
+  assert.deepEqual(asked, [server]);
+  assert.equal(server.isDestroyed(), false, "Cancel keeps the tab");
+  await change(false);
+  assert.equal(asked.length, 1, "asked once");
+  await change(true);
+  server.leaves = true;
+  await change(false);
+  assert.equal(asked.length, 2);
+  assert.equal(server.isDestroyed(), true, "Don't Save lets it go");
+});
+
+test("the Analysis Server's tab does not go from under its Settings, where the token is entered", async () => {
+  let offered = true;
+  const { windows } = harness({ offers: () => offered });
+  const first = windows.makeWindow();
+  first.frame = first.tabFrame;
+  const server = windows.openOwn("analysisServer", undefined, true, first);
+  const settled = async () => {
+    for (let i = 0; i < 4; i++) await settle();
+  };
+  const change = async (now) => {
+    offered = now;
+    windows.analysisServerChanged();
+    await settled();
+  };
+  windows.setSettingsUp(server, true);
+  await change(false);
+  assert.equal(server.isDestroyed(), false);
+  await change(true);
+  windows.setSettingsUp(server, false);
+  await settled();
+  assert.equal(server.isDestroyed(), false, "a token was entered");
+  windows.setSettingsUp(server, true);
+  await change(false);
+  windows.setSettingsUp(server, false);
+  await settled();
+  assert.equal(server.isDestroyed(), true, "put away without one");
+});
+
+test("a token gone while Exit asks closes the tab once the exit is given up", async () => {
+  let offered = true;
+  const { app, windows } = harness({ offers: () => offered });
+  const first = windows.makeWindow();
+  first.frame = first.tabFrame;
+  const server = windows.openOwn("analysisServer", undefined, true, first);
+  first.asks = true;
+  first.leaves = false;
+  const quit = windows.quit();
+  offered = false;
+  windows.analysisServerChanged();
+  assert.equal(server.isDestroyed(), false);
+  await quit;
+  for (let i = 0; i < 4; i++) await settle();
+  assert.equal(app.quitCalled, 0);
+  assert.equal(server.isDestroyed(), true);
+  assert.equal(first.isDestroyed(), false);
 });
 
 /** A server tab whose page tells its panels as it answers a quit, as `startShellTab` does. */

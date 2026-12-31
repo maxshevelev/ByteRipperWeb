@@ -68,6 +68,13 @@ export interface DesktopOwnWindowsBridge {
       | { readonly cards: readonly string[] }
       | { readonly codePanels: readonly CatalogPanelState[] }
   ): Promise<void>;
+  /**
+   * Tells the shell whether Settings is up in this tab: without a token the Analysis Server's tab
+   * closes, but not from under the dialog the token is entered in.
+   *
+   * @web-only upstream's Settings is a window of its own, which no tab takes with it
+   */
+  setSettingsUp?(up: boolean): void;
   /** Closes this page's window, as its title bar's close does. */
   close(): void;
 }

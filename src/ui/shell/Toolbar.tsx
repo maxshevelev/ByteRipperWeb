@@ -16,7 +16,7 @@ import {
 import { agentService } from "@/state/agent/agentService";
 import { editBookmarkInPane } from "@/state/bookmarkEditStore";
 import { bookmarkAt, bookmarksStore, marksFor } from "@/state/bookmarksStore";
-import { codeAnalysisStore } from "@/state/codeAnalysisStore";
+import { codeAnalysisStore, offersAnalysisServer } from "@/state/codeAnalysisStore";
 import { codeScreenInFront } from "@/state/codeScreen";
 import { showCpuidLookup } from "@/state/cpuidLookupStore";
 import { diffStore } from "@/state/diffStore";
@@ -1326,11 +1326,13 @@ export const panelTabEntries = (entries: readonly MenuEntry[], panelUp: boolean)
 
 /**
  * Window ▸ Analysis Server, the server's catalogue: the shell's alone, as the server is. Nothing
- * in a browser.
+ * in a browser, nor without a token, as there is no cloud.
+ *
+ * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.validateMenuItem
  */
 // help: menu.window.analysis-server
 export function analysisServerItem(): MenuEntry[] {
-  if (desktopOwnWindows() === undefined) return [];
+  if (desktopOwnWindows() === undefined || !offersAnalysisServer()) return [];
   return [
     {
       label: L("Analysis Server"),

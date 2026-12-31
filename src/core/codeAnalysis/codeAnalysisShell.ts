@@ -473,6 +473,14 @@ export interface CodeAnalysisShell {
   readonly location: CodeAnalysisLocation;
   /** Connects, or reads the copy: at launch. */
   start(): Promise<void>;
+  /**
+   * Whether there is a server to show: a token is kept for the one chosen. Undefined until the
+   * launch has read it.
+   *
+   * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.offersAnalysisServer
+   * @upstream-differs not known at once: the token is read here without holding up the launch
+   */
+  offersAnalysisServer(): boolean | undefined;
   status(): CodeAnalysisStatus;
   settings(): Promise<CodeAnalysisShownSettings>;
   /**
@@ -941,6 +949,8 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
     for (const listener of [...listeners]) call(listener);
   };
 
+  /** Whether the launch has looked for a token (`offersAnalysisServer`). */
+  let tokenRead = false;
   const status = (): CodeAnalysisStatus => ({
     state: redactedState(location.state, (text) => location.redact(text)),
     doubtful: location.isServerDoubtful,
@@ -1567,7 +1577,17 @@ export function codeAnalysisShell(options: CodeAnalysisShellOptions): CodeAnalys
 
   return {
     location,
-    start: () => location.apply(),
+    start: async () => {
+      try {
+        await location.apply();
+      } finally {
+        // Said again: with no token the state is what it was before the token was looked for.
+        tokenRead = true;
+        tell((listener) => listener.status?.(status()));
+      }
+    },
+    offersAnalysisServer: () =>
+      location.state.kind !== "local" ? true : tokenRead ? false : undefined,
     status,
     settings,
     request,

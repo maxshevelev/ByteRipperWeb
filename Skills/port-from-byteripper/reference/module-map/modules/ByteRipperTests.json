@@ -2350,6 +2350,8 @@
     "ByteRipperTests/AppTabDropZoneTests.swift#AppTabDropZoneTests.testAFileThatIsGoneLeavesNoEmptyTab": "n/a — the tab made of the files going again is the shell's (desktop/windows.cjs `closeEmptyNewTab`), outside src/, which the anchor check reads; tested in desktop/test/windows.test.cjs",
     "ByteRipperTests/AppTabDropZoneTests.swift#AppTabDropZoneTests.testAnEmptyNewWindowStaysOnlyWhenItIsTheLast": "n/a — the tab made of the files going again is the shell's (desktop/windows.cjs `closeEmptyNewTab`), outside src/, which the anchor check reads; tested in desktop/test/windows.test.cjs",
     "ByteRipperTests/WorkspaceRestoreTests.swift#WorkspaceRestoreTests.testTheRestoreWindowKeepsItsMarginAtTheBottom": "n/a — the browser lays the window's page out, and the tests here lay nothing out: the window's height is what its page comes to (desktop/restoreProgress.cjs), measured in the shell",
-    "ByteRipperTests/AnalysisServerTreeTests.swift#AnalysisServerTreeTests.testTheStateLineLeavesTheTabToTheCatalogue": "n/a — AppKit's layout priorities; the tab is a grid whose first row is as high as its words"
+    "ByteRipperTests/AnalysisServerTreeTests.swift#AnalysisServerTreeTests.testTheStateLineLeavesTheTabToTheCatalogue": "n/a — AppKit's layout priorities; the tab is a grid whose first row is as high as its words",
+    "ByteRipperTests/AnalysisServerTreeTests.swift#AnalysisServerTreeTests.testTheCardsLanguageIsAtTheRight": "n/a — a layout AppKit's stack had wrong; here the card's name takes the row's room (.catalog-card-name), which leaves the button at its end",
+    "ByteRipperTests/AnalysisServerSessionTests.swift#AnalysisServerSessionTests.testTheTokensGoingAsksAboutAnEditedPanel": "n/a — the desktop shell's: tested in desktop/test/windows.test.cjs, which the anchor check does not read"
   }
 }

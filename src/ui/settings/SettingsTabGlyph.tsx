@@ -9,17 +9,25 @@ import type { SettingsTab } from "@/ui/settings/SettingsDialog";
  * @upstream-differs drawings of this edition's own, where upstream names the system's symbols,
  *   which are licensed for Apple's platforms alone
  */
-export function SettingsTabGlyph({ tab }: { readonly tab: SettingsTab }) {
+export function SettingsTabGlyph({
+  tab,
+  size = 32,
+  strokeWidth = 1.25,
+}: {
+  readonly tab: SettingsTab;
+  readonly size?: number;
+  readonly strokeWidth?: number;
+}) {
   return (
     <svg
       className="settings-tab-glyph"
       viewBox="0 0 24 24"
-      width="32"
-      height="32"
+      width={size}
+      height={size}
       aria-hidden="true"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.25"
+      strokeWidth={strokeWidth}
       strokeLinecap="round"
       strokeLinejoin="round"
     >

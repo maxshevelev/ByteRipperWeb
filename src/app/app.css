@@ -8172,14 +8172,14 @@ body[data-pulling-panel] * {
    them from the header's rule matches it. */
 .agent-pages {
   display: flex;
+  align-items: center;
+  gap: 8px;
   padding: 6px 10px;
 }
 
 /* The Agent tab's: one row, the pages, why the service could not start when it could not, and the
    help book at the right (upstream's tab, 2026-12-09). */
 .agent-window-tab > .agent-pages {
-  align-items: center;
-  gap: 12px;
   padding-top: 10px;
 }
 
@@ -8887,13 +8887,13 @@ body[data-pulling-panel] * {
 
 /* ---------------------------------------------------------------------------
    The Analysis Server tab (AnalysisServerView, upstream AnalysisServerViewController): the
-   connection's line over a rule, and the catalogue in the code navigator's list, 380 wide. The
-   words follow the zoom, as the lists do.
+   connection's line as a dump pane's header, and the catalogue in the code navigator's list, 380
+   wide. The words follow the zoom, as the lists do; the header does not.
    --------------------------------------------------------------------------- */
 
 .analysis-server {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
   min-width: 0;
   min-height: 0;
   background: var(--window-background);
@@ -8903,20 +8903,38 @@ body[data-pulling-panel] * {
 .analysis-server-head {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
+  gap: 6px;
+  box-sizing: border-box;
+  height: 28px;
+  padding: 0 8px;
   border-bottom: 1px solid var(--border);
   /* The selected tab's own ground, so that the tab runs on into it (the owner's decision,
-     2026-12-25); upstream's line stands on the window's. */
-  background: var(--surface);
+     2026-12-25): the colour the shell is told for the tab, which is not the page's surface in the
+     dark theme. */
+  background: var(--shell-tab-surface);
 }
 
 .analysis-server-state {
   flex: 1 1 auto;
   min-width: 0;
-  color: var(--text-muted);
-  font-size: var(--code-body-size, 13px);
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.analysis-server-mark {
+  flex: none;
+  color: var(--semantic-good);
+}
+
+.analysis-server-mark[data-mark="caution"] {
+  color: var(--semantic-caution);
+}
+
+.analysis-server-mark[data-mark="bad"] {
+  color: var(--semantic-bad);
 }
 
 .analysis-server-body {

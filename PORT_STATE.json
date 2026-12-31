@@ -6,6 +6,6 @@
     "  python3 Skills/port-from-byteripper/scripts/port_report.py --set-base <sha>"
   ],
   "sourceRepo": "https://github.com/maxshevelev/ByteRipper",
-  "baseCommit": "ec2d3da741fb748ce83d0d5f0f552d4d1d4c0003",
-  "baselineNote": "Code panel: the list by address holds functions only (2026-12-31)"
+  "baseCommit": "5b7fc164ad1a5348dbcaafd091194fd2d0ad2568",
+  "baselineNote": "The recorded tool list: ghidra_sibling_transfer says what a carry with pairs leaves out (2026-12-31)"
 }

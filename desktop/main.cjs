@@ -709,6 +709,8 @@ app.whenReady().then(() => {
     workAreaAt: (point) => screen.getDisplayNearestPoint(point).workArea,
   });
   frames.setZoom(savedZoom());
+  /** The code-analysis client, once it is up. */
+  let codeAnalysisShell;
   windows = appWindows.register({
     BrowserWindow,
     Menu,
@@ -751,6 +753,7 @@ app.whenReady().then(() => {
     },
     ownFrames: ownFramesStore,
     firstOwnSize: (kind) => OWN_SIZES[kind],
+    offersAnalysisServer: () => codeAnalysisShell?.offersAnalysisServer(),
     // @upstream ByteRipperApp/Window/AppTabWindow.swift#AppTabWindow.show
     moveOwnTab: (tab, beside) => {
       if (beside.frame !== undefined && !frames.held(tab)) frames.moveTab(tab, beside.frame);
@@ -1060,6 +1063,12 @@ app.whenReady().then(() => {
     }
   });
 
+  // Settings opened or put away in an app tab's page: the Analysis Server's does not go under it.
+  ipcMain.on("own:settings", (event, up) => {
+    const page = fromApp(event) ? frames.pageOf(event.sender) : undefined;
+    if (page !== undefined) windows.setSettingsUp(page, up === true);
+  });
+
   // Projects (D3): every window's, written by this process into the folder of the one open. A page
   // names a key to keep bytes under, never a path to write; the one path it may name is a recent
   // project's, to open it.
@@ -1186,9 +1195,10 @@ app.whenReady().then(() => {
   // The code-analysis client is the app's too (Design/CODE_ANALYSIS_CLIENT.md): one connection
   // and one mirror for every window, the token kept here, never in a page. Made before the agent
   // service, which runs the client's tools itself (10f).
-  const codeAnalysisShell = codeAnalysis.register(ipcMain, fromApp, app, {
+  codeAnalysisShell = codeAnalysis.register(ipcMain, fromApp, app, {
     restoreEpisode: () => windows.restoreEpisode(),
   });
+  codeAnalysisShell.subscribe({ status: () => windows.analysisServerChanged() });
   // The agent service is the app's, and runs here, apart from every window and tab (the owner's
   // decision, 2026-12-09): a window turns it on, and it goes on whatever is closed. The tools the
   // pages last described are kept, so it answers before a window has come up.

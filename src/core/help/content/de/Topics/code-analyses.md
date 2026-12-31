@@ -1,4 +1,4 @@
-@source-sha 84f12278e895e4168e25fc87c9f2a930d307b5c5322470c8d8ece148e6eed8f0
+@source-sha 05065dd0b8677b6b9ace230332919dfacd29a22e2b4bdaadefd4b5d13e406e8f
 # Codeanalysen und der Analyseserver
 
 > Eine Codeanalyse ist das, was Ghidra in einem PEI- oder DXE-Modul oder in der Firmware eines EC-Controllers gefunden hat: seine Funktionen, Befehle und den dekompilierten C-Code sowie die Namen, die eine Durchsicht ihnen gegeben hat. Die Analysen liegen auf einem Analyseserver, den alle mit ihm verbundenen PCs gemeinsam nutzen.
@@ -91,7 +91,7 @@ Solange ein Server verbunden ist, zeigt die Symbolleiste nach **?** den Zustand 
 
 ## Der Tab „Analyseserver“
 
-**Fenster ▸ Analyseserver** oder ein Klick auf die Wolke des Servers in der Symbolleiste öffnet einen Tab mit dem Katalog des Servers: zu welchen Platinen und Firmware-Images der Server analysierte Module hat. Die obere Zeile zeigt den Server und ob er erreichbar ist; **Einstellungen…** öffnet **Einstellungen ▸ Codeanalyse**. Solange der Server nicht erreichbar ist, zeigt der Tab anstelle des Katalogs den Grund.
+Der Tab ist verfügbar, sobald unter **Einstellungen ▸ Codeanalyse** ein Token eingetragen ist. **Fenster ▸ Analyseserver** oder ein Klick auf die Wolke des Servers in der Symbolleiste öffnet einen Tab mit dem Katalog des Servers: zu welchen Platinen und Firmware-Images der Server analysierte Module hat. Die obere Zeile zeigt, ob der Server erreichbar ist: ein grünes Häkchen, solange er antwortet, ein rotes Kreuz, wenn nicht, und danach den Grund. Das Zahnrad am Ende der Zeile öffnet **Einstellungen ▸ Codeanalyse**. Solange der Server nicht erreichbar ist, zeigt der Tab anstelle des Katalogs den Grund.
 
 Der Katalog ist ein Baum. Die oberste Ebene bilden die Platinen, mit ihrem Namen oder, wo sich die Firmware einer Platine zwischen den Modellen unterscheidet, mit Platine und Modell. Unter einer Platine stehen ihre Firmware-Images, nach ihrer Version benannt; ein Firmware-Image ohne bekannte Version heißt **BIOS-Dump** oder **EC-Dump**. Die Zahl hinter einem Firmware-Image ist die Anzahl seiner Module. **Unbekannt**, der letzte Knoten, enthält die veröffentlichten Module, die noch keiner Platine zugeordnet sind, und erscheint nur, solange es solche Module gibt.
 

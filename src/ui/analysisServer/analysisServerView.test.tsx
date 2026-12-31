@@ -97,9 +97,25 @@ describe("the Analysis Server tab's words", () => {
     );
     for (const kind of ["refused", "unreachable"] as const) {
       const said = "The analysis server is not available. no answer";
-      expect(words({ kind, reason: "no answer" })).toEqual({ line: said, message: said });
+      expect(words({ kind, reason: "no answer" })).toEqual({
+        line: said,
+        message: said,
+        mark: "bad",
+      });
     }
     expect(analysisServerWords({ status: undefined, settings: undefined }).line).toBe("");
+    // The ByteRipper server goes by its name, not by an address.
+    const ours = { ...settings, choice: "byteripper" as const };
+    const said = (doubtful: boolean) =>
+      analysisServerWords({
+        status: status({ kind: "connected", store: "s" }, doubtful),
+        settings: ours,
+      });
+    expect(said(false)).toMatchObject({ line: "ByteRipper server is available", mark: "good" });
+    expect(said(true)).toMatchObject({
+      line: "ByteRipper server's heartbeat is late",
+      mark: "caution",
+    });
   });
 
   // @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.failure
@@ -179,7 +195,8 @@ describe("the Analysis Server tab as it is drawn", () => {
 
   // @upstream Packages/CodeView/Tests/CodeViewTests/CodeNavigatorLookTests.swift#CodeNavigatorLookTests.testTheHeaderIsTheNavigatorsAndKeepsItsHeight
   // @upstream-differs the header is the navigator's own component here; its height is the stylesheet's
-  it("has the line, Settings… and the tree under the navigator's header", () => {
+  // @upstream ByteRipperTests/AnalysisServerTreeTests.swift#AnalysisServerTreeTests.testTheStateLineIsAHeaderAtTheTop
+  it("has the line, the gear and the tree under the navigator's header", () => {
     codeAnalysisStore.update((now) => ({
       ...now,
       status: status({ kind: "connected", store: "s" }),
@@ -193,6 +210,8 @@ describe("the Analysis Server tab as it is drawn", () => {
     expect(drawn).toContain(
       'title="Opens Settings ▸ Code Analysis, where the server and its token are set"'
     );
+    expect(drawn).toContain('data-mark="good"');
+    expect(drawn).toContain('aria-label="Settings"');
     expect(drawn).toContain('<span class="code-nav-title">Catalogue</span>');
     for (const words of ["NM-D711", "V1 (6)", "EC 1.0 (6)", ">UEFI<", ">EC<"]) {
       expect(drawn).toContain(words);
@@ -251,6 +270,14 @@ describe("opening the Analysis Server tab", () => {
       onShow: () => () => undefined,
       close: () => undefined,
     } as never);
+    // Without a token there is no server to show.
+    // @upstream ByteRipperTests/AnalysisServerSessionTests.swift#AnalysisServerSessionTests.testWithoutATokenThereIsNoAnalysisServerTab
+    const heard = (state: CodeAnalysisStatus["state"]) =>
+      codeAnalysisStore.update((now) => ({ ...now, available: true, status: status(state) }));
+    heard({ kind: "local" });
+    showAnalysisServer();
+    expect(asked).toEqual([]);
+    heard({ kind: "unreachable", reason: "no answer" });
     showAnalysisServer();
     expect(asked).toEqual(["analysisServer"]);
     installDesktopOwnWindowsForTesting(null);

@@ -140,6 +140,18 @@ describe("Window ▸ Analysis Server", () => {
         onShow: () => () => undefined,
         close: () => undefined,
       } as never);
+      expect(analysisServerItem(), "no token, no command").toEqual([]);
+      codeAnalysisStore.update((now) => ({
+        ...now,
+        available: true,
+        status: {
+          state: { kind: "connecting" },
+          doubtful: false,
+          serverHasNoHeartbeat: false,
+          hasMirror: false,
+          agentAccess: { kind: "earlier" },
+        },
+      }));
       const [item, ...more] = analysisServerItem();
       expect(more).toEqual([]);
       expect(item).toMatchObject({
@@ -151,6 +163,7 @@ describe("Window ▸ Analysis Server", () => {
       installDesktopOwnWindowsForTesting(null);
       expect(analysisServerItem()).toEqual([]);
     } finally {
+      stopFollowingCodeAnalysis();
       installDesktopOwnWindowsForTesting();
     }
   });

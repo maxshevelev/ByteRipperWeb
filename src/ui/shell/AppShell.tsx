@@ -14,6 +14,7 @@ import {
   desktopOwnWindows,
   desktopWindowFocus,
   type HandedPaths,
+  ownWindowKind,
   takeDropFocus,
 } from "@/platform/desktop/desktopWindows";
 import { dragCarriesFiles, filesFromDrop } from "@/platform/files/dragDrop";
@@ -1147,6 +1148,9 @@ export function AppShell({
   const [settingsOpen, setSettingsOpen] = useState(false);
   /** The tab Settings was asked to open on, when the opener named one. */
   const [settingsTab, setSettingsTab] = useState<SettingsTab | undefined>(undefined);
+  useEffect(() => {
+    if (ownWindowKind() !== undefined) desktopOwnWindows()?.setSettingsUp?.(settingsOpen);
+  }, [settingsOpen]);
   // Manage Search Patterns…, from the Find bar or a tool's pattern field: the Settings window on
   // the list of kept patterns.
   // @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.showFavoritePatternSettings

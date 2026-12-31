@@ -140,6 +140,8 @@ contextBridge.exposeInMainWorld("byteripperDesktop", {
     // What the app's tab shows, which the workspace keeps: the Annotations' cards selected, the
     // Analysis Server's Code panels. Answered once the shell has it.
     setState: (state) => ipcRenderer.invoke("own:state", state),
+    // Whether Settings is up in this tab: the Analysis Server's stays while the token is entered.
+    setSettingsUp: (up) => ipcRenderer.send("own:settings", up),
     // Through the shell, which keeps where the window stood: a page's own `window.close()` ends
     // the page and leaves the shell nothing to hear.
     close: () => ipcRenderer.send("window:close"),

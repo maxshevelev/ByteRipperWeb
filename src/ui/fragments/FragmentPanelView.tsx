@@ -17,29 +17,20 @@ import { type Box, playCardMotion, prefersReducedMotion } from "@/ui/toolPanel/c
 /**
  * What a raised panel's host covers: the shell's children before it — the find bar, the tool
  * panel, the workspace, the minimap — but the toolbar, which stands over the panel, and anything
- * already inert, which is someone else's to give back. Where a row marks the part of it the dock
- * lies over (`data-dock-over`: the Analysis Server's tree and card, under its state line), that
- * part alone.
+ * already inert, which is someone else's to give back.
  *
  * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.covered
+ * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.install
  */
 export function coveredBy(host: HTMLElement | null): HTMLElement[] {
   const covered: HTMLElement[] = [];
   for (let at = host?.previousElementSibling; at != null; at = at.previousElementSibling) {
     if (at instanceof HTMLElement && !at.classList.contains("toolbar") && !at.inert) {
-      covered.push(dockAreaIn(at) ?? at);
+      covered.push(at);
     }
   }
   return covered;
 }
-
-/**
- * The part of a row the dock lies over, where it is not the whole row.
- *
- * @upstream ByteRipperApp/Fragments/FragmentPanels.swift#FragmentPanels.install
- */
-const dockAreaIn = (row: Element): HTMLElement | null =>
-  row.querySelector<HTMLElement>("[data-dock-over]");
 
 /**
  * Takes the keyboard out of the panels: the one folding away, which is on the page until it is
@@ -114,23 +105,8 @@ export function FragmentPanelHost({
       if (area !== undefined) setHeight(panelHeight(area.contentRect.height));
     });
     observer.observe(area);
-    // Over part of a row, the panel's area begins where that part does.
-    let row = area.previousElementSibling;
-    while (row !== null && dockAreaIn(row) === null) row = row.previousElementSibling;
-    const over = row === null ? null : dockAreaIn(row);
-    const lie = () => {
-      if (row === null || over === null) return;
-      const above = over.getBoundingClientRect().top - row.getBoundingClientRect().top;
-      area.style.marginTop = `${above}px`;
-    };
-    const rows = new ResizeObserver(lie);
-    if (over !== null) rows.observe(over);
-    lie();
     setHeight(panelHeight(area.getBoundingClientRect().height));
-    return () => {
-      observer.disconnect();
-      rows.disconnect();
-    };
+    return () => observer.disconnect();
   }, []);
 
   // While a panel is up, what it covers does not have the keyboard (DK5): Tab would walk into

@@ -7,7 +7,7 @@ import {
 import { AGENT_TOOL_COLUMNS, toolDetailFields, toolText } from "@/core/agent/agentToolText";
 import { prettyText } from "@/core/agent/json";
 import { L } from "@/core/localization/localization";
-import { EMPTY_DETAIL, field } from "@/tools/toolDetail";
+import { EMPTY_DETAIL, field, type NodeDetail } from "@/tools/toolDetail";
 import { AgentList } from "@/ui/agent/AgentList";
 import { AgentSplit } from "@/ui/agent/AgentSplit";
 import {
@@ -67,9 +67,21 @@ export function AgentToolsPage({
   const entry = entries.find((one) => one.tool.name === chosen);
   const { columns, kept } = useAgentColumns(toolColumns, "AgentToolsTable");
   const list = useRef<HTMLDivElement>(null);
+  const detail: NodeDetail =
+    entry === undefined
+      ? EMPTY_DETAIL
+      : {
+          title: entry.tool.name,
+          fields: toolDetailFields(entry, stats[entry.tool.name]).map((one) =>
+            field(one.label, one.value, one.isProblem)
+          ),
+          tables: [],
+        };
   return (
     <AgentSplit
       name="tools"
+      detail={detail}
+      onFocusList={() => list.current?.focus()}
       list={
         <AgentList label={L("Tools")} listRef={list} keyTable onKeyDown={onKeyDown}>
           <table
@@ -118,17 +130,7 @@ export function AgentToolsPage({
       details={
         <ToolDetail
           subject={entry?.tool.name}
-          detail={
-            entry === undefined
-              ? EMPTY_DETAIL
-              : {
-                  title: entry.tool.name,
-                  fields: toolDetailFields(entry, stats[entry.tool.name]).map((one) =>
-                    field(one.label, one.value, one.isProblem)
-                  ),
-                  tables: [],
-                }
-          }
+          detail={detail}
           placeholder={L("Select a tool to see what the agent is told about it.")}
           onFocusTable={() => list.current?.focus()}
           largeWhenEmpty

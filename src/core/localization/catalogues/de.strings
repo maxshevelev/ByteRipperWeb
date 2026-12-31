@@ -2859,4 +2859,6 @@
 "Rail protection tripped" = "Schutzschaltung der Versorgungsspannungen ausgelöst";
 "The board's protection against overvoltage and undervoltage of its rails (signal OV_UV_P1) tripped while the laptop was on." = "Die Schutzschaltung der Platine gegen Über- und Unterspannung ihrer Versorgungsspannungen (Signal OV_UV_P1) hat bei eingeschaltetem Notebook ausgelöst.";
 "Battery protection, cause not decoded" = "Akkuschutz, Ursache nicht entschlüsselt";
+"ByteRipper server is available" = "Der ByteRipper-Server ist erreichbar";
+"ByteRipper server's heartbeat is late" = "Das Signal des ByteRipper-Servers verspätet sich";
 "Could not read the file: %1$@" = "Die Datei ließ sich nicht lesen: %1$@";

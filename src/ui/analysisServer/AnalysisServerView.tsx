@@ -23,13 +23,16 @@ import {
 } from "@/ui/code/CodeNavigatorTable";
 import { navigatorMarkSide, useCodeFonts } from "@/ui/code/codeFonts";
 import { HelpButton } from "@/ui/help/HelpButton";
+import { GearButton } from "@/ui/settings/GearButton";
 import { openContextMenu } from "@/ui/shell/ContextMenu";
 import { CodeBadgeIcon } from "@/ui/toolPanel/RowMarkIcon";
 import { pressDefault } from "@/ui/toolPanel/ToolPanelPopover";
 
 /**
  * The connection's state as the tab's top line says it, and as the message in the tree's place
- * does; empty until the shell has said it.
+ * does; empty until the shell has said it. The mark stands before the line: a green tick while the
+ * server answers, an amber one while its heartbeat is late, a red cross while it does not answer.
+ * The ByteRipper server goes by its name, not by an address.
  *
  * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.showState
  */
@@ -39,6 +42,7 @@ export function analysisServerWords({
 }: Pick<CodeAnalysisSnapshot, "status" | "settings">): {
   readonly line: string;
   readonly message: string;
+  readonly mark?: ServerMark;
 } {
   if (status === undefined) return { line: "", message: "" };
   switch (status.state.kind) {
@@ -55,18 +59,67 @@ export function analysisServerWords({
     }
     case "connected": {
       const address = codeAnalysisServerName(settings);
+      const ours = settings?.choice === "byteripper";
+      if (status.doubtful) {
+        return {
+          line: ours
+            ? L("ByteRipper server's heartbeat is late")
+            : L("The analysis server's heartbeat is late: %1$@", address),
+          message: "",
+          mark: "caution",
+        };
+      }
       return {
-        line: status.doubtful
-          ? L("The analysis server's heartbeat is late: %1$@", address)
+        line: ours
+          ? L("ByteRipper server is available")
           : L("The analysis server is available: %1$@", address),
         message: "",
+        mark: "good",
       };
     }
     default: {
       const words = L("The analysis server is not available. %1$@", status.state.reason);
-      return { line: words, message: words };
+      return { line: words, message: words, mark: "bad" };
     }
   }
+}
+
+type ServerMark = "good" | "caution" | "bad";
+
+/** What is cut out of each mark's disc. */
+const MARK_CUT: Record<ServerMark, string> = {
+  good: "M4.6 8.3 7 10.7 11.4 5.6",
+  caution: "M8 4.2V8.9M8 11.6V11.65",
+  bad: "M5.5 5.5 10.5 10.5M10.5 5.5 5.5 10.5",
+};
+
+/**
+ * The sign before the line.
+ *
+ * @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.stateIcon
+ * @upstream-differs a drawing of this edition's own, where upstream names the system's symbols
+ */
+function StateMark({ mark }: { readonly mark: ServerMark }) {
+  return (
+    <svg
+      className="analysis-server-mark"
+      data-mark={mark}
+      viewBox="0 0 16 16"
+      width="14"
+      height="14"
+      aria-hidden="true"
+    >
+      <circle cx="8" cy="8" r="7" fill="currentColor" />
+      <path
+        d={MARK_CUT[mark]}
+        fill="none"
+        stroke="var(--shell-tab-surface)"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
 }
 
 const messageText = (message: AnalysisServerMessage, connection: string): string => {
@@ -194,24 +247,23 @@ export function AnalysisServerView({
         } as CSSProperties
       }
     >
-      <header className="analysis-server-head">
+      {/* The tab's title line, a dump pane's header: one line, a long reason cut and whole in the
+        tooltip and in the message. A panel and its shade lie over it too.
+        @upstream ByteRipperApp/AnalysisServer/AnalysisServerViewController.swift#AnalysisServerViewController.stateLine */}
+      <header className="analysis-server-head" title={words.line}>
+        {words.mark === undefined ? null : <StateMark mark={words.mark} />}
         <span className="analysis-server-state" role="status">
           {words.line}
         </span>
         {/* help: window.analysis-server.settings */}
-        <button
-          type="button"
-          className="toolbar-button"
-          onClick={onSettings}
+        <GearButton
+          label={L("Settings")}
           title={L("Opens Settings ▸ Code Analysis, where the server and its token are set")}
-        >
-          {L("Settings…")}
-        </button>
+          onClick={onSettings}
+        />
         <HelpButton link={topicLink(TOPIC.codeAnalyses)} shape="inline" />
       </header>
-      {/* The dock lies over the tree and the card, or the message in their place; the state line
-        stays above it. */}
-      <div className="analysis-server-body" data-dock-over="">
+      <div className="analysis-server-body">
         {/* Kept while a message stands in its place: the scroll is where it was. */}
         {/* Return, in the tree or on the card, opens the module chosen: the card's button is the
           default one. */}

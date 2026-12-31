@@ -29,6 +29,7 @@ import {
 import { AgentToolsPage } from "@/ui/agent/AgentToolsPage";
 import { DockPanelHeader } from "@/ui/fragments/DockPanelHeader";
 import { HelpButton } from "@/ui/help/HelpButton";
+import { GearButton } from "@/ui/settings/GearButton";
 import { AgentGlyph } from "@/ui/shell/ToolbarIcons";
 import { ToolDetail } from "@/ui/toolPanel/ToolDetail";
 
@@ -66,7 +67,7 @@ export function AgentWindow({
   /**
    * A tab of its own beside the dumps (the desktop shell's): the tab's title says the connections,
    * so no line above the lists says them again — only why the service could not start — and the
-   * help book sits at the right of the pages' row.
+   * help book sits at the right of the pages' row, after the gear.
    *
    * @upstream ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController.refresh
    * @upstream ByteRipperApp/Agent/AgentWindowController.swift#AgentWindowController.buildContent
@@ -178,6 +179,7 @@ export function AgentWindow({
   };
 
   const record = state.log.find((one) => one.id === selected);
+  const recordDetail = record === undefined ? EMPTY_DETAIL : requestDetail(record);
   const status = agentStatusText({
     available: agentService.isAvailable,
     failure: state.failure,
@@ -230,17 +232,14 @@ export function AgentWindow({
             </button>
           ))}
         </div>
-        {inTab ? (
-          <>
-            {state.failure !== undefined || !agentService.isAvailable ? (
-              <span className="agent-window-status agent-bad" role="status" title={status}>
-                {status}
-              </span>
-            ) : null}
-            <span className="agent-spacer" />
-            <HelpButton link={topicLink(TOPIC.agent)} />
-          </>
+        {inTab && (state.failure !== undefined || !agentService.isAvailable) ? (
+          <span className="agent-window-status agent-bad" role="status" title={status}>
+            {status}
+          </span>
         ) : null}
+        <span className="agent-spacer" />
+        <GearButton label={L("Agent Settings…")} onClick={onSettings} />
+        {inTab ? <HelpButton link={topicLink(TOPIC.agent)} shape="inline" /> : null}
       </div>
       {page === "tools" ? (
         <AgentToolsPage
@@ -254,6 +253,8 @@ export function AgentWindow({
       {/* Kept while another page is up, hidden, so the log keeps its place and follows. */}
       <AgentSplit
         name="log"
+        detail={recordDetail}
+        onFocusList={() => list.current?.focus()}
         hidden={page !== "log"}
         list={
           <AgentList label={L("Log")} listRef={list} keyTable onKeyDown={walk}>
@@ -304,7 +305,7 @@ export function AgentWindow({
           // help: window.agent.details
           <ToolDetail
             subject={record === undefined ? undefined : String(record.id)}
-            detail={record === undefined ? EMPTY_DETAIL : requestDetail(record)}
+            detail={recordDetail}
             placeholder={L("Select a request to see all of it.")}
             onFocusTable={() => list.current?.focus()}
             largeWhenEmpty
@@ -360,10 +361,6 @@ export function AgentWindow({
           />
           {L("Follow New Requests")}
         </label>
-        <span className="agent-spacer" />
-        <button type="button" onClick={onSettings}>
-          {L("Agent Settings…")}
-        </button>
       </footer>
     </section>
   );

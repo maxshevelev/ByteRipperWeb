@@ -2858,4 +2858,6 @@
 "Rail protection tripped" = "Сработала защита линий питания";
 "The board's protection against overvoltage and undervoltage of its rails (signal OV_UV_P1) tripped while the laptop was on." = "Защита платы от повышенного и пониженного напряжения на линиях питания (сигнал OV_UV_P1) сработала при включённом ноутбуке.";
 "Battery protection, cause not decoded" = "Защита батареи, причина не расшифрована";
+"ByteRipper server is available" = "Сервер ByteRipper доступен";
+"ByteRipper server's heartbeat is late" = "Сигнал сервера ByteRipper запаздывает";
 "Could not read the file: %1$@" = "Не удалось прочитать файл: %1$@";

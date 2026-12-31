@@ -10,7 +10,11 @@ import {
   SessionPanels,
   type SessionPanelsDependencies,
 } from "@/state/analysisServer/sessionPanels";
-import { type CodeAnalysisSnapshot, codeAnalysisStore } from "@/state/codeAnalysisStore";
+import {
+  type CodeAnalysisSnapshot,
+  codeAnalysisStore,
+  offersAnalysisServer,
+} from "@/state/codeAnalysisStore";
 import { openCatalogueCode, raiseCatalogueCode } from "@/state/openLinkedPart";
 import { createStore, type Store } from "@/state/store";
 import { reportAlert } from "@/state/workspaceStore";
@@ -879,12 +883,14 @@ export function analysisServerController(): AnalysisServerController {
 
 /**
  * Window ▸ Analysis Server, and a click on the toolbar's cloud: the app's one tab of the server's
- * catalogue, made or brought forward by the shell. Nothing in a browser, which has no server.
+ * catalogue, made or brought forward by the shell. Nothing without a token, nor in a browser, which
+ * has no server.
  *
  * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.showAnalysisServerWindow
  * @upstream ByteRipperApp/AnalysisServer/AnalysisServerWindowController.swift#AnalysisServerWindowController.present
  */
 export function showAnalysisServer(): void {
+  if (!offersAnalysisServer()) return;
   if (ownWindowKind() === "analysisServer") analysisServerController().refresh();
   else desktopOwnWindows()?.open("analysisServer", {});
 }
@@ -947,7 +953,7 @@ export function startAnalysisServerWindow(): () => void {
   const timer = setInterval(() => {
     void recordServerPanels().catch(() => undefined);
   }, RECORD_INTERVAL_MS);
-  const stopHearing = desktopOwnWindows()?.onShow(() => showAnalysisServer());
+  const stopHearing = desktopOwnWindows()?.onShow(() => analysisServerController().refresh());
   return () => {
     clearInterval(timer);
     stopHearing?.();

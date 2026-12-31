@@ -41,6 +41,18 @@ const EMPTY: CodeAnalysisSnapshot = {
 
 export const codeAnalysisStore = createStore<CodeAnalysisSnapshot>(EMPTY);
 
+/**
+ * Whether there is a server to show: a token is kept for the one chosen. Without one there is no
+ * Analysis Server tab, no command for it and no cloud.
+ *
+ * @upstream ByteRipperApp/App/AppDelegate.swift#AppDelegate.offersAnalysisServer
+ * @upstream-differs false until the shell has said how the server stands
+ */
+export function offersAnalysisServer(): boolean {
+  const { available, status } = codeAnalysisStore.getSnapshot();
+  return available && status !== undefined && status.state.kind !== "local";
+}
+
 let following: (() => void) | undefined;
 let followed: CodeAnalysisBridge | undefined;
 
