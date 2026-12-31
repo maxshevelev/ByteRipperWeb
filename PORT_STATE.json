@@ -6,6 +6,6 @@
     "  python3 Skills/port-from-byteripper/scripts/port_report.py --set-base <sha>"
   ],
   "sourceRepo": "https://github.com/maxshevelev/ByteRipper",
-  "baseCommit": "fda7cf0b642e1dc12e660c512e9b92192e248a3a",
-  "baselineNote": "Statistics: how Clear ME and Unlock FD end is counted (2026-12-31)"
+  "baseCommit": "ec2d3da741fb748ce83d0d5f0f552d4d1d4c0003",
+  "baselineNote": "Code panel: the list by address holds functions only (2026-12-31)"
 }

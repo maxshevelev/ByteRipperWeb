@@ -879,9 +879,7 @@ describe("the New marks of the module's other code", () => {
       view.state.nodes.groups
     );
     view.markNodeChanges(before);
-    for (const kind of ["type", "peripheral", "variable"] as const) {
-      if (!view.state.isKindExpanded(kind)) view.state.toggleKindExpanded(kind);
-    }
+    view.state.showOrder("groups");
     view.selectNode(0);
     view.selectNode(2);
     expect(view.chosenRows).toEqual([view.state.rowOfNode(2)]);

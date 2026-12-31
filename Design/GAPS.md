@@ -224,6 +224,7 @@ Gaps closed since this file was started, newest first.
 
 | Gap | Closed |
 |---|---|
+| G181 — **The code panel's list by address holds functions only** (upstream's `ec2d3da7`), with a search too. Types, peripherals, variables, constants and Shared Libraries stand in the list by groups. | 2026-12-31 |
 | G180 — **How Clear ME and Unlock FD end, in the usage statistics** (upstream's `fda7cf0b`). `tool_action` of ME Analyzer: `clean_result` and `unlock_result` (done, cancelled, refused, failed) and `clean_choose_file` (intel, oem); the help's list of what is sent names the results. | 2026-12-31 |
 | G177 — **More agent programs in the settings** (upstream's `f1dd28c4`). Settings ▸ Agent hands out the configuration of Codex, DeepSeek Harness, Antigravity, OpenCode and VS Code (GitHub Copilot) too, with the relay script and its variable as for the others and Windows' own paths; Settings ▸ Code Analysis ▸ Review agents has a menu of the programs whose agents read MCP resources, and the one text to type or send. Gemini CLI waits (G178). | 2026-12-31 |
 | G176 — **The settings an ENE KB9542 keeps in its own flash** (upstream's `50e6b4af`). For the project `FDQ51` (Dell Alienware m17 R3) the UEFI tree cuts a chip read's run-time data into the settings records and the host data block, and the details and the Code panel's Data tab say what the record in force holds (`src/firmware/ecRuntimeData/eneSettings.ts`). The host data block holds the computer's identifiers and is named, never decoded. Tried on made reads, not on a real one. | 2026-12-30 |

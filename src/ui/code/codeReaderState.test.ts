@@ -336,8 +336,8 @@ describe("the code reader's state", () => {
   });
 
   // TOOL_CONTRACTS §16.1 L4: a shared type with no library named is in Shared Libraries itself,
-  // above the named libraries and under none of them, and never among the module's own types — in
-  // any order; choosing it opens Shared Libraries.
+  // above the named libraries and under none of them, and never among the module's own types;
+  // choosing it opens Shared Libraries.
   // @upstream Packages/CodeView/Tests/CodeViewTests/CodeReaderStateTests.swift#CodeReaderStateTests.testASharedTypeWithNoLibraryIsAboveTheLibraries
   it("sets a shared type with no library named above the libraries", async () => {
     const artifact = await throughARegistry(`
@@ -373,20 +373,7 @@ describe("the code reader's state", () => {
     expect(s.groupCount(2), "Shared Libraries counts it").toBe(3);
 
     s.showOrder("address");
-    expect(s.functionRows.slice(0, 5), "by address it heads Shared Libraries").toEqual([
-      FunctionRow.nodeKind("type"),
-      FunctionRow.group("library"),
-      FunctionRow.node(1),
-      FunctionRow.section("amd"),
-      FunctionRow.node(2),
-    ]);
-    s.toggleKindExpanded("type");
-    expect(s.functionRows.slice(0, 3), "and the module's types do not hold it").toEqual([
-      FunctionRow.nodeKind("type"),
-      FunctionRow.node(0),
-      FunctionRow.group("library"),
-    ]);
-    expect(s.functionRows.filter((row) => row.kind === "node" && row.index === 1).length).toBe(1);
+    expect(s.functionRows, "by address no type is listed").toEqual([fn(0, 0), fn(1, 0)]);
 
     s.showOrder("groups");
     s.toggleGroupExpanded("library");
@@ -496,16 +483,10 @@ describe("the code reader's state", () => {
     ]);
 
     s.showOrder("address");
-    // By address the library types follow the module's own, without the functions.
-    expect(s.functionRows.slice(0, 4)).toEqual([
-      FunctionRow.nodeKind("type"),
-      FunctionRow.group("library"),
-      FunctionRow.section(LibrarySection.amd),
-      FunctionRow.node(1),
-    ]);
-    // The function stays in its place.
-    expect(s.functionRows.some((row) => FunctionRow.equals(row, fn(0, 0)))).toBe(true);
+    // By address the functions alone, a library's in its place.
+    expect(s.functionRows).toEqual([fn(0, 0), fn(1, 0)]);
 
+    s.showOrder("groups");
     s.toggleSectionExpanded(LibrarySection.amd);
     expect(s.functionRows.some((row) => FunctionRow.equals(row, FunctionRow.node(1)))).toBe(false);
     // Choosing a library type opens its library.

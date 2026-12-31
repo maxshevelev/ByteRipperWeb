@@ -346,7 +346,7 @@ describe("the code index", () => {
     view.indexNowForTests();
     const nodes = view.state.nodes;
     const variables = nodes.nodes.findIndex((node) => node.kind === "variable");
-    view.state.toggleKindExpanded("variable");
+    view.state.showOrder("groups");
     view.selectFunction(0);
     view.chooseRow(view.state.rowOfNode(variables) ?? -1);
     expect(view.state.node).toBe(variables);
@@ -384,7 +384,7 @@ describe("the code index", () => {
     view.indexNowForTests();
     const nodes = view.state.nodes;
     const variables = nodes.nodes.findIndex((node) => node.kind === "variable");
-    view.state.toggleKindExpanded("variable");
+    view.state.showOrder("groups");
     view.selectFunction(1);
     view.chooseRow(view.state.rowOfFunction(0) ?? -1);
     view.chooseRow(view.state.rowOfNode(variables) ?? -1);
@@ -730,6 +730,7 @@ describe("Show Usages", () => {
     const view = pane(artifact);
     view.onAnnotate = () => undefined;
     view.indexNowForTests(CodeNodes.make(nodes, new Set(), []));
+    view.state.showOrder("groups");
     for (const kind of ["type", "peripheral", "variable", "constant"] as const) {
       if (!view.state.isKindExpanded(kind)) view.state.toggleKindExpanded(kind);
     }
@@ -774,7 +775,7 @@ describe("Show Usages", () => {
   });
 });
 
-/** The Code tab's other code ahead of the functions. */
+/** The Code tab's other code. */
 
 function nodesArtifact(body = "x = GPIO_GPDRB.ACIN;"): CodeArtifact {
   return CodeArtifact.fromData(
@@ -798,36 +799,38 @@ function nodesPane(artifact = nodesArtifact()): CodePaneController {
     CodeModel.withModuleBytes(artifact, new Uint8Array(0x1000))
   );
   view.indexNowForTests();
-  view.state.toggleKindExpanded("type");
-  view.state.toggleKindExpanded("variable");
   return view;
 }
 
 describe("the module's other code", () => {
-  // @upstream Packages/CodeView/Tests/CodeViewTests/CodeNodesNavigatorTests.swift#CodeNodesNavigatorTests.testTheKindsHeadTheListClosedAndOpenOnAClickOrASearch
-  it("heads the list with the kinds, closed, opened by a click or a search", () => {
+  // @upstream Packages/CodeView/Tests/CodeViewTests/CodeNodesNavigatorTests.swift#CodeNodesNavigatorTests.testByAddressOnlyFunctionsAreListedAndByGroupsThePeripheralsHeadTheList
+  it("lists functions alone by address; by groups the peripherals head the list, closed", () => {
     const artifact = nodesArtifact();
     const state = new CodeReaderState(
       CodeModel.withModuleBytes(artifact, undefined),
       CodeNodes.withModuleBytes(artifact, undefined)
     );
-    expect(state.functionRows.slice(0, 3)).toEqual([
-      { kind: "nodeKind", nodeKind: "type" },
-      { kind: "nodeKind", nodeKind: "peripheral" },
-      { kind: "nodeKind", nodeKind: "variable" },
-    ]);
-    expect(state.rowOfFunction(0)).toBe(3);
+    const node = (index: number) => ({ kind: "node", index });
+    const only = { kind: "function", index: 0, level: 0 };
+    expect(state.functionOrder).toBe("address");
+    expect(state.functionRows).toEqual([only]);
+    state.search("gpower");
+    expect(state.functionRows, "a variable is not a function").toEqual([]);
+    state.search("");
+
+    state.showOrder("groups");
+    const peripherals = { kind: "nodeKind", nodeKind: "peripheral" };
+    expect(state.functionRows).toEqual([peripherals, node(0), node(2), only]);
     expect(state.groupCount(0)).toBe(1);
     state.toggleKindExpanded("peripheral");
-    expect(state.functionRow(2)).toEqual({ kind: "node", index: 1 });
+    expect(state.functionRow(1)).toEqual(node(1));
     expect(state.nodes.nodes[1]?.name).toBe("GPIO");
     expect(state.rowOfFunction(0)).toBe(4);
     state.toggleKindExpanded("peripheral");
+    state.search("gpio");
+    expect(state.functionRows, "a search opens the peripherals").toContainEqual(node(1));
     state.search("gpower");
-    expect(state.functionRows).toEqual([
-      { kind: "nodeKind", nodeKind: "variable" },
-      { kind: "node", index: 2 },
-    ]);
+    expect(state.functionRows, "a search finds a variable in its group").toEqual([node(2)]);
     state.search("");
     state.selectNode(2);
     expect(state.node).toBe(2);
@@ -856,6 +859,7 @@ describe("the module's other code", () => {
   // @upstream Packages/CodeView/Tests/CodeViewTests/CodeNodesNavigatorTests.swift#CodeNodesNavigatorTests.testANodeKeepsItsRowAndBackAndTheCallTreeReturnToTheFunction
   it("keeps the node's row chosen; Back and the call tree give the function's C back", () => {
     const view = nodesPane();
+    view.state.showOrder("groups");
     const row = view.state.rowOfNode(0) ?? -1;
     view.chooseRow(row);
     expect(view.state.node).toBe(0);
@@ -1083,6 +1087,7 @@ describe("a definition from the code index", () => {
       kind: "function",
       address: new CodeAddress(0x220n),
     });
+    view.state.showOrder("groups");
     const kind = nodes[table]?.kind;
     if (kind !== undefined && !view.state.isKindExpanded(kind)) view.state.toggleKindExpanded(kind);
     const row = Array.from({ length: view.state.rowCount }, (_, at) => at).find((at) => {

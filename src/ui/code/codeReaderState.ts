@@ -547,37 +547,29 @@ export class CodeReaderState {
   }
 
   /**
-   * The module's other code ahead of the functions, in the orders by address and by calls: a
-   * heading per kind that has nodes the search finds, and its nodes by name while it is open. A
-   * search opens every kind it finds in. By groups only the peripherals; the rest are the groups'
-   * and Other's.
+   * The peripherals ahead of the groups: the chip's, never a subsystem's, so no group holds them.
+   * The other nodes are the groups' and Other's, and a library's type is listed with its functions.
+   * A search opens the heading it finds in. By address and by calls the list is the functions
+   * alone, with or without a search.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodeReaderState.swift#CodeReaderState.layOutNodes
    */
   private layOutNodes(needle: string): void {
-    // The call tree lists functions only: no node and no library type, with or without a search.
-    if (this.functionOrder === "calls") return;
+    if (this.functionOrder !== "groups") return;
     const rows: FunctionRow[] = [];
-    // By groups only the peripherals head the list: the chip's, never a subsystem's, so no group
-    // holds them.
-    const kinds: readonly CodeNodeKind[] =
-      this.functionOrder === "groups" ? ["peripheral"] : nodeKinds;
-    for (const kind of kinds) {
-      const members = CodeNodes.nodesOf(this.nodes, kind).filter(
-        (index) =>
-          !this.isSharedLibraryNode(index) &&
-          (this.functionOrder !== "groups" || this.nodes.nodes[index]?.group === undefined) &&
-          this.nodeMatches(index, needle)
-      );
-      if (members.length === 0) continue;
-      this.kindCounts.set(kind, members.length);
-      rows.push(FunctionRow.nodeKind(kind));
-      if (needle === "" && this.collapsedKinds.has(kind)) continue;
-      rows.push(...members.map(FunctionRow.node));
+    const members = CodeNodes.nodesOf(this.nodes, "peripheral").filter(
+      (index) =>
+        !this.isSharedLibraryNode(index) &&
+        this.nodes.nodes[index]?.group === undefined &&
+        this.nodeMatches(index, needle)
+    );
+    if (members.length > 0) {
+      this.kindCounts.set("peripheral", members.length);
+      rows.push(FunctionRow.nodeKind("peripheral"));
+      if (needle !== "" || !this.collapsedKinds.has("peripheral")) {
+        rows.push(...members.map(FunctionRow.node));
+      }
     }
-    // By address the library types follow the module's own; by groups they are with the library
-    // functions.
-    if (this.functionOrder !== "groups") rows.push(...this.libraryRows([], needle));
     if (rows.length === 0) return;
     const shift = rows.length;
     this.functionRows = [...rows, ...this.functionRows];
@@ -757,7 +749,7 @@ export class CodeReaderState {
   /**
    * Shared Libraries: each library the module uses, its types first, then its functions
    * (TOOL_CONTRACTS §16.1 L4); a library with none the search finds is not shown. The other
-   * orders list the functions where they stand in the code, and only the types here.
+   * orders list the functions where they stand in the code, and no type.
    *
    * @upstream Packages/CodeView/Sources/CodeView/CodeReaderState.swift#CodeReaderState.libraryRows
    */
