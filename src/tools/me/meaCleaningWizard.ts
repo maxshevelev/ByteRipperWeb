@@ -267,6 +267,15 @@ export class MEACleaningWizard {
   }
 
   /**
+   * The page says why the region cannot be cleaned, and offers nothing.
+   *
+   * @upstream Modules/MEATool/Sources/MEATool/MEACleaningWizard.swift#MEACleaningWizard.isRefused
+   */
+  get isRefused(): boolean {
+    return this.screen.action === undefined;
+  }
+
+  /**
    * What is written when it is pressed.
    *
    * @upstream Modules/MEATool/Sources/MEATool/MEACleaningWizard.swift#MEACleaningWizard.plan

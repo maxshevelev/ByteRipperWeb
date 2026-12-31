@@ -70,7 +70,10 @@ describe("the wizard of Clear ME", () => {
     const working = new MEACleaningWizard(12, undefined).show("checking");
     expect(working.screen.isReady).toBe(false);
     expect(working.plan).toBeUndefined();
+    // Closed while it is worked out: the user's doing.
+    expect(working.isRefused).toBe(false);
     const wizard = working.finish(plan(), own);
+    expect(wizard.isRefused).toBe(false);
     expect(wizard.isLast).toBe(true);
     expect(wizard.screen.trail).toEqual([]);
     expect(wizard.screen.isReady).toBe(true);
@@ -83,6 +86,7 @@ describe("the wizard of Clear ME", () => {
   it("has no button but Close for a refusal", () => {
     const wizard = wizardOf({ refusal: { kind: "damagedEFS" } });
     expect(wizard.screen.action).toBeUndefined();
+    expect(wizard.isRefused).toBe(true);
     expect(wizard.plan).toBeUndefined();
     expect(wizard.screen.title).toBe("The ME region was not changed");
   });

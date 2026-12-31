@@ -164,6 +164,21 @@ const TABS: readonly Tab[] = ["summary", "configuration", "tree"];
 const ME_TOOL_ID = "dev.maxik.tool.me-analyzer";
 
 /**
+ * How a Clear ME or an Unlock FD begun by the reader ended, for the usage statistics (upstream's
+ * `Design/ANALYTICS.md`): `refused` when the dialog said why it cannot be done, `failed` when it was
+ * agreed to and not written.
+ *
+ * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolModule.swift#MEAToolSession.EditResult
+ * @upstream Modules/MEATool/Sources/MEAToolUI/MEAToolModule.swift#MEAToolSession.record
+ */
+function recordEditResult(
+  action: "clean_result" | "unlock_result",
+  result: "done" | "cancelled" | "refused" | "failed"
+): void {
+  analytics.recordTool(ME_TOOL_ID, action, result);
+}
+
+/**
  * A view chosen with the segmented control, counted in the usage statistics by upstream's names
  * for the three: Full Info is `full_info`.
  *
@@ -1014,6 +1029,7 @@ function MeToolView({ context }: { readonly context: ToolContext }) {
     const isIntel = wizard.current.page === "intel";
     const intelSource = isIntel ? undefined : wizard.current.intelFile?.source;
     const chosen = { name: file.name, isIntel };
+    analytics.recordTool(ME_TOOL_ID, "clean_choose_file", isIntel ? "intel" : "oem");
     updateWizard((now) => now.chooseFile(chosen));
     const given = {
       file: { bytes: file.bytes, isIntel },
@@ -1095,11 +1111,17 @@ function MeToolView({ context }: { readonly context: ToolContext }) {
     const unlocks = cleaning?.change === "unlock";
     const plan = !agreed ? undefined : unlocks ? cleaning.plan : cleaning?.wizard.plan;
     const outcome = unlocks ? cleaning.unlocks : undefined;
+    const isRefused = unlocks ? cleaning.dialog?.kind === "refused" : cleaning?.wizard.isRefused;
+    const result = unlocks ? "unlock_result" : "clean_result";
     cleaningJob.current += 1;
     wizard.current = undefined;
     setCleaning(undefined);
-    if (plan === undefined) return;
+    if (plan === undefined) {
+      recordEditResult(result, isRefused ? "refused" : "cancelled");
+      return;
+    }
     const problem = await (unlocks ? applyPaneDescriptorUnlock : applyPaneMeCleaning)(pane, plan);
+    recordEditResult(result, problem === undefined ? "done" : "failed");
     if (problem !== undefined) {
       const refusal = unlocks
         ? L("The flash descriptor was not changed")

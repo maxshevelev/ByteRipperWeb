@@ -6,6 +6,6 @@
     "  python3 Skills/port-from-byteripper/scripts/port_report.py --set-base <sha>"
   ],
   "sourceRepo": "https://github.com/maxshevelev/ByteRipper",
-  "baseCommit": "f1dd28c423478068fbbe24ccc088f867da24d78c",
-  "baselineNote": "The settings show how to connect and start a review in other agent programs (2026-12-31)"
+  "baseCommit": "fda7cf0b642e1dc12e660c512e9b92192e248a3a",
+  "baselineNote": "Statistics: how Clear ME and Unlock FD end is counted (2026-12-31)"
 }

@@ -11,6 +11,7 @@ The statistics are on [[edition:from the first visit||after installation]]. **Se
 - The menu commands given, and whether from the menu, by their key or with a toolbar button. A command repeated within two seconds, such as **[[key:findNext]]** through the matches, counts once.
 - That a file was opened, its size class (up to 1, 4, 8, 16 or 32 MB, or larger), and whether two files are being compared.
 - Which tool is chosen, and which of its controls are used: its searches, buttons, filters, views and pop-up information. Never what was searched for, nor which node, entry or setting.
+- How **Clear ME** and **Unlock FD** ended: completed, cancelled, refused or failed. Never why, nor what is in the file.
 - That a search was started, and its kind: bytes or Smart Search; whether a byte pattern has wildcards; what Smart Search took the text for and in which encoding it found it. Steps through the matches and the use of the results table.
 - Which pages and glossary entries of the help are opened, and how: a ? button, the Help menu, a glossary popover, the contents, the help search, a link, or Back and Forward.
 - How annotations are used: added, moved, deleted, their place shown, the Annotations [[edition:panel||window]] opened; and how many there are[[edition:||, made by hand and by an agent]].
