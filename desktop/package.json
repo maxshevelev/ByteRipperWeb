@@ -36,6 +36,7 @@
       "windows.cjs",
       "ownState.cjs",
       "tabs.cjs",
+      "appearance.cjs",
       "appMenu.cjs",
       "tabstrip.html",
       "title-icon.png",

@@ -32,6 +32,7 @@ const updates = require("./update.cjs");
 const appWindows = require("./windows.cjs");
 const projects = require("./projects.cjs");
 const { makeFrames } = require("./tabs.cjs");
+const { SCHEMES, ground, palette, schemeStore } = require("./appearance.cjs");
 const { checkedShape, checkedState, firstShape, menuTemplate } = require("./appMenu.cjs");
 const hostDisk = require("./hostDisk.cjs");
 const { pathsOfCommandLine, handedFilesBatch } = require("./handedFiles.cjs");
@@ -166,6 +167,9 @@ const tabBarStore = (() => {
     },
   };
 })();
+
+/** The app's theme as last chosen, beside the zoom: every page's first paint is in it. */
+const schemeKept = schemeStore(() => path.join(app.getPath("userData"), "appearance.json"));
 
 /** The zoom the last run ended with, or 100 % when there is none to trust. */
 function savedZoom() {
@@ -550,7 +554,7 @@ function windowOptions(bounds) {
   return {
     ...(bounds ?? { width: 1400, height: launchHeight(900) }),
     title: "ByteRipper",
-    backgroundColor: "#ffffff",
+    backgroundColor: ground(nativeTheme.shouldUseDarkColors),
   };
 }
 
@@ -571,10 +575,12 @@ function frameOptions(bounds) {
     ...(process.platform === "darwin"
       ? { trafficLightPosition: { x: 12, y: 10 } }
       : {
-          // The system's theme until the strip says the app's (`strip:overlay`).
-          titleBarOverlay: nativeTheme.shouldUseDarkColors
-            ? { color: "#131316", symbolColor: "#ececee", height: TITLE_HEIGHT }
-            : { color: "#e2e2e4", symbolColor: "#1b1b1f", height: TITLE_HEIGHT },
+          // The theme in force, until the strip says its own colours (`strip:overlay`).
+          titleBarOverlay: {
+            color: palette(nativeTheme.shouldUseDarkColors).strip,
+            symbolColor: palette(nativeTheme.shouldUseDarkColors).text,
+            height: TITLE_HEIGHT,
+          },
         }),
   };
 }
@@ -643,6 +649,9 @@ function preparePage(contents, window, launch) {
   void contents.loadURL(`${SCHEME}://${HOST}${BASE}index.html`);
 }
 
+/** The windows `createWindow` made, whose ground follows the theme as the frames' does. */
+const ownWindows = new Set();
+
 /** One of the app's own windows — the help, the annotations, the agent, the CPUID lookup. */
 function createWindow(bounds, launch, shown = true) {
   const window = new BrowserWindow({
@@ -650,6 +659,8 @@ function createWindow(bounds, launch, shown = true) {
     show: shown,
     webPreferences: PAGE_PREFERENCES,
   });
+  ownWindows.add(window);
+  window.once("closed", () => ownWindows.delete(window));
   preparePage(window.webContents, () => window, launch);
   return window;
 }
@@ -664,7 +675,7 @@ function createWindow(bounds, launch, shown = true) {
 function createPage(bounds, launch, shown = true, beside = undefined, behind = false) {
   const view = new WebContentsView({ webPreferences: PAGE_PREFERENCES });
   // The theme's ground until the page paints its own, so a new tab does not flash white in a dark one.
-  view.setBackgroundColor(nativeTheme.shouldUseDarkColors ? "#1b1b1f" : "#ffffff");
+  view.setBackgroundColor(ground(nativeTheme.shouldUseDarkColors));
   const frame =
     beside !== undefined && !beside.isDestroyed() ? beside.frame : frames.newFrame(bounds, shown);
   const child = launch?.handover !== undefined && beside?.frame === frame;
@@ -682,7 +693,18 @@ app.whenReady().then(() => {
   loadMenuShape();
   stripWords = STRIP_WORDS[app.getLocale().slice(0, 2)] ?? STRIP_WORDS.en;
   if (!primary) return;
+  // Before any window: until a page has read the setting, each paints itself in the theme it is
+  // told the system has, which is this.
+  nativeTheme.themeSource = schemeKept.read();
+  nativeTheme.on("updated", () => {
+    frames.themeChanged();
+    for (const window of ownWindows) {
+      if (!window.isDestroyed()) window.setBackgroundColor(ground(nativeTheme.shouldUseDarkColors));
+    }
+  });
   frames = makeFrames({
+    isDark: () => nativeTheme.shouldUseDarkColors,
+    palette,
     BrowserWindow,
     WebContentsView,
     ipcMain,
@@ -769,7 +791,7 @@ app.whenReady().then(() => {
         ipcMain,
         url: `${SCHEME}://${HOST}${BASE}index.html?part=restore`,
         preload: path.join(__dirname, "restore-preload.cjs"),
-        background: nativeTheme.shouldUseDarkColors ? "#1b1b1f" : "#ffffff",
+        background: ground(nativeTheme.shouldUseDarkColors),
         onQuit: () => void windows.quit(),
         onFail,
       }),
@@ -887,13 +909,15 @@ app.whenReady().then(() => {
   // The theme's colours for the tab strip, from the tab's page (Design/DESKTOP_TABS.md).
   ipcMain.on("tabs:colors", (event, colors) => {
     const page = fromApp(event) ? frames.pageOf(event.sender) : undefined;
-    if (page !== undefined) frames.setColors(page, colors);
     // The app's theme for what the system draws for it — a tab's menu, the window's buttons — which
     // otherwise follows the system's whatever the app is set to: one theme for the whole app.
+    // Before the colours, which are taken for the theme in force.
     const scheme = colors?.scheme;
-    if (scheme === "light" || scheme === "dark" || scheme === "system") {
+    if (SCHEMES.includes(scheme)) {
+      schemeKept.keep(scheme);
       if (nativeTheme.themeSource !== scheme) nativeTheme.themeSource = scheme;
     }
+    if (page !== undefined) frames.setColors(page, colors);
   });
 
   // The words of the strip and of a tab's menu, in the language the app is set to.

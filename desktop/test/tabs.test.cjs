@@ -137,6 +137,9 @@ function fakeElectron() {
     setBounds(bounds) {
       this.bounds = bounds;
     }
+    setBackgroundColor(color) {
+      this.ground = color;
+    }
   }
   class BrowserWindow extends EventEmitter {
     constructor(options) {
@@ -189,6 +192,9 @@ function fakeElectron() {
       this.menu = menu;
     }
     setIgnoreMouseEvents() {}
+    setBackgroundColor(color) {
+      this.ground = color;
+    }
     setBounds(bounds) {
       this.bounds = bounds;
     }
@@ -675,6 +681,91 @@ test("the strip takes a page's theme colours only as plain CSS colours, all of t
   assert.equal(stripColors({ ...theme, text: "red; background: url(x)" }), undefined);
   assert.equal(stripColors({ strip: "#000" }), undefined);
   assert.equal(stripColors(null), undefined);
+});
+
+const LIGHT = {
+  strip: "#e0e0e3",
+  tab: "#fefefe",
+  tabHover: "#fefefe",
+  surface: "#ffffff",
+  border: "#d6d6da",
+  text: "#1b1b1f",
+  muted: "#6a6a73",
+};
+const DARK = {
+  strip: "#0d0d10",
+  tab: "#323235",
+  tabHover: "#323235",
+  surface: "#1b1b1f",
+  border: "#37373e",
+  text: "#ececee",
+  muted: "#a0a0a8",
+};
+
+/** The colours `frame`'s strip was last told. */
+const stripTold = (frame) =>
+  frame.strip.webContents.sent.filter(([channel]) => channel === "strip:state").at(-1)[1].colors;
+
+// A page out of its window hears the system's theme change only once it is shown again.
+test("a tab left in the other theme comes forward in the one in force", () => {
+  let dark = false;
+  const { frames, page } = setUp({ isDark: () => dark });
+  const frame = frames.newFrame();
+  const files = page(frame);
+  frames.setColors(files, LIGHT);
+  const empty = page(frame);
+  frames.setColors(empty, { ...LIGHT, tab: LIGHT.surface, empty: true });
+  const front = page(frame);
+  frames.setColors(front, LIGHT);
+  dark = true;
+  frames.themeChanged();
+  // Only the page in front has heard.
+  frames.setColors(front, DARK);
+  files.show();
+  assert.equal(stripTold(frame).strip, DARK.strip);
+  assert.equal(stripTold(frame).tab, DARK.tabHover);
+  assert.equal(frame.window.ground, DARK.tabHover);
+  assert.equal(files.view.ground, DARK.surface);
+  empty.show();
+  assert.equal(stripTold(frame).tab, DARK.surface);
+  assert.equal(frame.window.ground, DARK.surface);
+});
+
+test("the theme changed, every window takes it at once, whichever of its pages have heard", () => {
+  let dark = false;
+  const { frames, page } = setUp({ isDark: () => dark });
+  const one = frames.newFrame();
+  const other = frames.newFrame();
+  const here = page(one);
+  const there = page(other);
+  frames.setColors(here, LIGHT);
+  frames.setColors(there, LIGHT);
+  dark = true;
+  // The first time the theme is seen, the first page to say it speaks for every window.
+  frames.setColors(here, DARK);
+  assert.equal(stripTold(other).strip, DARK.strip);
+  assert.equal(other.window.ground, DARK.tabHover);
+  // And back to one seen before: on the change itself, no page having said a word.
+  dark = false;
+  frames.themeChanged();
+  for (const frame of [one, other]) {
+    assert.equal(stripTold(frame).strip, LIGHT.strip);
+    assert.equal(frame.window.ground, LIGHT.tabHover);
+  }
+});
+
+test("a theme changed while no page could hear it is the window's all the same", () => {
+  let dark = false;
+  const { palette } = require("../appearance.cjs");
+  const { frames, page } = setUp({ isDark: () => dark, palette });
+  const frame = frames.newFrame();
+  const only = page(frame);
+  frames.setColors(only, LIGHT);
+  dark = true;
+  frames.themeChanged();
+  assert.equal(stripTold(frame).strip, palette(true).strip);
+  assert.equal(frame.window.ground, palette(true).tab);
+  assert.equal(only.view.ground, palette(true).surface);
 });
 
 test("the strip takes a raised panel's edges only as numbers, its right past its left", () => {

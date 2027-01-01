@@ -215,6 +215,13 @@ driven through what the phase changed.
   page hands its words over, `tabs:words`), and the system draws it — and the
   window's buttons — in the app's theme (`nativeTheme.themeSource` from the
   page's theme setting).
+- **One theme for the whole window.** The head, the toolbar, the strip and the tab's page are views
+  of their own, and must change theme together. The theme setting is the pages'; the shell keeps its
+  last word (`appearance.json`, `desktop/appearance.cjs`) and takes it before the first window, so
+  each view's first paint is already in it. A page out of its window hears the system's theme change
+  only once it is shown again, so colours it said in the other theme are passed over for those of the
+  theme in force (`colorsOf`, `tabs.cjs`), and the ground under the window and every tab follows.
+  A theme changed while every window was covered is heard by no page: the shell has both palettes.
 - **The Annotations as a tab** (the owner's decision, 2026-12-09), as upstream's
   `NotesWindowController` is: one for the app, opened in the window of the tab it was asked
   from or raised where it is, closed as a tab; its picture before its name on the

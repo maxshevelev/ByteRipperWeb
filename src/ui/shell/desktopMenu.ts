@@ -709,8 +709,13 @@ export interface TabStripColors {
   readonly menuBorder: string;
   readonly selection: string;
   readonly faint: string;
-  /** The theme the app is set to: `light`, `dark`, or `system` for the system's. */
-  readonly scheme: string;
+  /** Whether the tab is an empty one, whose tab is the page's surface. */
+  readonly empty: boolean;
+  /**
+   * The theme the app is set to — `light`, `dark`, or `system` for the system's — when this page
+   * says it: at its start and as its setting changes, never for a change of colours alone.
+   */
+  readonly scheme?: string;
 }
 
 /**
@@ -722,7 +727,12 @@ export interface TabStripColors {
 export function publishTabColors(): void {
   const bridge = desktopBridge();
   if (bridge?.setTabColors === undefined) return;
+  // The shell takes a scheme for the app's choice and turns every window to it, which each page hears
+  // as the system's change while it may still be reading the setting: one that answered with the
+  // scheme it had would turn the app back, and the windows would go to and fro until all had read.
+  let saidScheme: string | undefined;
   const send = () => {
+    const scheme = document.documentElement.dataset.theme ?? "system";
     const style = getComputedStyle(document.documentElement);
     const read = (name: string) => resolvedColor(style.getPropertyValue(name).trim());
     bridge.setTabColors?.({
@@ -742,9 +752,11 @@ export function publishTabColors(): void {
       menuBorder: read("--border-strong"),
       selection: read("--selection"),
       faint: read("--text-faint"),
+      empty: document.documentElement.hasAttribute("data-empty-tab"),
       // The theme the app is set to, for what the system draws: a tab's menu, the window buttons.
-      scheme: document.documentElement.dataset.theme ?? "system",
+      ...(scheme === saidScheme ? {} : { scheme }),
     });
+    saidScheme = scheme;
   };
   send();
   new MutationObserver(send).observe(document.documentElement, {

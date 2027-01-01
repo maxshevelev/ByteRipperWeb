@@ -81,7 +81,16 @@ function stripColors(given) {
     const value = given[name];
     if (typeof value === "string" && COLOR.test(value.trim())) colors[name] = value.trim();
   }
+  if (given.empty === true) colors.empty = true;
   return colors;
+}
+
+/** Whether `colors` are a dark theme's, by the strip's — the page says it as `#rrggbb`. */
+function isDarkTheme(colors) {
+  const hex = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(colors.strip);
+  if (hex === null) return false;
+  const [red, green, blue] = hex.slice(1).map((part) => Number.parseInt(part, 16));
+  return (red * 299 + green * 587 + blue * 114) / 1000 < 128;
 }
 
 /**
@@ -164,6 +173,8 @@ function tabStep(input) {
  *   system's window buttons over its right end
  * @param deps.titleHeight the height of that title row, so a frame is laid out right before its
  *   strip has said how tall it is
+ * @param deps.isDark whether the app is in the dark theme now
+ * @param deps.palette the colours of the dark theme or the light one, until a page has said them
  */
 /**
  * The app's choice of whether a window of one tab shows its strip, held for the life of the
@@ -193,6 +204,8 @@ function makeFrames({
   titled = false,
   titleHeight = 0,
   tabBar = memoryTabBar(),
+  isDark = undefined,
+  palette = undefined,
 }) {
   /** Every frame, and each page by its contents. */
   const frames = new Set();
@@ -220,20 +233,50 @@ function makeFrames({
   /** Hears that the tabs of `frame` changed in number, or its strip was shown or hidden. */
   let tabsChanged = () => undefined;
 
+  /** The colours a page last said in each theme, by whether it is dark, and the last said at all. */
+  const said = new Map();
+  let lastSaid;
+
+  /** The colours of the theme in force, as a page last said them, or else the shell's own. */
+  function themeColors() {
+    if (isDark === undefined) return lastSaid;
+    const dark = isDark();
+    return said.get(dark) ?? palette?.(dark) ?? lastSaid;
+  }
+
   /**
    * The colours `frame`'s strip is drawn in: its selected tab's, once its page has said them. A tab
-   * just made, which is empty, takes the theme the frame last had with its tab the page's surface —
-   * the empty tab's — so it is not drawn in a tab with files' colour first.
+   * just made, which is empty, takes the theme's with its tab the page's surface — the empty tab's —
+   * so it is not drawn in a tab with files' colour first.
+   *
+   * A page out of its window hears the system's theme change only once it is shown again. Colours it
+   * said in the other theme are passed over for the theme's own, its tab as it has it, so the window
+   * is not drawn in the old theme until the page catches up.
    */
   function colorsOf(frame) {
-    const page = frame.selected;
-    if (page?.colors !== undefined) {
-      frame.lastColors = page.colors;
-      return page.colors;
+    return colorsFor(frame.selected);
+  }
+
+  /** The colours of `page`'s tab in the theme in force; of an empty tab's where there is none. */
+  function colorsFor(page) {
+    const own = page?.colors;
+    const theme = themeColors();
+    if (theme === undefined) return own;
+    if (own !== undefined && isDarkTheme(own) === isDarkTheme(theme)) return own;
+    const empty = own === undefined || own.empty === true;
+    return { ...theme, tab: (empty ? theme.surface : theme.tabHover) ?? theme.tab };
+  }
+
+  /** What `frame`'s window and its tabs show where nothing is drawn yet, in the theme in force. */
+  function paintGround(frame) {
+    if (frame.window.isDestroyed()) return;
+    const colors = colorsOf(frame);
+    if (colors === undefined) return;
+    frame.window.setBackgroundColor?.(colors.tab);
+    if (colors.surface === undefined) return;
+    for (const page of frame.tabs) {
+      if (!page.destroyed) page.view.setBackgroundColor?.(colors.surface);
     }
-    const last = frame.lastColors ?? [...frames].find((one) => one.lastColors)?.lastColors;
-    if (last === undefined) return undefined;
-    return { ...last, tab: last.surface ?? last.tab };
   }
 
   /** The frame's tabs as its strip shows them. */
@@ -371,6 +414,9 @@ function makeFrames({
         frame.window.contentView.removeChildView(was.view);
       }
       frame.selected = page;
+      // Before its view is in the window: the ground under it is the theme's now, not the one the
+      // tab was left in.
+      paintGround(frame);
       // Under the strip, which lies over it whole while a tab is dragged (`strip:lift`); over
       // the page kept behind, which stays at the bottom. That one is in the window already.
       if (frame.behind === page) frame.behind = undefined;
@@ -1274,7 +1320,7 @@ function makeFrames({
 
   /** The picture drawn as the strip draws the tab: its title on the theme's tab colour. */
   function ghostPage(page, width, height, margin = 0) {
-    const colors = page?.colors ?? {};
+    const colors = colorsFor(page) ?? {};
     const tab = colors.tab ?? "#f6f6f7";
     const text = colors.text ?? "#1b1b1f";
     const border = colors.border ?? "#d6d6da";
@@ -1802,9 +1848,22 @@ function makeFrames({
       const colors = stripColors(given);
       if (colors === undefined || page.destroyed) return;
       page.colors = colors;
-      if (page.frame.selected === page) {
-        refresh(page.frame);
-        if (!page.frame.window.isDestroyed()) page.frame.window.setBackgroundColor(colors.tab);
+      const dark = isDarkTheme(colors);
+      const first = said.get(dark) === undefined;
+      said.set(dark, colors);
+      lastSaid = colors;
+      // The first word of a theme is every window's, whose own pages may not have heard of it yet.
+      for (const frame of first ? frames : [page.frame]) {
+        if (!first && frame.selected !== page) continue;
+        refresh(frame);
+        paintGround(frame);
+      }
+    },
+    /** The theme changed: every window in it at once, whichever of its pages have heard. */
+    themeChanged() {
+      for (const frame of frames) {
+        refresh(frame);
+        paintGround(frame);
       }
     },
     /**
