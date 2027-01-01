@@ -69,6 +69,7 @@ import {
   configurationRowDiffers,
   type MEAConfigurationBlock,
   type MEAConfigurationRow,
+  untriedConfigurationMajor,
 } from "@/tools/me/meaConfiguration";
 import {
   type UnlockSummary,
@@ -93,6 +94,7 @@ import {
   configurationMFSDetail,
   configurationOEMMissing,
   configurationParameter,
+  configurationUntried,
 } from "@/tools/meaConfigurationText";
 import { meaPartOpen } from "@/tools/meaParts";
 import {
@@ -1328,6 +1330,7 @@ function MeToolView({ context }: { readonly context: ToolContext }) {
               blocks={configurationBlocks}
               isOEMMissing={analysis.isOEMConfigurationMissing === true}
               isIntelForeign={analysis.isIntelConfigurationForeign === true}
+              untriedMajor={untriedConfigurationMajor(analysis)}
             />
           ) : pending.fileTable ? (
             // While the reading that names the files is still on, an empty tab is no answer yet.
@@ -1730,12 +1733,15 @@ export function ConfigurationView({
   blocks,
   isOEMMissing = false,
   isIntelForeign = false,
+  untriedMajor,
 }: {
   readonly blocks: readonly MEAConfigurationBlock[];
   /** The first column is Intel's defaults: the image holds no OEM settings. */
   readonly isOEMMissing?: boolean;
   /** Intel's defaults are another build's than the ME's code. */
   readonly isIntelForeign?: boolean;
+  /** The generation, where its map has not been checked on a dump. */
+  readonly untriedMajor?: number | undefined;
 }) {
   const [shownHelp, setShownHelp] = useState<
     { help: FieldHelp; anchor: HTMLElement } | undefined
@@ -1750,6 +1756,7 @@ export function ConfigurationView({
     : { name: configurationFITC(), detail: configurationFITCDetail() };
   const platform = { name: configurationMFS(), detail: configurationMFSDetail() };
   const notices = [
+    ...(untriedMajor !== undefined ? [configurationUntried(untriedMajor)] : []),
     ...(isIntelForeign ? [configurationIntelForeign()] : []),
     ...(isOEMMissing ? [configurationOEMMissing(fitc)] : []),
   ];

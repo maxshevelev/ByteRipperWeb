@@ -2790,6 +2790,7 @@
 "The region is already clean: it holds no data of a board." = "Die Region ist bereits im Werkszustand: Sie enthält keine Daten einer Platine.";
 "The MFS file system is damaged: the configuration files cannot be read whole. Use a clean ME region of the same version." = "Das MFS-Dateisystem ist beschädigt: Die Konfigurationsdateien sind nicht vollständig lesbar. Verwenden Sie eine saubere ME-Region derselben Version.";
 "Intel's default settings (intel.cfg) are from another version of the ME. The likely cause is a BIOS or ME update." = "Die Standardeinstellungen von Intel (intel.cfg) stammen aus einer anderen ME-Version. Wahrscheinliche Ursache ist ein BIOS- oder ME-Update.";
+"The layout of the CSME %1$@ settings is taken from Flash Image Tool and has not been checked against a dump. Values may be wrong." = "Die Anordnung der Einstellungen von CSME %1$@ stammt aus dem Flash Image Tool und wurde nicht anhand eines Dumps geprüft. Die Werte können falsch sein.";
 "The Intel column shows Intel's defaults." = "Die Spalte Intel zeigt die Standardwerte von Intel.";
 "Parameter" = "Parameter";
 "OEM settings" = "OEM-Einstellungen";

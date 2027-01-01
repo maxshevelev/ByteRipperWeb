@@ -1,4 +1,4 @@
-@source-sha b562d7fd9f7a769fe0185fb4311236ce6a0f763464f27f1b7e5dd8af3398a891
+@source-sha 0bc399777b8e19bd2dd4b178d578552b94558425baf4fd054b5d92329ec5bac4
 # ME Analyzer
 
 > Welche Intel-Management-Engine-Firmware das Image enthält und aus welchen Strukturen sie besteht.
@@ -23,7 +23,7 @@ Ein Image kann jede Datei in zwei Kopien enthalten, und die Registerkarte stellt
 
 Die Schaltfläche **?** neben einer Einstellung zeigt deren Beschreibung aus Flash Image Tool mit dem Bezeichner, unter dem die Einstellung dort geführt wird. Legt das Werkzeug eine Einstellung nur bei einem bestimmten Wert einer anderen an, nennt dasselbe Fenster diese Bedingung; **vermutet** dahinter bedeutet, dass der Wert der Bedingung selbst nicht im Image steht und der Zweig aus den Dateien erschlossen wurde, die das Image enthält. Eine Einstellung, die das Werkzeug in diesem Image außer Kraft setzt, erscheint abgeschwächt: Ihr Wert ist vorhanden, gilt aber nicht.
 
-Die Einstellungen werden für CSME 11 bis 16 und CSME 18 gelesen. Bei anderen Generationen und bei einem Image ohne Konfigurationsdatei zeigt die Registerkarte **Keine Konfiguration gelesen**.
+Die Einstellungen werden für CSME 11 bis 16 und 18 bis 21 gelesen. Bei anderen Generationen und bei einem Image ohne Konfigurationsdatei zeigt die Registerkarte **Keine Konfiguration gelesen**.
 
 ## Details
 

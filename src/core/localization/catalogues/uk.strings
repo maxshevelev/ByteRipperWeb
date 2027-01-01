@@ -2789,6 +2789,7 @@
 "The region is already clean: it holds no data of a board." = "Регіон уже в заводському стані: даних плати в ньому немає.";
 "The MFS file system is damaged: the configuration files cannot be read whole. Use a clean ME region of the same version." = "Файлову систему MFS пошкоджено: файли конфігурації не читаються повністю. Використайте чистий ME-регіон тієї самої версії.";
 "Intel's default settings (intel.cfg) are from another version of the ME. The likely cause is a BIOS or ME update." = "Типові налаштування Intel (intel.cfg) належать до іншої версії ME. Імовірна причина – оновлення BIOS або ME.";
+"The layout of the CSME %1$@ settings is taken from Flash Image Tool and has not been checked against a dump. Values may be wrong." = "Розташування налаштувань CSME %1$@ взято з Flash Image Tool і не перевірено на дампі. Значення можуть бути неправильними.";
 "The Intel column shows Intel's defaults." = "У колонці Intel показано типові значення Intel.";
 "Parameter" = "Параметр";
 "OEM settings" = "налаштування OEM";

@@ -182,6 +182,15 @@ export function platformFamilyOfStrapWords(words: number): MEPlatformFamily | un
 }
 
 /**
+ * The generations whose map no dump has confirmed: it is the tool's own, and nothing read
+ * through it has been seen yet. The Configuration tab says so; a dump that reads right takes
+ * the number out.
+ *
+ * @upstream Packages/MEFirmware/Sources/MEFirmware/Configuration/MEConfigurationMap.swift#MEConfigurationMap.untriedGenerations
+ */
+export const UNTRIED_GENERATIONS: ReadonlySet<number> = new Set([21]);
+
+/**
  * The map for a ME generation's major number, or nothing where none has been made for
  * it yet. `family` names the half of the generation the board is, where the dump says:
  * CSME 12, 13, 14 and 15 have a map for each, and CSME 11 and 16 one for both. Nothing
@@ -202,6 +211,9 @@ export function configurationMapForME(
     15: desktop ? "csme15Desktop" : "csme15",
     16: "csme16",
     18: "csme18",
+    19: "csme19",
+    20: "csme20",
+    21: "csme21",
   };
   const id = ids[major];
   const map = id === undefined ? undefined : meConfigurationMapById(id);

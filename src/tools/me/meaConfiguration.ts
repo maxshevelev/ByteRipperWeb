@@ -1,6 +1,7 @@
 import {
   configurationFileAt,
   configurationMapForME,
+  UNTRIED_GENERATIONS,
 } from "@/firmware/me/configuration/meConfigurationMap";
 import type { ConfigurationCondition } from "@/firmware/me/models/configurationFacts";
 import type { FirmwareAnalysis } from "@/firmware/me/models/firmwareAnalysis";
@@ -89,6 +90,18 @@ export interface MEAConfigurationBlock {
   readonly detail: string;
   /** @upstream Modules/MEATool/Sources/MEATool/MEAConfiguration.swift#MEAConfigurationBlock.rows */
   readonly rows: readonly MEAConfigurationRow[];
+}
+
+/**
+ * The image's generation, where its map has not been checked on a dump.
+ *
+ * @upstream Modules/MEATool/Sources/MEATool/MEAConfiguration.swift#MEAConfiguration.untriedMajor
+ */
+export function untriedConfigurationMajor(analysis: FirmwareAnalysis): number | undefined {
+  const major = analysis.version.major;
+  return UNTRIED_GENERATIONS.has(major) && (analysis.configuration?.length ?? 0) > 0
+    ? major
+    : undefined;
 }
 
 /**

@@ -76,6 +76,17 @@ export const configurationIntelForeign = (): string =>
   );
 
 /**
+ * What the tab says where the generation's map has not met a dump yet.
+ *
+ * @upstream Packages/MEPresentation/Sources/MEPresentation/MEAConfigurationText.swift#MEAText.configurationUntried
+ */
+export const configurationUntried = (major: number): string =>
+  L(
+    "The layout of the CSME %1$@ settings is taken from Flash Image Tool and has not been checked against a dump. Values may be wrong.",
+    `${major}`
+  );
+
+/**
  * What the MFS column shows for a file the engine keeps encrypted.
  *
  * @upstream Packages/MEPresentation/Sources/MEPresentation/MEAConfigurationText.swift#MEAText.configurationEncrypted

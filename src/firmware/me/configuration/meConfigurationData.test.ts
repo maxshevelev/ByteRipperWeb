@@ -55,6 +55,9 @@ describe("the configuration map file", () => {
       ["csme15Desktop", 35, 77],
       ["csme16", 40, 88],
       ["csme18", 32, 67],
+      ["csme19", 26, 62],
+      ["csme20", 31, 65],
+      ["csme21", 35, 68],
     ];
     for (const [id, files, settings] of counts) {
       const map = meConfigurationMapById(id);

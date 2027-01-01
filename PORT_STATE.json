@@ -6,6 +6,6 @@
     "  python3 Skills/port-from-byteripper/scripts/port_report.py --set-base <sha>"
   ],
   "sourceRepo": "https://github.com/maxshevelev/ByteRipper",
-  "baseCommit": "6f425c56ae48fa2c5c58389508a7619a3f936271",
-  "baselineNote": "Set 1.0.1 (2026-12-31)"
+  "baseCommit": "0512e9ac22024615d58d15fc4c6c35f893e44c8a",
+  "baselineNote": "Site: the card on dragging is named after what it shows (2027-01-01)"
 }

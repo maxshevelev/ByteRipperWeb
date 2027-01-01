@@ -149,7 +149,7 @@ export function decodeConfigurationMaps(file: MapFile): LoadedConfigurationMap[]
           for (let optionIndex = 0; optionIndex < optionCount; optionIndex += 1) {
             const optionAt = optionsAt + optionIndex * OPTION_RECORD_SIZE;
             const text = file.string(file.u32(optionAt + 4));
-            if (text !== undefined) options.set(file.u16(optionAt), text);
+            if (text !== undefined) options.set(file.u32(optionAt), text);
           }
         }
         settings.push({

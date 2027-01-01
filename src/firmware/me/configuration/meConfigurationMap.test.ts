@@ -12,6 +12,7 @@ import {
   type MEConfigurationMap,
   mapSetting,
   platformFamilyOfStrapWords,
+  UNTRIED_GENERATIONS,
 } from "@/firmware/me/configuration/meConfigurationMap";
 
 /**
@@ -52,6 +53,9 @@ const csme14 = () => required("csme14");
 const csme15 = () => required("csme15");
 const csme16 = () => required("csme16");
 const csme18 = () => required("csme18");
+const csme19 = () => required("csme19");
+const csme20 = () => required("csme20");
+const csme21 = () => required("csme21");
 
 describe("the ME configuration map", () => {
   // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/ConfigurationMapTests.swift#ConfigurationMapTests.testEachMappedGenerationReadsItsOwnMap
@@ -63,6 +67,9 @@ describe("the ME configuration map", () => {
     expect(configurationMapForME(15)?.name).toBe(csme15().name);
     expect(configurationMapForME(16)?.name).toBe(csme16().name);
     expect(configurationMapForME(18)?.name).toBe(csme18().name);
+    expect(configurationMapForME(19)?.name).toBe(csme19().name);
+    expect(configurationMapForME(20)?.name).toBe(csme20().name);
+    expect(configurationMapForME(21)?.name).toBe(csme21().name);
     // A generation nobody has mapped reads nothing rather than another generation's
     // offsets.
     expect(configurationMapForME(17)).toBeUndefined();
@@ -133,7 +140,7 @@ describe("the ME configuration map", () => {
   // regeneration must not lose it.
   // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/ConfigurationMapTests.swift#ConfigurationMapTests.testEveryMapCarriesTheBoardsLockRecord
   it("carries the board's lock record in every map", () => {
-    for (const major of [11, 12, 13, 14, 15, 16]) {
+    for (const major of [11, 12, 13, 14, 15, 16, 18, 19, 20, 21]) {
       const map = present(configurationMapForME(major), `${major}`);
       const lock = present(configurationFileAt(map, "/home/mca/manuf_lock"), `${major}`);
       expect(lock.alias).toBe("ManufLock");
@@ -191,6 +198,60 @@ describe("the ME configuration map", () => {
     const ports = present(configurationFileAt(map, "/home/pavp/hdcp_ports"));
     expect(ports.settings.map((setting) => setting.name)).toEqual(["Hdcp5kedisp1"]);
     expect(configurationFileAt(map, "/home/icc/hash")).toBeUndefined();
+  });
+
+  // 19 and 20 place what they share with 18 where 18 does; 21 moved two settings of
+  // `cfg_rules`, which is why no map stands in for another.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/ConfigurationMapTests.swift#ConfigurationMapTests.testTheLaterMapsAgainstTheEighteenOne
+  it("holds the later maps against the 18 one", () => {
+    const places = (map: MEConfigurationMap): Map<string, string> =>
+      new Map(
+        map.files.flatMap((file) =>
+          file.settings.map((one): [string, string] => [
+            `${file.path} ${one.name}`,
+            [one.offset, one.length, one.bits?.low ?? -1, one.bits?.high ?? -1].join(),
+          ])
+        )
+      );
+    const eighteen = places(csme18());
+    const moved = (map: MEConfigurationMap): string[] =>
+      [...places(map)]
+        .filter(([key, place]) => eighteen.has(key) && eighteen.get(key) !== place)
+        .map(([key]) => key)
+        .sort();
+    expect(moved(csme19())).toEqual([]);
+    expect(moved(csme20())).toEqual([]);
+    const rules = "/home/policy/cfgmgr/cfg_rules";
+    expect(moved(csme21())).toEqual([`${rules} MeClinkEnable`, `${rules} ProcEmulation`]);
+
+    // An option beyond 16 bits keeps its whole number.
+    const emulation = settingIn(csme21(), rules, (one) => one.name === "ProcEmulation");
+    expect(emulation.options?.get(0xffff_fffe)).toBe("No Emulation");
+    expect(emulation.options?.get(0xfffe)).toBeUndefined();
+
+    // An option the tool hides is read by its own name.
+    expect(settingIn(csme21(), rules, (one) => one.name === "TPMTechnology").options).toEqual(
+      new Map([
+        [0, "dTPM"],
+        [1, "Intel (R) PTT"],
+        [2, "PSE TPM"],
+      ])
+    );
+
+    expect([...UNTRIED_GENERATIONS]).toEqual([21]);
+  });
+
+  // @web-only a JavaScript number is signed after a bit operation; the file's value must not be
+  it("reads a four-byte value unsigned, and words it", () => {
+    const rules = "/home/policy/cfgmgr/cfg_rules";
+    const file = present(configurationFileAt(csme21(), rules));
+    const layout = settingIn(csme21(), rules, (one) => one.name === "ProcEmulation");
+    expect(layout.length).toBe(4);
+    const bytes = new Uint8Array(layout.offset + 4);
+    bytes.set([0xfe, 0xff, 0xff, 0xff], layout.offset);
+    const read = configurationSettings(file, bytes).find((one) => one.name === "ProcEmulation");
+    expect(read?.number).toBe(0xffff_fffe);
+    expect(layout.options?.get(present(read?.number))).toBe("No Emulation");
   });
 
   // The 18 map is MFIT 18's rewritten database: `<nvar>` places and `<ui_item>` words.

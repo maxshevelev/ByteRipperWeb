@@ -487,6 +487,9 @@
     "Packages/CodeAnalysis/Sources/CodeAnalysis/DescriptionSections.swift#DescriptionSections.starts": "n/a — where a write's change is told of, the server's half",
     "Packages/CodeAnalysis/Sources/CodeAnalysis/ServedTranslations.swift#ContentStore.servedTranslations": "n/a — what the server answers from its records",
     "Packages/CodeAnalysis/Sources/CodeAnalysis/ServedTranslations.swift#ServedTranslations.Language.CodingKeys": "n/a — the keys stand in the decoder",
-    "Packages/CodeAnalysis/Sources/CodeAnalysis/ServedTranslations.swift#ServedTranslations.init": "n/a — a plain object here"
+    "Packages/CodeAnalysis/Sources/CodeAnalysis/ServedTranslations.swift#ServedTranslations.init": "n/a — a plain object here",
+    "Packages/CodeAnalysis/Sources/CodeAnalysis/LibraryCode.swift#LibraryCode.addressTaken": "n/a — the library registry's publish side, the server's: the app never writes a store (Design/CODE_ANALYSIS_CLIENT.md)",
+    "Packages/CodeAnalysis/Sources/CodeAnalysis/LibraryCode.swift#LibraryCode.holds": "n/a — the library registry's publish side, the server's: the app never writes a store (Design/CODE_ANALYSIS_CLIENT.md)",
+    "Packages/CodeAnalysis/Tests/CodeAnalysisTests/LibraryCodeTests.swift#LibraryCodeTests.testAnAddressTakenIsTheSameDatumAsDataOrParam": "n/a — tests ModuleFormat, how a module's code is written into the store against the library registry: the server's"
   }
 }

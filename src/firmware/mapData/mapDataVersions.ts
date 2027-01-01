@@ -22,7 +22,7 @@ export const MAP_DATA_VERSIONS = {
    * @upstream Packages/MEFirmware/Sources/MEFirmware/Configuration/MEConfigurationDataVersion.swift#MEConfigurationDataVersion.formatVersion
    * @upstream Packages/MEFirmware/Sources/MEFirmware/Configuration/MEConfigurationDataVersion.swift#MEConfigurationDataVersion.version
    */
-  configuration: { formatVersion: 1, version: 2 },
+  configuration: { formatVersion: 1, version: 4 },
   /**
    * @upstream Packages/MEFirmware/Sources/MEFirmware/Configuration/UEPMapDataVersion.swift#UEPMapDataVersion
    * @upstream Packages/MEFirmware/Sources/MEFirmware/Configuration/UEPMapDataVersion.swift#UEPMapDataVersion.formatVersion

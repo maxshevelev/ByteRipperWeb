@@ -28,7 +28,7 @@ An image can carry each file in two copies, and the tab shows them side by side.
 
 The **?** beside a setting shows what Flash Image Tool says about it, under the identifier the setting is recorded by. Where the tool places a setting only for a given value of another setting, the same popover names that condition; **assumed** after it means the condition's own value is not in the image, and the branch was told from the files the image carries. A setting the tool switches off in this image is drawn dimmed: its value is present but does not apply.
 
-The settings are read on CSME 11 to 16 and on CSME 18. On other generations, and for an image that carries no configuration file, the tab reads **No configuration read**.
+The settings are read on CSME 11 to 16 and 18 to 21. On other generations, and for an image that carries no configuration file, the tab reads **No configuration read**.
 
 ## Full Info
 

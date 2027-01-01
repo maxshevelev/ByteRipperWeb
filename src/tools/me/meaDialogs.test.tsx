@@ -12,7 +12,9 @@ import { type CleaningDialogState, MeaCleaningDialog } from "@/tools/me/MeaClean
 import { MeaCleaningSheet } from "@/tools/me/MeaCleaningSheet";
 import { MeaUnlockedDialog } from "@/tools/me/MeaUnlockedDialog";
 import { MEACleaningWizard } from "@/tools/me/meaCleaningWizard";
+import { untriedConfigurationMajor } from "@/tools/me/meaConfiguration";
 import { ConfigurationView, configurationTopHidden } from "@/tools/me/meTool";
+import { configurationUntried } from "@/tools/meaConfigurationText";
 
 const NOTHING = () => {};
 const BYTES = descriptorBytes({ regions: [], masters: [{ read: 0xfff, write: 0xfff }] });
@@ -149,6 +151,28 @@ describe("the Configuration tab's column names", () => {
     ]);
     expect(names({ fitc: "No", mfs: "Yes" }, true)[1]).toBe("Intel<span>defaults</span>");
     expect(names({ mfs: "Yes" })).toEqual(["Parameter", "MFS<span>working settings</span>"]);
+  });
+
+  // A generation whose map no dump has confirmed says so over its rows.
+  // @upstream ByteRipperTests/MEAToolFlowTests.swift#MEAToolFlowTests.testAnUntriedMapIsNamedOverTheConfiguration
+  it("stand under a warning where the map has met no dump", () => {
+    const block = {
+      alias: "A",
+      detail: "/a, 1 byte",
+      rows: [{ name: "Setting", identifier: "s", disabled: false, fitc: "No", mfs: "Yes" }],
+    } as never;
+    const warning = configurationUntried(21);
+    expect(warning).toContain("CSME 21");
+    expect(
+      renderToStaticMarkup(<ConfigurationView blocks={[block]} untriedMajor={21} />)
+    ).toContain(warning);
+    expect(renderToStaticMarkup(<ConfigurationView blocks={[block]} />)).not.toContain(warning);
+
+    const analysis = (major: number, configuration: unknown[]) =>
+      ({ version: { major }, configuration }) as never;
+    expect(untriedConfigurationMajor(analysis(21, [{}]))).toBe(21);
+    expect(untriedConfigurationMajor(analysis(21, []))).toBeUndefined();
+    expect(untriedConfigurationMajor(analysis(20, [{}]))).toBeUndefined();
   });
 
   // @upstream Modules/MEATool/Sources/MEAToolUI/MEAConfigurationFloatingTop.swift#MEAConfigurationFloatingTop.fitNames
