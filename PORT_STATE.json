@@ -6,6 +6,6 @@
     "  python3 Skills/port-from-byteripper/scripts/port_report.py --set-base <sha>"
   ],
   "sourceRepo": "https://github.com/maxshevelev/ByteRipper",
-  "baseCommit": "0512e9ac22024615d58d15fc4c6c35f893e44c8a",
-  "baselineNote": "Site: the card on dragging is named after what it shows (2027-01-01)"
+  "baseCommit": "fa1f7e588b95915d0489b0ef87598f6e9a6cfa99",
+  "baselineNote": "ME Configuration: FwUpdEnable goes by its own name (2027-01-01)"
 }

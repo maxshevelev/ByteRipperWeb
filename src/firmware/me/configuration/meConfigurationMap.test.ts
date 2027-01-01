@@ -396,6 +396,35 @@ describe("the ME configuration map", () => {
     }
   });
 
+  // The tool labels `FwUpdEnable` with the words of its neighbour, whose sense is the
+  // opposite. It goes by its identifier in every map.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/ConfigurationMapTests.swift#ConfigurationMapTests.testTheFirmwareUpdateSettingDoesNotBorrowItsNeighboursLabel
+  it("does not lend the firmware update setting its neighbour's label", () => {
+    for (const id of [
+      "csme11",
+      "csme12",
+      "csme12Desktop",
+      "csme13",
+      "csme13Desktop",
+      "csme14",
+      "csme14Desktop",
+      "csme15",
+      "csme15Desktop",
+      "csme16",
+      "csme18",
+      "csme19",
+      "csme20",
+      "csme21",
+    ]) {
+      const settings = settingsOf(required(id));
+      const update = settings.filter((one) => one.name === "FwUpdEnable");
+      expect(update.length, id).toBe(1);
+      expect(update[0]?.label, id).toBeUndefined();
+      const hide = settings.find((one) => one.name === "HideMEBxFwUpdCtrl");
+      if (hide !== undefined) expect(hide.label, id).toBe("Hide MEBx Firmware Update Control");
+    }
+  });
+
   // What the tools say about a setting travels with it, in the reader's words: prose,
   // with the tool's own breaks and none of its markup — FIT writes them as
   // `&lt;br /&gt;` and MFIT as `&#13;&#10;`, and both are lines by the time a map carries
