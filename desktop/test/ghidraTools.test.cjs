@@ -1238,3 +1238,112 @@ test("a module being made is the server's busy, passed through, the create sent 
     await server.close();
   }
 });
+
+/** `bytes` cut inside every character longer than one byte, before its last byte. */
+function cutInsideCharacters(bytes) {
+  const pieces = [];
+  let from = 0;
+  for (let at = 1; at < bytes.length; at++) {
+    const ends = (bytes[at] & 0xc0) === 0x80 && (bytes[at + 1] & 0xc0) !== 0x80;
+    if (!ends) continue;
+    pieces.push(bytes.subarray(from, at));
+    from = at;
+  }
+  pieces.push(bytes.subarray(from));
+  return pieces;
+}
+
+// Text that is not ASCII, both ways: the bytes of a comment as the server takes them, and the same
+// text back in an answer and in a refusal. Once as a client on the endpoint itself (the pipe on
+// Windows) and once through the relay, every message and answer cut inside its characters.
+// @web-only upstream's service reads its lines and bodies as Data
+test("text that is not ASCII goes to the server and comes back with its bytes as they were", {
+  timeout: 30_000,
+}, async () => {
+  const TEXT = "PCR 7 — «замер» ‘ß’ 漢 🔒";
+  const bodies = [];
+  const inPieces = async (stream, bytes) => {
+    for (const piece of cutInsideCharacters(bytes)) {
+      stream.write(piece);
+      await settle(2);
+    }
+  };
+  const server = await localServer(async (request, response) => {
+    if (request.method === "POST") bodies.push(await bytesOf(request));
+    const refused = request.url.includes("/profile");
+    response.writeHead(refused ? 409 : 200, { "content-type": "application/json" });
+    const answer = refused ? { error: TEXT, code: "publish_running" } : { functions: [TEXT] };
+    await inPieces(response, Buffer.from(JSON.stringify(answer)));
+    response.end();
+  });
+  const { invoke, connect, close } = shell();
+  const ends = [];
+  /** Sends whole messages in pieces and reads answers as bytes, decoded once a line is whole. */
+  const talk = async (input, output) => {
+    let held = Buffer.alloc(0);
+    const answers = new Map();
+    output.on("data", (chunk) => {
+      held = Buffer.concat([held, chunk]);
+      for (let end = held.indexOf(10); end >= 0; end = held.indexOf(10)) {
+        const message = JSON.parse(held.subarray(0, end).toString("utf8"));
+        held = held.subarray(end + 1);
+        answers.set(message.id, message);
+      }
+    });
+    const ask = async (id, method, params) => {
+      await inPieces(
+        input,
+        Buffer.from(`${JSON.stringify({ jsonrpc: "2.0", id, method, params })}\n`)
+      );
+      for (let turn = 0; turn < 500 && !answers.has(id); turn++) await settle();
+      return answers.get(id)?.result;
+    };
+    await ask(0, "initialize", {
+      protocolVersion: "2025-06-18",
+      capabilities: {},
+      clientInfo: { name: "test" },
+    });
+    input.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n');
+    return (id, name, args) => ask(id, "tools/call", { name, arguments: args });
+  };
+  try {
+    assert.deepEqual(await connect(server.url), { ok: true });
+    await invoke("agent:enable", true);
+    const socket = require("node:net").connect(process.env.BYTERIPPER_AGENT_SOCKET);
+    ends.push(async () => socket.destroy());
+    const relay = leftovers.child(
+      spawn(process.execPath, [path.join(__dirname, "..", "relay.cjs")], {
+        env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
+        stdio: ["pipe", "pipe", "inherit"],
+      })
+    );
+    ends.push(async () => {
+      relay.stdin.end();
+      await leftovers.exited(relay);
+    });
+    for (const [way, input, output] of [
+      ["endpoint", socket, socket],
+      ["relay", relay.stdin, relay.stdout],
+    ]) {
+      const call = await talk(input, output);
+      bodies.length = 0;
+      const wrote = await call(1, "ghidra_comment", {
+        module: MODULE,
+        address: "0x10",
+        text: TEXT,
+      });
+      assert.equal(wrote?.isError ?? false, false, `${way}: ${JSON.stringify(wrote)}`);
+      assert.equal(bodies.length, 1, way);
+      assert.ok(bodies[0].includes(Buffer.from(TEXT)), `${way}: ${bodies[0].toString("latin1")}`);
+      assert.equal(JSON.parse(bodies[0].toString("utf8")).text, TEXT, way);
+      const read = await call(2, "ghidra_functions", { module: MODULE });
+      assert.equal(read.content[0].text, JSON.stringify({ functions: [TEXT] }), way);
+      const refused = await call(3, "ghidra_profile", { module: MODULE });
+      assert.equal(refused.content[0].text, `\`publish_running\`: ${TEXT}`, way);
+    }
+  } finally {
+    for (const end of ends) await end();
+    await close();
+    await server.close();
+  }
+});
