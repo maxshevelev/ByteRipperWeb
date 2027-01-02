@@ -1344,7 +1344,7 @@ function MeToolView({ context }: { readonly context: ToolContext }) {
               symbol="list"
               title={L("No configuration read")}
               detail={L(
-                "The settings are read on CSME 11 to 16 and 18, from the configuration files the image carries."
+                "The settings are read on CSME 11 to 16 and 18 to 21, from the configuration files the image carries."
               )}
             />
           )

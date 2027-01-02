@@ -38,7 +38,7 @@ Selecting a row scrolls the dump to those bytes and outlines them. A file of the
 
 ## Cleaning the region
 
-**Clear ME**, in the tab row, returns the ME region to its factory state. The region of a board that has run holds data written for one PCH; on another PCH that data is not valid. Cleaning removes that data and keeps the firmware and the OEM settings, and the engine creates its data again on the first boot. It is available for CSME 11 to 16, 18 and 19, and it can be undone in one step. Before the change, the areas that will be rewritten are listed. The button is unavailable when the region is already in its factory state or the file is read-only.
+**Clear ME**, in the tab row, returns the ME region to its factory state. The region of a board that has run holds data written for one PCH; on another PCH that data is not valid. Cleaning removes that data and keeps the firmware and the OEM settings, and the engine creates its data again on the first boot. It is available for CSME 11 to 16 and 18 to 20, and it can be undone in one step. Before the change, the areas that will be rewritten are listed. The button is unavailable when the region is already in its factory state or the file is read-only.
 
 On CSME 11 to 14 the OEM settings are in the file system itself, in `fitc.cfg`. Where an update of the firmware has left an earlier `intel.cfg`, the file for this version takes its place, if ByteRipper has it. If `fitc.cfg` is missing, it is rebuilt from the ME's working files. Encrypted settings, the HDCP port among them, cannot be read there. **Clear ME** lists the settings concerned and offers to take them from another file: the vendor's BIOS, or a dump of the same board with `fitc.cfg` in its MFS. Without a file, the encrypted settings get Intel's defaults. Only the version of the ME is checked: whether the file belongs to the same board is for you to make sure. If a file can be neither replaced nor rebuilt, cleaning goes on only with a file that has it.
 
@@ -46,7 +46,7 @@ On CSME 11 to 14 the OEM settings are in the file system itself, in `fitc.cfg`. 
 
 ## Unlocking the flash descriptor
 
-**Unlock FD**, beside **Clear ME**, opens the access rights to all regions in the [[term:flash-descriptor|flash descriptor]] and turns off **EOM on First Boot** in the ME configuration. With both done, the first boot on a new PCH does not close Manufacturing. It is available for a whole image of CSME 11 to 16, 18 and 19 that begins with a descriptor, and it can be undone in one step.
+**Unlock FD**, beside **Clear ME**, opens the access rights to all regions in the [[term:flash-descriptor|flash descriptor]] and turns off **EOM on First Boot** in the ME configuration. With both done, the first boot on a new PCH does not close Manufacturing. It is available for a whole image of CSME 11 to 16 and 18 to 20 that begins with a descriptor, and it can be undone in one step.
 
 On an initialized region the file system holds a copy of the setting that this does not change: for a new PCH, use **Clear ME** as well.
 

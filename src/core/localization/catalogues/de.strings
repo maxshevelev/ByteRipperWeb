@@ -1839,7 +1839,7 @@
 "Reading the configuration…" = "Konfiguration wird gelesen…";
 "The settings appear when the analysis finishes." = "Die Einstellungen erscheinen, sobald die Analyse abgeschlossen ist.";
 "No configuration read" = "Keine Konfiguration gelesen";
-"The settings are read on CSME 11 to 16 and 18, from the configuration files the image carries." = "Die Einstellungen werden für CSME 11 bis 16 und 18 aus den Konfigurationsdateien des Images gelesen.";
+"The settings are read on CSME 11 to 16 and 18 to 21, from the configuration files the image carries." = "Die Einstellungen werden für CSME 11 bis 16 und 18 bis 21 aus den Konfigurationsdateien des Images gelesen.";
 "Setting help" = "Hilfe zur Einstellung";
 "Show what Flash Image Tool says about this setting" = "Zeigt die Beschreibung dieser Einstellung aus Flash Image Tool";
 
@@ -2684,7 +2684,7 @@
 "Flash descriptor verification is on: the board may not accept a changed descriptor." = "Die Prüfung des Flash-Descriptors ist eingeschaltet: Die Platine akzeptiert einen geänderten Descriptor möglicherweise nicht.";
 "The flash descriptor is damaged: its sections are not where they should be." = "Der Flash-Descriptor ist beschädigt: Seine Abschnitte befinden sich nicht an den vorgesehenen Stellen.";
 "The file does not begin with a flash descriptor." = "Die Datei beginnt nicht mit einem Flash-Descriptor.";
-"Unlocking is not supported for this firmware (version %1$@). It is available for CSME 11 to 16, 18 and 19." = "Für diese Firmware (Version %1$@) wird das Entsperren nicht unterstützt. Verfügbar ist es für CSME 11 bis 16, 18 und 19.";
+"Unlocking is not supported for this firmware (version %1$@). It is available for CSME 11 to 16 and 18 to 20." = "Für diese Firmware (Version %1$@) wird das Entsperren nicht unterstützt. Verfügbar ist es für CSME 11 bis 16 und 18 bis 20.";
 "Access to all flash regions is already open, and the ME configuration does not set EOM on First Boot." = "Der Zugriff auf alle Flash-Regionen ist bereits offen, und die ME-Konfiguration enthält keine Vorgabe für EOM beim ersten Start.";
 
 /* The ME Analyzer's Clear ME (U17); copied word for word from upstream. */
@@ -2783,7 +2783,7 @@
 "The ME region was not changed" = "Die ME-Region wurde nicht geändert";
 "The file was changed in the meantime. Try again." = "Die Datei wurde inzwischen geändert. Versuchen Sie es erneut.";
 "No readable MFS file system was found in the ME region." = "In der ME-Region wurde kein lesbares MFS-Dateisystem gefunden.";
-"Cleaning is not supported for this firmware (version %1$@). It is available for CSME 11 to 16, 18 and 19." = "Das Bereinigen dieser Firmware (Version %1$@) wird nicht unterstützt. Es ist für CSME 11 bis 16, 18 und 19 verfügbar.";
+"Cleaning is not supported for this firmware (version %1$@). It is available for CSME 11 to 16 and 18 to 20." = "Das Bereinigen dieser Firmware (Version %1$@) wird nicht unterstützt. Es ist für CSME 11 bis 16 und 18 bis 20 verfügbar.";
 "The version of the ME firmware could not be read." = "Die Version der ME-Firmware ließ sich nicht lesen.";
 "The partition table of the ME region is damaged: its entries contradict the region. Use a clean ME region of the same version." = "Die Partitionstabelle der ME-Region ist beschädigt: Ihre Einträge widersprechen dem Inhalt der Region. Verwenden Sie eine saubere ME-Region derselben Version.";
 "The bounds of the ME region are not known: the file has a BIOS and no readable flash descriptor." = "Die Grenzen der ME-Region sind nicht bekannt: Die Datei enthält ein BIOS, aber keinen lesbaren Flash-Descriptor.";

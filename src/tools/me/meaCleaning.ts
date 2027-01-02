@@ -338,7 +338,7 @@ export function cleaningExplanation(refusal: CleaningRefusal): string {
       return refusal.major === undefined
         ? L("The version of the ME firmware could not be read.")
         : L(
-            "Cleaning is not supported for this firmware (version %1$@). It is available for CSME 11 to 16, 18 and 19.",
+            "Cleaning is not supported for this firmware (version %1$@). It is available for CSME 11 to 16 and 18 to 20.",
             String(refusal.major)
           );
     case "unknownVariant":

@@ -75,6 +75,17 @@ const UEP_RULES: ReadonlyMap<
       end: 0x208,
     },
   ],
+  [
+    20,
+    {
+      bits: [
+        [0x28, 0x40],
+        [0x2c, 1],
+        [0xaa, 1],
+      ],
+      end: 0x108,
+    },
+  ],
 ]);
 
 /** CSME 14.5 has a shorter table, whose bits are not known. */

@@ -245,9 +245,9 @@ describe("Unlock FD", () => {
 
   // CSME 18 keeps a second copy a page further; what lies past the descriptor region is not one.
   // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/DescriptorUnlockerTests.swift#DescriptorUnlockerTests.testEveryCopyInsideTheDescriptorRegionIsOpened
-  it("opens every copy inside the descriptor region", () => {
+  it.each([18, 20])("opens every copy inside the descriptor region, CSME %i", (major) => {
     const image = descriptor(LOCKED, 3, 2);
-    const me = region(18, 0x12, [], partition(stream(0, 0)));
+    const me = region(major, 0x12, [], partition(stream(0, 0)));
     const opened = applied(unlockDescriptor(image, me).descriptorWrites, image);
     expect(masters(opened, 0)).toEqual(OPEN);
     expect(masters(opened, 1)).toEqual(OPEN);
@@ -406,8 +406,8 @@ describe("Unlock FD", () => {
 
   // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/DescriptorUnlockerTests.swift#DescriptorUnlockerTests.testWhatIsRefused
   it("refuses what is not worked out", () => {
-    const me = region(20, 0x14, [], partition(stream(1, 1)));
-    expect(refusal(descriptor(), me)).toEqual({ kind: "unsupported", major: 20 });
+    const me = region(21, 0x12, [], partition(stream(1, 1)));
+    expect(refusal(descriptor(), me)).toEqual({ kind: "unsupported", major: 21 });
     expect(refusal(new Uint8Array(0x4000), me)).toEqual({ kind: "noDescriptor" });
     expect(refusal(new Uint8Array(0), me)).toEqual({ kind: "noDescriptor" });
     expect(refusal(descriptor(), new Uint8Array(0x1000))).toEqual({

@@ -6,6 +6,6 @@
     "  python3 Skills/port-from-byteripper/scripts/port_report.py --set-base <sha>"
   ],
   "sourceRepo": "https://github.com/maxshevelev/ByteRipper",
-  "baseCommit": "fa1f7e588b95915d0489b0ef87598f6e9a6cfa99",
-  "baselineNote": "ME Configuration: FwUpdEnable goes by its own name (2027-01-01)"
+  "baseCommit": "5fefb81eecba01f7fe9030eed1ce3829f11d5e2f",
+  "baselineNote": "Test: a done with no owner starts one to compare the grades, and publishes nothing twice (2027-01-02)"
 }

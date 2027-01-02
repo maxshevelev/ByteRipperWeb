@@ -1838,7 +1838,7 @@
 "Reading the configuration…" = "Чтение конфигурации…";
 "The settings appear when the analysis finishes." = "Настройки появятся, когда анализ закончится.";
 "No configuration read" = "Конфигурация не прочитана";
-"The settings are read on CSME 11 to 16 and 18, from the configuration files the image carries." = "Настройки читаются для CSME 11–16 и 18 из файлов конфигурации, которые есть в образе.";
+"The settings are read on CSME 11 to 16 and 18 to 21, from the configuration files the image carries." = "Настройки читаются для CSME 11–16 и 18–21 из файлов конфигурации, которые есть в образе.";
 "Setting help" = "Справка о настройке";
 "Show what Flash Image Tool says about this setting" = "Показать описание этой настройки из Flash Image Tool";
 
@@ -2683,7 +2683,7 @@
 "Flash descriptor verification is on: the board may not accept a changed descriptor." = "Включена проверка дескриптора: плата может не принять изменённый дескриптор.";
 "The flash descriptor is damaged: its sections are not where they should be." = "Дескриптор флеш-памяти повреждён: его секции находятся не на своих местах.";
 "The file does not begin with a flash descriptor." = "В начале файла нет дескриптора флеш-памяти.";
-"Unlocking is not supported for this firmware (version %1$@). It is available for CSME 11 to 16, 18 and 19." = "Для этой прошивки (версия %1$@) открытие дескриптора не поддерживается. Оно доступно для CSME 11–16, 18 и 19.";
+"Unlocking is not supported for this firmware (version %1$@). It is available for CSME 11 to 16 and 18 to 20." = "Для этой прошивки (версия %1$@) открытие дескриптора не поддерживается. Оно доступно для CSME 11–16 и 18–20.";
 "Access to all flash regions is already open, and the ME configuration does not set EOM on First Boot." = "Доступ ко всем регионам уже открыт, а закрытие EOM при первом включении в конфигурации ME не задано.";
 
 /* The ME Analyzer's Clear ME (U17); copied word for word from upstream. */
@@ -2782,7 +2782,7 @@
 "The ME region was not changed" = "ME-регион не изменён";
 "The file was changed in the meantime. Try again." = "За это время файл изменился. Повторите попытку.";
 "No readable MFS file system was found in the ME region." = "В ME-регионе не найдена читаемая файловая система MFS.";
-"Cleaning is not supported for this firmware (version %1$@). It is available for CSME 11 to 16, 18 and 19." = "Очистка этой прошивки (версия %1$@) не поддерживается. Она доступна для CSME 11–16, 18 и 19.";
+"Cleaning is not supported for this firmware (version %1$@). It is available for CSME 11 to 16 and 18 to 20." = "Очистка этой прошивки (версия %1$@) не поддерживается. Она доступна для CSME 11–16 и 18–20.";
 "The version of the ME firmware could not be read." = "Не удалось прочитать версию прошивки ME.";
 "The partition table of the ME region is damaged: its entries contradict the region. Use a clean ME region of the same version." = "Таблица разделов ME-региона повреждена: её записи противоречат содержимому региона. Используйте чистый ME-регион той же версии.";
 "The bounds of the ME region are not known: the file has a BIOS and no readable flash descriptor." = "Границы ME-региона неизвестны: в файле есть BIOS, но нет читаемого дескриптора флеш-памяти.";

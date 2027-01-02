@@ -80,7 +80,8 @@ const BODY = PAGE_SIZE - PAGE_HEADER_SIZE - 0x08;
  */
 export function csme18Volume(
   written: readonly { readonly offset: number; readonly size: number }[] = [],
-  revision = 1
+  revision = 1,
+  dictionary = 0x000b
 ): Uint8Array {
   const order = Array.from({ length: 18 }, (_, at) => at);
   const pages = order.map(() => dataPage(0, true));
@@ -92,8 +93,5 @@ export function csme18Volume(
       if (page !== undefined) page[PAGE_HEADER_SIZE + (at % BODY)] = byte;
     });
   }
-  return concat(
-    systemPage({ revision, dictionary: 0x000b, committed: 12, reserved: 6, order }),
-    ...pages
-  );
+  return concat(systemPage({ revision, dictionary, committed: 12, reserved: 6, order }), ...pages);
 }

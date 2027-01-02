@@ -38,7 +38,7 @@ const BODY = PAGE_SIZE - PAGE_HEADER_SIZE - FOOTER_SIZE;
 const LATER_SLOTS_16 = [0x6b5b, 0x6b9d, 0x6bda, 0x6c17, 0x6c44];
 
 /**
- * The slots every factory image of 18 and 19 has and Intel's tables do not list, or a platform that
+ * The slots every factory image of 18 to 20 has and Intel's tables do not list, or a platform that
  * rewrote its pages leaves out (§4). Always written.
  *
  * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/EFSBuilder.swift#EFSBuilder.factorySlots
@@ -52,7 +52,16 @@ const FACTORY_SLOTS: ReadonlyMap<number, readonly number[]> = new Map([
     ],
   ],
   [19, [0x3ef8, 0x3f7c, 0x3f84, 0x6fca, 0x73f6, 0x7796, 0x780a, 0x78e2, 0x7b99]],
+  [20, [0x3878, 0x3ef8, 0x3f7c, 0x3f84, 0x6fca, 0x73f6, 0x7796, 0x780a, 0x78e2, 0x7b99, 0x7bd5]],
 ]);
+
+/**
+ * The dictionaries those factory images have. In another one the same place can lie inside a file, as
+ * all of them do in 1E.
+ *
+ * @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/EFSBuilder.swift#EFSBuilder.factoryDictionaries
+ */
+const FACTORY_DICTIONARIES: readonly number[] = [0x0a, 0x0b];
 
 /**
  * Slots of volumes made by a later 18.1 build (2544, 2644; not 2383): written where the volume has
@@ -167,6 +176,9 @@ function placesOf(
 ): Set<number> {
   const { major, platform, dictionary, fileTable } = options;
   if (major >= 18) {
+    if (!FACTORY_DICTIONARIES.includes(volume.dictionary)) {
+      throw new CleaningRefused({ kind: "unknownVariant", major });
+    }
     // Of the tools' tables, those that read the volume and find the most of its files.
     const fitting = mfitCandidates({
       from: allMFITFileTables(),

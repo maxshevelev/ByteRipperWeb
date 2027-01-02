@@ -17,7 +17,7 @@ import {
 import { type CleaningRefusal, CleaningRefused } from "@/firmware/me/cleaning/refusal";
 import { crc16_14 } from "@/firmware/me/crypto/checksum";
 import { sha256 } from "@/firmware/me/crypto/digest";
-import { parseEfs } from "@/firmware/me/fileSystem/efs";
+import { efsDataArea, parseEfs } from "@/firmware/me/fileSystem/efs";
 import { parseMfs } from "@/firmware/me/fileSystem/mfs";
 import { findFptAnchor } from "@/firmware/me/layout/fpt";
 import {
@@ -333,8 +333,8 @@ describe("Clean ME Region", () => {
   // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MERegionCleanerTests.swift#MERegionCleanerTests.testWhatIsNotWorkedOutIsRefused
   it("refuses what is not worked out", () => {
     expect(refusal(new Uint8Array(0x4000).fill(0xff))).toEqual({ kind: "noFileSystem" });
-    const later = factoryRegion(20, 0x12);
-    expect(refusal(usedRegion(later, 20, 0x12))).toEqual({ kind: "unsupported", major: 20 });
+    const later = factoryRegion(21, 0x12);
+    expect(refusal(usedRegion(later, 21, 0x12))).toEqual({ kind: "unsupported", major: 21 });
     const variant = factoryRegion(14, 6);
     expect(refusal(usedRegion(variant, 14, 6))).toEqual({ kind: "unknownVariant", major: 14 });
     // UEP laid out otherwise: its checksum does not end where the rule says.
@@ -780,14 +780,14 @@ describe("what makes a region used", () => {
 
 describe("CSME 15 and later", () => {
   /**
-   * A region of 18 whose EFS volume has `efs` in it, and a platform's `UEP` bits, `FLOG` and the rest
-   * as well where it `isUsed`.
+   * A region of 18 or later whose EFS volume has `efs` in it, and a platform's `UEP` bits, `FLOG`
+   * and the rest as well where it `isUsed`.
    *
    * @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MERegionCleanerTests.swift#MERegionCleanerTests.region18
    */
-  const region18 = (efs: Uint8Array, isUsed: boolean) => {
-    const factory = factoryRegion(18, 0x12, { files: [] });
-    const out = isUsed ? usedRegion(factory, 18, 0x12, [file(9, [1, 2, 3])]) : factory;
+  const region18 = (efs: Uint8Array, isUsed: boolean, major = 18) => {
+    const factory = factoryRegion(major, 0x12, { files: [] });
+    const out = isUsed ? usedRegion(factory, major, 0x12, [file(9, [1, 2, 3])]) : factory;
     out.fill(0xff, EFS);
     out.set(efs, EFS);
     return out;
@@ -808,6 +808,44 @@ describe("CSME 15 and later", () => {
     const volume = parseEfs(clean, EFS, EFS_SIZE, 0, 0x0b);
     expect(volume?.revision).toBe(1);
     expect(volume?.systemHeaderCRCValid && volume.indexesCRCValid).toBe(true);
+  });
+
+  // 20 has bits of its own in `UEP`, and every place a factory volume marks: Intel's table with the
+  // ones it does not list.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MERegionCleanerTests.swift#MERegionCleanerTests.testAUsed20ReturnsToTheFactoryState
+  it("returns a used 20 to the factory state", () => {
+    const region = region18(csme18Volume([{ offset: 0x3878, size: 60 }], 9), true, 20);
+    const outcome = cleanMeRegion(region, undefined);
+    expect(outcome.major).toBe(20);
+    expect(outcome.areas).toEqual(["MFS", "FLOG", "IVBP", "PSVN", "UEP", "EFS"]);
+    const clean = applied(outcome, region);
+    expect(isMeRegionClean(clean)).toBe(true);
+    const factory = factoryRegion(20, 0x12, { files: [] });
+    expect(same(clean.subarray(0, EFS), factory.subarray(0, EFS))).toBe(true);
+    const order = Array.from({ length: 18 }, (_, at) => at);
+    const area = efsDataArea(clean, EFS, EFS_SIZE, order);
+    for (const place of [
+      0x3878, 0x3ef8, 0x3f7c, 0x3f84, 0x6fca, 0x73f6, 0x7796, 0x780a, 0x78e2, 0x7b99, 0x7bd5,
+    ]) {
+      expect([...area.subarray(place, place + 2)]).toEqual([0xff, 0xff]);
+      expect([...area.subarray(place + 2, place + 4)], place.toString(16)).not.toEqual([
+        0xff, 0xff,
+      ]);
+    }
+  });
+
+  // The places were read from factory images of dictionaries 0A and 0B. In another one they can lie
+  // inside a file, so its volume is left alone.
+  // @upstream Packages/MEFirmware/Tests/MEFirmwareTests/MERegionCleanerTests.swift#MERegionCleanerTests.testAnEFSOfADictionaryNoFactoryImageHasIsRefused
+  it.each([18, 19, 20])("refuses an EFS of a dictionary no factory image has, CSME %i", (major) => {
+    const of = (dictionary: number) =>
+      refusal(region18(csme18Volume([], 9, dictionary), false, major));
+    for (const dictionary of [0x0a, 0x0b]) {
+      expect(of(dictionary), dictionary.toString(16)).toBeUndefined();
+    }
+    for (const dictionary of [0x0c, 0x0f, 0x1e]) {
+      expect(of(dictionary), dictionary.toString(16)).toEqual({ kind: "unknownVariant", major });
+    }
   });
 
   // An EFS volume that was written again since the factory, beside an empty MFS.

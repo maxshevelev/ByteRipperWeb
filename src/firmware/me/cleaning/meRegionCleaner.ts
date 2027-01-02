@@ -42,7 +42,7 @@ import { MFS_PAGE_SIZE, type MFSVolumeInfo } from "@/firmware/me/fileSystem/mfs"
 import type { FPTPartition } from "@/firmware/me/layout/fpt";
 
 /**
- * Returns an initialized CSME 11–16, 18 or 19 region to the state the factory flashed, from nothing
+ * Returns an initialized CSME 11–16 or 18–20 region to the state the factory flashed, from nothing
  * but the region's own bytes.
  *
  * The rules, the dumps they were read from and the reasons to refuse are upstream's
@@ -577,6 +577,7 @@ const PLATFORMS: ReadonlyMap<number, readonly number[]> = new Map([
   [16, [0x10]],
   [18, [0x12]],
   [19, [0x12]],
+  [20, [0x12]],
 ]);
 
 /** @upstream Packages/MEFirmware/Sources/MEFirmware/Cleaning/MERegionCleaner.swift#MERegionCleaner.supportedVersions */
@@ -666,6 +667,8 @@ function uepRule(major: number, platform: number): UEPRule | undefined {
       return { bits: [...at([0x56], 0x20), ...at([0x58, 0x9c], 0x01)], end: 0x208 };
     case 19:
       return { bits: [...at([0x38], 0x40), ...at([0x3c, 0xaa], 0x01)], end: 0x188 };
+    case 20:
+      return { bits: [...at([0x28], 0x40), ...at([0x2c, 0xaa], 0x01)], end: 0x108 };
     default:
       return undefined;
   }
